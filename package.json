@@ -1,6 +1,6 @@
 {
     "name": "wikitidy",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Site-independent MediaWiki wikitext tidier: formatting, safe lint fixes and redundant syntax cleanup, built on wikiparser-node.",
     "keywords": [
         "ast",
