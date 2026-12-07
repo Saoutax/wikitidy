@@ -21,7 +21,7 @@
 pnpm add wikitidy
 ```
 
-`wikiparser-node`（`^2.2.1`）作为 `peerDependencies` 声明，现代包管理器会自动安装；如你的环境关闭了自动安装，可手动补充安装 `wikiparser-node`。
+`wikiparser-node`（`^2.1.0`）作为 `peerDependencies` 声明，现代包管理器会自动安装；如你的环境关闭了自动安装，可手动补充安装 `wikiparser-node`。
 
 ## 快速开始
 
