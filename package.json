@@ -1,0 +1,60 @@
+{
+    "name": "wikitidy",
+    "version": "0.1.0",
+    "description": "Site-independent MediaWiki wikitext tidier: formatting, safe lint fixes and redundant syntax cleanup, built on wikiparser-node.",
+    "keywords": [
+        "ast",
+        "formatter",
+        "linter",
+        "mediawiki",
+        "wikitext"
+    ],
+    "homepage": "https://github.com/Saoutax/wikitidy#readme",
+    "bugs": {
+        "url": "https://github.com/Saoutax/wikitidy/issues"
+    },
+    "license": "GPL-3.0-or-later",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Saoutax/wikitidy.git"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "vite build && tsc --emitDeclarationOnly",
+        "test": "vitest run",
+        "lint": "oxlint",
+        "lint:fix": "oxlint --fix",
+        "fmt": "oxfmt",
+        "fmt:check": "oxfmt --check",
+        "docs:gen": "node scripts/sync-rule-docs.mjs",
+        "docs:check": "node scripts/sync-rule-docs.mjs --check"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.11",
+        "oxfmt": "^0.81.0",
+        "oxlint": "^1.96.0",
+        "oxlint-tsgolint": "^7.0.2009",
+        "typescript": "^7.0.2",
+        "vite": "^8.4.1",
+        "vitest": "^5.1.2",
+        "wikiparser-node": "^2.2.1"
+    },
+    "peerDependencies": {
+        "wikiparser-node": "^2.2.1"
+    },
+    "engines": {
+        "node": "^22.13.0 || >=24.11.0"
+    }
+}

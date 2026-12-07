@@ -1,0 +1,117 @@
+import type {
+    EnabledRule,
+    Rule,
+    RuleCategory,
+    RuleOptions,
+    RulePhase,
+    RuleSwitch,
+    TidyOptions,
+} from './types.js';
+import type { RuleOptionsMap } from '../rules/index.js';
+import { rules as defaultRules } from '../rules/index.js';
+
+/** 零配置默认策略：仅启用纯格式化（`style`）分类。 */
+export const DEFAULT_CATEGORIES: Readonly<Record<RuleCategory, RuleSwitch>> = {
+    style: 'on',
+    lint: 'off',
+    hygiene: 'off',
+};
+
+const PHASE_ORDER: Readonly<Record<RulePhase, number>> = {
+    'lint-fix': 0,
+    'ast-fix': 1,
+    'ast-format': 2,
+};
+
+/** 按阶段优先级优先、规则 ID 字典序其次的顺序比较两条已启用规则。 */
+const compareRules = (a: EnabledRule, b: EnabledRule): number => {
+    const byPhase = PHASE_ORDER[a.rule.meta.phase] - PHASE_ORDER[b.rule.meta.phase];
+    if (byPhase !== 0) {
+        return byPhase;
+    }
+    if (a.rule.meta.id === b.rule.meta.id) {
+        return 0;
+    }
+    return a.rule.meta.id < b.rule.meta.id ? -1 : 1;
+};
+
+const readCategorySwitch = (category: RuleCategory, value: unknown): RuleSwitch => {
+    if (value === undefined) {
+        return DEFAULT_CATEGORIES[category];
+    }
+    if (value === 'on' || value === 'off') {
+        return value;
+    }
+    throw new RangeError(`Invalid category switch for "${category}": ${JSON.stringify(value)}`);
+};
+
+const isPlainObject = (value: unknown): value is RuleOptions =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * 将用户传入的 `options` 解析为按执行顺序排列的已启用规则列表。
+ *
+ * 默认情况下，当规则所属分类为 `"on"`、满足 `allowUnsafe` 约束且自身声明 `defaultEnabled` 时启用。
+ * 在 `rules` 中显式指定 `"on"`（或 `["on", options]`）可无视上述条件强制启用；
+ * 指定 `"off"` 则始终禁用该规则。
+ *
+ * @throws `RangeError` 当 `options` 包含未知规则 ID、非法分类/规则开关或非法 `allowUnsafe` 值时抛出。
+ */
+export const resolveRules = <TRules extends Record<string, object> = RuleOptionsMap>(
+    options: TidyOptions<TRules> = {},
+    registry: readonly Rule[] = defaultRules,
+): EnabledRule[] => {
+    const categories: Record<RuleCategory, RuleSwitch> = {
+        style: readCategorySwitch('style', options.categories?.style),
+        lint: readCategorySwitch('lint', options.categories?.lint),
+        hygiene: readCategorySwitch('hygiene', options.categories?.hygiene),
+    };
+    const allowUnsafeValue: unknown = options.allowUnsafe;
+    if (allowUnsafeValue !== undefined && typeof allowUnsafeValue !== 'boolean') {
+        throw new RangeError(`Invalid "allowUnsafe" option: ${JSON.stringify(allowUnsafeValue)}`);
+    }
+    const allowUnsafe = allowUnsafeValue ?? false;
+    const overrides: Readonly<Record<string, unknown>> = options.rules ?? {};
+
+    const knownIds = new Set(registry.map((rule) => rule.meta.id));
+    for (const id of Object.keys(overrides)) {
+        if (!knownIds.has(id)) {
+            throw new RangeError(`Unknown rule: ${id}`);
+        }
+    }
+
+    const enabled: EnabledRule[] = [];
+    for (const rule of registry) {
+        const { category, safety, defaultEnabled, id } = rule.meta;
+        let isEnabled =
+            categories[category] === 'on' && (safety === 'safe' || allowUnsafe) && defaultEnabled;
+        let ruleOptions: RuleOptions = {};
+
+        const override = overrides[id];
+        if (override === 'on') {
+            isEnabled = true;
+        } else if (override === 'off') {
+            isEnabled = false;
+        } else if (Array.isArray(override)) {
+            if (override[0] !== 'on') {
+                throw new RangeError(
+                    `Invalid rule config for "${id}": array form must start with "on".`,
+                );
+            }
+            const rawOptions: unknown = override[1];
+            if (rawOptions !== undefined && !isPlainObject(rawOptions)) {
+                throw new RangeError(`Invalid rule options for "${id}": expected an object.`);
+            }
+            isEnabled = true;
+            ruleOptions = rawOptions ?? {};
+        } else if (override !== undefined) {
+            throw new RangeError(`Invalid rule config for "${id}": ${JSON.stringify(override)}`);
+        }
+
+        if (isEnabled) {
+            enabled.push({ rule, options: ruleOptions });
+        }
+    }
+
+    return enabled.sort(compareRules);
+};

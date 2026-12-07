@@ -1,0 +1,90 @@
+import type { TextPatch } from './types.js';
+
+/** 附带来源规则 ID 的文本补丁。 */
+export interface RulePatch extends TextPatch {
+    /** 产出该补丁的规则 ID。 */
+    readonly ruleId: string;
+}
+
+/** 补丁冲突过滤结果。 */
+export interface PatchSelection {
+    /** 通过校验且互不重叠的补丁列表。 */
+    accepted: RulePatch[];
+    /** 被忽略或因冲突跳过的补丁说明。 */
+    warnings: string[];
+}
+
+const patchesCollide = (
+    [s1, e1]: readonly [number, number],
+    [s2, e2]: readonly [number, number],
+): boolean => {
+    if (s1 === e1 && s2 === e2) {
+        return false;
+    }
+    if (s1 === e1) {
+        return s2 <= s1 && s1 < e2;
+    }
+    if (s2 === e2) {
+        return s1 <= s2 && s2 < e1;
+    }
+    return s1 < e2 && s2 < e1;
+};
+
+/**
+ * 校验补丁区间并过滤重叠冲突，被跳过的补丁会记录到 `warnings` 中。
+ *
+ * 非零宽区间按半开区间重叠判定；零宽插入 `[p, p)` 若落在非零宽替换 `[s, e)` 的
+ * 起点或内部（`s <= p < e`）亦视为冲突。同一偏移上的多个零宽插入均可保留，
+ * 并在应用时按接受顺序依次拼接。
+ */
+export const selectPatches = (patches: readonly RulePatch[], source: string): PatchSelection => {
+    const accepted: RulePatch[] = [];
+    const warnings: string[] = [];
+
+    for (const patch of patches) {
+        const [start, end] = patch.range;
+        if (
+            !Number.isInteger(start) ||
+            !Number.isInteger(end) ||
+            start < 0 ||
+            end < start ||
+            end > source.length
+        ) {
+            warnings.push(
+                `Ignored patch with out-of-range span [${start}, ${end}) from "${patch.ruleId}".`,
+            );
+            continue;
+        }
+
+        const collision = accepted.find((other) => patchesCollide(patch.range, other.range));
+        if (collision) {
+            warnings.push(
+                `Skipped overlapping patch from "${patch.ruleId}" at [${start}, ${end}) because it collides with "${collision.ruleId}".`,
+            );
+            continue;
+        }
+
+        accepted.push(patch);
+    }
+
+    return { accepted, warnings };
+};
+
+/**
+ * 按起始偏移升序单遍拼接无重叠文本补丁。
+ *
+ * 同一偏移上存在多个零宽插入时，保持传入（即规则接受）顺序依次拼接。
+ */
+export const applyPatches = (source: string, patches: readonly TextPatch[]): string => {
+    const ordered = [...patches].sort((a, b) => a.range[0] - b.range[0] || a.range[1] - b.range[1]);
+    let cursor = 0;
+    let result = '';
+    for (const {
+        range: [start, end],
+        text,
+    } of ordered) {
+        result += source.slice(cursor, start) + text;
+        cursor = end;
+    }
+    return result + source.slice(cursor);
+};

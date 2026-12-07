@@ -1,0 +1,32 @@
+import type { TextPatch } from '../../core/types.js';
+import { defineRule } from '../../core/define-rule.js';
+import { collectLintFixes } from './collect-lint-fixes.js';
+
+const RULE_ID = 'lint/redirect-link-text';
+
+/**
+ * 应用上游针对重定向目标链接中无用显示文本的修复建议
+ * （例如 `#REDIRECT [[Target|Display]]` -> `#REDIRECT [[Target]]`）。
+ *
+ * **安全边界（`safe`）**：
+ * - MediaWiki 在处理重定向时会完全忽略管道符后的显示文本，移除后不改变跳转与渲染语义。
+ * - 仅采纳 `no-ignored` 下移除以 `|` 开头片段的 `LintError.fix`。
+ */
+export const redirectLinkText = defineRule({
+    meta: {
+        id: RULE_ID,
+        category: 'lint',
+        safety: 'safe',
+        phase: 'lint-fix',
+        defaultEnabled: true,
+    },
+    fix({ source, errors }): TextPatch[] {
+        return collectLintFixes(
+            errors,
+            (error, fix) =>
+                error.rule === 'no-ignored' &&
+                fix.text === '' &&
+                source.slice(fix.range[0], fix.range[1]).startsWith('|'),
+        );
+    },
+});

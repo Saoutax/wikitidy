@@ -1,0 +1,38 @@
+# 规则参考
+
+`wikitidy` 中的每条内置规则都归属于以下三个分类之一，并声明自身的安全级别（`safety`）：
+
+- **`style`**：仅调整空白、换行与排版，不改写语法结构。零配置默认开启其中 `safe` 且 `defaultEnabled: true` 的规则。
+- **`lint`**：明确的语法错误修复，对于存在多种可能解释的歧义写法会保持原样。默认关闭，需显式开启。
+- **`hygiene`**：通用冗余语法化简与去重。默认关闭，需显式开启。
+
+关于如何在配置中开启、关闭或覆盖规则，请参阅 [配置指南](../configuration.md)。
+
+## 内置规则列表
+
+<!-- rules-table:start -->
+
+| 规则 ID                                                                 | 默认行为 | 说明                                                                                                                                                                |
+| ----------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`style/extlink-space`](style/extlink-space.md)                         | 开启     | 规范化外部链接 `[url text]` 中网址与显示文本之间的空白为单个 ASCII 空格，并移除无显示文本外链中的多余尾随空白。                                                     |
+| [`style/heading-blank-lines`](style/heading-blank-lines.md)             | 关闭     | 规范化顶层章节标题前后的空行数量，默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入。                                                         |
+| [`style/heading-space`](style/heading-space.md)                         | 开启     | 规范化 MediaWiki wikitext 标题等号（`=`）内侧的 ASCII 空格，在默认模式下统一为单空格（`== 标题 ==`），或在 `"never"` 模式下移除内侧多余空格（`==标题==`）。         |
+| [`style/list-marker-space`](style/list-marker-space.md)                 | 开启     | 规范化列表标记（`*`、`#` 以及可选的 `;`、`:`）后的空白为单个 ASCII 空格，跳过空列表项与模板、标签等受保护上下文。                                                   |
+| [`style/trailing-whitespace`](style/trailing-whitespace.md)             | 开启     | 移除 MediaWiki wikitext 行尾、纯空白行以及文档末尾（EOF 前）中不影响渲染的 ASCII 空格（` `）与制表符（`\t`）。                                                      |
+| [`lint/blank-alt`](lint/blank-alt.md)                                   | 关闭     | 移除文件嵌入语法中取值为空的 `alt=` 参数（例如将 `[[File:Example.png\|alt=]]` 修复为 `[[File:Example.png]]`）。                                                     |
+| [`lint/charinsert-whitespace`](lint/charinsert-whitespace.md)           | 关闭     | 移除多行 `<charinsert>` 扩展标签内各行首尾多余的空白字符。                                                                                                          |
+| [`lint/duplicate-attribute`](lint/duplicate-attribute.md)               | 关闭     | 移除 HTML 或扩展标签中空值或与前值相同的重复属性（例如 `<span id="a" id="a">`）。                                                                                   |
+| [`lint/inline-table-pipe`](lint/inline-table-pipe.md)                   | 关闭     | 将表格跨行单元格文本中出现的 `\|\|` 替换为换行后的新单元格分隔符（例如 `\n\|`）。                                                                                   |
+| [`lint/invalid-conversion-flag`](lint/invalid-conversion-flag.md)       | 关闭     | 将语言转换器（`-{...}-`）中误写为小写的转换标志转换为大写（例如将 `-{h\|foo}-` 修复为 `-{H\|foo}-`）。                                                              |
+| [`lint/invalid-image-parameter`](lint/invalid-image-parameter.md)       | 关闭     | 移除 `<gallery>` 或 `[[File:...]]` 中无效的图片参数及不允许出现的宽度参数（例如 `[[File:Example.png\|frame\|100px]]`）。                                            |
+| [`lint/misplaced-self-closing-tag`](lint/misplaced-self-closing-tag.md) | 关闭     | 启发式修复同一行内误将行内格式闭合标签写成自闭合标签的笔误（例如将 `<small>文本<small/>` 修复为 `<small>文本</small>`）。                                           |
+| [`lint/redirect-link-text`](lint/redirect-link-text.md)                 | 关闭     | 移除重定向目标链接中无用的显示文本（例如将 `#REDIRECT [[Target\|Display]]` 修复为 `#REDIRECT [[Target]]`）。                                                        |
+| [`lint/self-closing-end-tag`](lint/self-closing-end-tag.md)             | 关闭     | 修复 wikitext 中“既是闭合标签又带有自闭合斜杠”的明显语法错误（例如将 `</b/>` 修复为 `</b>`）。                                                                      |
+| [`lint/unbalanced-heading-quote`](lint/unbalanced-heading-quote.md)     | 关闭     | 移除章节标题末尾孤立的未闭合粗体或斜体引号（例如将 `== 标题 '' ==` 修复为 `== 标题  ==`）。                                                                         |
+| [`lint/unescaped-query-equal`](lint/unescaped-query-equal.md)           | 关闭     | 将匿名模板参数中 URL 查询字符串内未转义的 `=` 替换为 `{{=}}`（例如将 `{{cite web\|https://example.com?a=1}}` 修复为 `{{cite web\|https://example.com?a{{=}}1}}`）。 |
+| [`lint/unnecessary-url-encoding`](lint/unnecessary-url-encoding.md)     | 关闭     | 解码内部链接目标及文件 `link=` 参数中不必要的百分号编码（例如将 `[[Foo%20Bar]]` 解码为 `[[Foo Bar]]`）。                                                            |
+| [`lint/useless-fragment`](lint/useless-fragment.md)                     | 关闭     | 移除分类、文件等非页面链接目标中无效的 `#fragment` 锚点（例如将 `[[Category:Foo#bar]]` 修复为 `[[Category:Foo]]`）。                                                |
+| [`lint/wikilink-in-extlink`](lint/wikilink-in-extlink.md)               | 关闭     | 修复外部链接显示文字中嵌套内部链接（`[[...]]`）或带链接文件嵌入（`[[File:...]]`）的语法错误（对应 MediaWiki Linter 的 `wikilink-in-extlink`）。                     |
+| [`hygiene/redundant-link-pipe`](hygiene/redundant-link-pipe.md)         | 关闭     | 清理与目标等价且不改变最终渲染结果的冗余内部链接管道符，将 `[[target\|target]]` 化简为 `[[target]]`。                                                               |
+
+<!-- rules-table:end -->

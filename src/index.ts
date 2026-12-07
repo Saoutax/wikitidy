@@ -1,0 +1,54 @@
+import type { TidyOptions as CoreTidyOptions, Tidier, TidyResult, Token } from './core/types.js';
+import type { RuleOptionsMap } from './rules/index.js';
+import { resolveRules } from './core/config.js';
+import { runTidy, runTidyAst } from './core/engine.js';
+
+/** 面向外部调用方的顶层配置类型，已绑定所有内置规则的 ID 与参数类型。 */
+export type TidyOptions = CoreTidyOptions<RuleOptionsMap>;
+
+/**
+ * 使用内置规则整理 `wikitext` 文本。
+ *
+ * 站点相关的 `wikiparser-node` 配置完全由调用方自行管理；本函数仅通过
+ * `Parser.parse()` 读取现有 `Parser.config`，不会对其进行任何修改。
+ */
+export const tidy = (wikitext: string, options?: TidyOptions): TidyResult =>
+    runTidy(resolveRules(options), wikitext);
+
+/** 预解析一次配置，返回可复用的 `tidy` / `tidyAst` 实例。 */
+export const createTidier = (options?: TidyOptions): Tidier => {
+    const enabled = resolveRules(options);
+    return {
+        tidy: (wikitext: string) => runTidy(enabled, wikitext),
+        tidyAst: (root: Token) => runTidyAst(enabled, root),
+    };
+};
+
+/**
+ * 原地整理已解析的 AST 根节点。
+ *
+ * 此入口仅执行 AST 阶段规则；已启用的 `lint-fix` 规则因依赖源码偏移量，
+ * 会被跳过并通过 `warnings` 报告。
+ */
+export const tidyAst = (root: Token, options?: TidyOptions): TidyResult =>
+    runTidyAst(resolveRules(options), root);
+
+export type {
+    RuleCategory,
+    RuleConfig,
+    RuleOptions,
+    RulePhase,
+    RuleSafety,
+    RulesConfig,
+    RuleSwitch,
+    Tidier,
+    TidyResult,
+    Token,
+} from './core/types.js';
+export type { RuleOptionsMap } from './rules/index.js';
+export type {
+    BlankLineCount,
+    HeadingBlankLinesOptions,
+} from './rules/style/heading-blank-lines.js';
+export type { HeadingSpaceOptions, HeadingSpaceSpacing } from './rules/style/heading-space.js';
+export type { ListMarkerSpaceOptions } from './rules/style/list-marker-space.js';

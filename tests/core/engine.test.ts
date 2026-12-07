@@ -1,0 +1,385 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import Parser from 'wikiparser-node';
+import type { TidyOptions } from '../../src/index.js';
+import { createTidier, tidy, tidyAst } from '../../src/index.js';
+import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
+import { runAstPhase } from '../../src/core/engine.js';
+import { applyPatches, selectPatches } from '../../src/core/patch.js';
+import type { AstRule } from '../../src/core/types.js';
+
+const makeAstRule = (
+    id: string,
+    meta: Partial<AstRule['meta']> = {},
+    run: AstRule['run'] = () => false,
+): AstRule => ({
+    meta: {
+        id,
+        category: 'style',
+        safety: 'safe',
+        phase: 'ast-format',
+        defaultEnabled: true,
+        ...meta,
+    },
+    run,
+});
+
+describe('default policy', () => {
+    it('only enables pure formatting with zero config', () => {
+        expect(DEFAULT_CATEGORIES).toEqual({ style: 'on', lint: 'off', hygiene: 'off' });
+
+        expect(tidy('==标题==')).toEqual({
+            code: '== 标题 ==',
+            changed: true,
+            appliedRules: ['style/heading-space'],
+            warnings: [],
+        });
+
+        const lintResult = tidy('</b/>');
+        expect(lintResult.code).toBe('</b/>');
+        expect(lintResult.changed).toBe(false);
+        expect(lintResult.appliedRules).toEqual([]);
+
+        const hygieneResult = tidy('[[a|a]]');
+        expect(hygieneResult.code).toBe('[[a|a]]');
+        expect(hygieneResult.changed).toBe(false);
+    });
+
+    it('orders enabled rules by phase, then by id', () => {
+        const enabled = resolveRules({ categories: { lint: 'on', hygiene: 'on' } });
+        expect(enabled.map(({ rule }) => rule.meta.id)).toEqual([
+            'lint/charinsert-whitespace',
+            'lint/duplicate-attribute',
+            'lint/redirect-link-text',
+            'lint/self-closing-end-tag',
+            'lint/unnecessary-url-encoding',
+            'lint/useless-fragment',
+            'hygiene/redundant-link-pipe',
+            'style/extlink-space',
+            'style/heading-space',
+            'style/list-marker-space',
+            'style/trailing-whitespace',
+        ]);
+    });
+});
+
+describe('config resolution', () => {
+    it('enables a category but still requires `defaultEnabled`', () => {
+        const offByDefault = makeAstRule('fake/off', { defaultEnabled: false });
+        expect(resolveRules({}, [offByDefault])).toHaveLength(0);
+        expect(resolveRules({ rules: { 'fake/off': 'on' } }, [offByDefault])).toHaveLength(1);
+    });
+
+    it('gates `unsafe` rules behind `allowUnsafe`, unless forced on', () => {
+        const unsafe = makeAstRule('fake/unsafe', { safety: 'unsafe' });
+        expect(resolveRules({}, [unsafe])).toHaveLength(0);
+        expect(resolveRules({ allowUnsafe: true }, [unsafe])).toHaveLength(1);
+        expect(resolveRules({ rules: { 'fake/unsafe': 'on' } }, [unsafe])).toHaveLength(1);
+    });
+
+    it('lets an explicit `off` win over an enabled category', () => {
+        expect(tidy('==标题==', { rules: { 'style/heading-space': 'off' } })).toEqual({
+            code: '==标题==',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('lets an explicit `on` win over a disabled category', () => {
+        const result = tidy('[[a|a]]', { rules: { 'hygiene/redundant-link-pipe': 'on' } });
+        expect(result.code).toBe('[[a]]');
+        expect(result.appliedRules).toEqual(['hygiene/redundant-link-pipe']);
+    });
+
+    it('forwards per-rule options', () => {
+        const result = tidy('== 标题 ==', {
+            rules: { 'style/heading-space': ['on', { spacing: 'never' }] },
+        });
+        expect(result.code).toBe('==标题==');
+    });
+
+    it('rejects unknown rule ids', () => {
+        expect(() =>
+            tidy('x', { rules: { 'nope/nope': 'on' } as unknown as TidyOptions['rules'] }),
+        ).toThrow(RangeError);
+    });
+
+    it('rejects array rule configs not starting with "on"', () => {
+        expect(() =>
+            tidy('== 标题 ==', {
+                rules: {
+                    'style/heading-space': ['off', { spacing: 'never' }],
+                } as unknown as TidyOptions['rules'],
+            }),
+        ).toThrow(RangeError);
+    });
+
+    it('ignores explicit undefined values in categories and rules', () => {
+        const result = tidy('==x==', {
+            categories: { style: undefined } as unknown as TidyOptions['categories'],
+            rules: { 'style/heading-space': undefined } as unknown as TidyOptions['rules'],
+        });
+        expect(result.code).toBe('== x ==');
+        expect(result.appliedRules).toEqual(['style/heading-space']);
+    });
+
+    it('rejects non-string, invalid rule overrides, invalid categories, and non-boolean allowUnsafe', () => {
+        for (const bad of [true, 42, 'yes', 'ON', {}, null, ['on', null], ['on', 123]]) {
+            expect(() =>
+                tidy('== x ==', {
+                    rules: { 'style/heading-space': bad } as unknown as TidyOptions['rules'],
+                }),
+            ).toThrow(RangeError);
+        }
+
+        expect(() =>
+            tidy('== x ==', {
+                categories: { style: 'YES' } as unknown as TidyOptions['categories'],
+            }),
+        ).toThrow(RangeError);
+
+        expect(() =>
+            tidy('== x ==', {
+                allowUnsafe: 'true' as unknown as boolean,
+            }),
+        ).toThrow(RangeError);
+    });
+
+    it('infers exact rule ids and per-rule option types on TidyOptions', () => {
+        type Rules = NonNullable<TidyOptions['rules']>;
+        expectTypeOf<Rules['style/heading-space']>().toEqualTypeOf<
+            'on' | 'off' | readonly ['on', { readonly spacing?: 'always' | 'never' }] | undefined
+        >();
+        expectTypeOf<Rules['lint/self-closing-end-tag']>().toEqualTypeOf<
+            'on' | 'off' | readonly ['on', Record<string, never>] | undefined
+        >();
+    });
+});
+
+describe('pipeline', () => {
+    it('runs all three phases in one call', () => {
+        const result = tidy('==标题==\n</b/>\n[[a|a]]', {
+            categories: { lint: 'on', hygiene: 'on' },
+        });
+        expect(result.code).toBe('== 标题 ==\n</b>\n[[a]]');
+        expect(result.appliedRules).toEqual([
+            'lint/self-closing-end-tag',
+            'hygiene/redundant-link-pipe',
+            'style/heading-space',
+        ]);
+    });
+
+    it('aligns lint-fix patch offsets with parser input normalization', () => {
+        expect(tidy('x\r\n</b/>', { categories: { lint: 'on' } })).toEqual({
+            code: 'x\n</b>',
+            changed: true,
+            appliedRules: ['lint/self-closing-end-tag'],
+            warnings: [],
+        });
+
+        expect(tidy('\r\n\r\n\r\n\r\n</b/>xb</i/>\r\n', { categories: { lint: 'on' } })).toEqual({
+            code: '\n\n\n\n</b>xb</i>\n',
+            changed: true,
+            appliedRules: ['lint/self-closing-end-tag'],
+            warnings: [],
+        });
+
+        expect(tidy('\0\0/></b/>', { categories: { lint: 'on' } })).toEqual({
+            code: '/></b>',
+            changed: true,
+            appliedRules: ['lint/self-closing-end-tag'],
+            warnings: [],
+        });
+    });
+
+    it('normalizes bare CR to LF while staying idempotent and preserving protected contexts', () => {
+        for (const input of [
+            '\r==x==',
+            'a\r==x==',
+            '\r----',
+            'a\r\0',
+            'a\r\x7F',
+            '\r\0',
+            '\r\0\n',
+            '\r\r\n',
+        ]) {
+            const first = tidy(input);
+            const second = tidy(first.code);
+            expect(second.code).toBe(first.code);
+            expect(first.code).not.toContain('\r');
+
+            const offFirst = tidy(input, { categories: { style: 'off' } });
+            const offSecond = tidy(offFirst.code, { categories: { style: 'off' } });
+            expect(offSecond.code).toBe(offFirst.code);
+            expect(offFirst.code).not.toContain('\r');
+        }
+
+        expect(tidy('\r==x==').code).toBe('\n== x ==');
+        expect(tidy('a\r\0').code).toBe('a\n');
+        expect(tidy('\r\0\n').code).toBe('\n');
+        expect(tidy('\r\r\n').code).toBe('\n\n');
+        expect(tidy('a\rb').code).toBe('a\nb');
+        expect(tidy('<pre>x\ry</pre>').code).toBe('<pre>x\ny</pre>');
+        expect(tidy('<nowiki>a\rb</nowiki>').code).toBe('<nowiki>a\nb</nowiki>');
+        expect(tidy('<syntaxhighlight>a\rb</syntaxhighlight>').code).toBe(
+            '<syntaxhighlight>a\nb</syntaxhighlight>',
+        );
+        expect(tidy('<poem>a\rb</poem>').code).toBe('<poem>a\nb</poem>');
+
+        expect(tidy('a\r\nb', { categories: { style: 'off' } })).toEqual({
+            code: 'a\nb',
+            changed: true,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('reuses the resolved configuration through createTidier', () => {
+        const tidier = createTidier({ categories: { hygiene: 'on' } });
+        expect(tidier.tidy('[[a|a]]').code).toBe('[[a]]');
+
+        const root = Parser.parse('==x==');
+        expect(tidier.tidyAst(root).code).toBe('== x ==');
+        expect(root.toString()).toBe('== x ==');
+    });
+});
+
+describe('tidyAst', () => {
+    it('mutates the given tree in place', () => {
+        const root = Parser.parse('==标题==');
+        const result = tidyAst(root);
+
+        expect(result.code).toBe('== 标题 ==');
+        expect(result.changed).toBe(true);
+        expect(result.appliedRules).toEqual(['style/heading-space']);
+        expect(result.warnings).toEqual([]);
+        expect(root.toString()).toBe('== 标题 ==');
+    });
+
+    it('skips enabled lint-fix rules and warns about it', () => {
+        const result = tidyAst(Parser.parse('</b/>'), { categories: { lint: 'on' } });
+
+        expect(result.code).toBe('</b/>');
+        expect(result.changed).toBe(false);
+        expect(result.appliedRules).toEqual([]);
+        expect(result.warnings).toHaveLength(1);
+        expect(result.warnings[0]).toContain('lint/self-closing-end-tag');
+    });
+});
+
+describe('patch handling', () => {
+    it('drops overlapping patches and reports them', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'a/a', range: [0, 5], text: 'x' },
+                { ruleId: 'b/b', range: [3, 8], text: 'y' },
+            ],
+            '0123456789',
+        );
+
+        expect(accepted.map(({ ruleId }) => ruleId)).toEqual(['a/a']);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('b/b');
+    });
+
+    it('keeps adjacent non-overlapping patches', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'a/a', range: [0, 3], text: 'X' },
+                { ruleId: 'b/b', range: [3, 6], text: 'Y' },
+            ],
+            '0123456789',
+        );
+
+        expect(accepted).toHaveLength(2);
+        expect(warnings).toEqual([]);
+        expect(applyPatches('0123456789', accepted)).toBe('XY6789');
+    });
+
+    it('keeps zero-width insertions at the same offset in acceptance order', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'a/a', range: [2, 2], text: 'x' },
+                { ruleId: 'b/b', range: [2, 2], text: 'y' },
+            ],
+            '0123456789',
+        );
+
+        expect(accepted).toHaveLength(2);
+        expect(warnings).toEqual([]);
+        expect(applyPatches('0123456789', accepted)).toBe('01xy23456789');
+    });
+
+    it('treats zero-width insertion at the start of a replacement as colliding', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'ins', range: [2, 2], text: 'X' },
+                { ruleId: 'rep', range: [2, 4], text: 'Z' },
+            ],
+            'abcdef',
+        );
+
+        expect(accepted.map(({ ruleId }) => ruleId)).toEqual(['ins']);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('rep');
+        expect(applyPatches('abcdef', accepted)).toBe('abXcdef');
+    });
+
+    it('keeps zero-width insertion at the end of a replacement regardless of input order', () => {
+        const forward = selectPatches(
+            [
+                { ruleId: 'rep', range: [2, 4], text: 'Z' },
+                { ruleId: 'ins', range: [4, 4], text: 'X' },
+            ],
+            'abcdef',
+        );
+        const reverse = selectPatches(
+            [
+                { ruleId: 'ins', range: [4, 4], text: 'X' },
+                { ruleId: 'rep', range: [2, 4], text: 'Z' },
+            ],
+            'abcdef',
+        );
+
+        expect(forward.warnings).toEqual([]);
+        expect(reverse.warnings).toEqual([]);
+        expect(applyPatches('abcdef', forward.accepted)).toBe('abZXef');
+        expect(applyPatches('abcdef', reverse.accepted)).toBe('abZXef');
+    });
+
+    it('rejects out-of-range and inverted patches', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'a/a', range: [5, 99], text: 'x' },
+                { ruleId: 'b/b', range: [-1, 2], text: 'y' },
+                { ruleId: 'c/c', range: [2, 1], text: 'z' },
+            ],
+            'abc',
+        );
+
+        expect(accepted).toEqual([]);
+        expect(warnings).toHaveLength(3);
+        expect(warnings[0]).toContain('[5, 99)');
+        expect(warnings[1]).toContain('[-1, 2)');
+        expect(warnings[2]).toContain('[2, 1)');
+    });
+
+    it('applies non-overlapping patches in ascending order', () => {
+        const code = applyPatches('0123456789', [
+            { range: [0, 2], text: 'a' },
+            { range: [5, 7], text: 'b' },
+        ]);
+
+        expect(code).toBe('a234b789');
+    });
+});
+
+describe('fail fast', () => {
+    it('propagates rule errors instead of swallowing them', () => {
+        const boom = makeAstRule('fake/boom', { phase: 'ast-fix' }, () => {
+            throw new Error('boom');
+        });
+
+        expect(() => runAstPhase([{ rule: boom, options: {} }], Parser.parse('x'))).toThrow('boom');
+    });
+});

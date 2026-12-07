@@ -1,0 +1,94 @@
+import type { RuleOptions, Token } from '../../core/types.js';
+import { defineRule } from '../../core/define-rule.js';
+import { walkTokens } from '../../utils/ast.js';
+
+const RULE_ID = 'style/heading-space';
+
+/** 标题两侧是否保留单个 ASCII 空格的模式。 */
+export type HeadingSpaceSpacing = 'always' | 'never';
+
+/** `style/heading-space` 规则的配置选项。 */
+export interface HeadingSpaceOptions {
+    /** 空格策略，默认为 `"always"`。 */
+    readonly spacing?: HeadingSpaceSpacing;
+}
+
+const readSpacing = (options: RuleOptions): HeadingSpaceSpacing => {
+    const { spacing } = options;
+    if (spacing === undefined || spacing === 'always') {
+        return 'always';
+    }
+    if (spacing === 'never') {
+        return 'never';
+    }
+    throw new TypeError(`Invalid "spacing" option for ${RULE_ID}: ${JSON.stringify(spacing)}`);
+};
+
+const normalizeEdge = (title: Token, side: 'start' | 'end', want: '' | ' '): boolean => {
+    const isStart = side === 'start';
+    const node = isStart ? title.firstChild : title.lastChild;
+    if (node === undefined) {
+        return false;
+    }
+
+    if (node.type === 'text') {
+        const trimmed = isStart ? node.data.replace(/^ +/u, '') : node.data.replace(/ +$/u, '');
+        // 若标题外侧紧邻 `=`，在 `"never"` 模式下保留单个空格以防与标题等号合并改变层级。
+        const boundary = isStart ? trimmed.startsWith('=') : trimmed.endsWith('=');
+        const pad = want === '' && boundary ? ' ' : want;
+        const next = isStart ? pad + trimmed : trimmed + pad;
+        if (next !== node.data) {
+            node.replaceData(next);
+            return true;
+        }
+        return false;
+    }
+
+    if (want !== '') {
+        title.insertAt(want, isStart ? 0 : title.childNodes.length);
+        return true;
+    }
+    return false;
+};
+
+/**
+ * 规范化 `heading-title` 节点外侧的 ASCII 空格。
+ *
+ * 仅修改最外层首尾节点，因此嵌套节点中的注释与 `<nowiki>` 内容不会被改写。
+ */
+const normalizeTitleSpacing = (title: Token, spacing: HeadingSpaceSpacing): boolean => {
+    const want = spacing === 'never' ? '' : ' ';
+    const changedStart = normalizeEdge(title, 'start', want);
+    const changedEnd = normalizeEdge(title, 'end', want);
+    return changedStart || changedEnd;
+};
+
+/** 规范化 wikitext 标题等号内侧的空格（`==标题==` <-> `== 标题 ==`）。 */
+export const headingSpace = defineRule<HeadingSpaceOptions>()({
+    meta: {
+        id: RULE_ID,
+        category: 'style',
+        safety: 'safe',
+        phase: 'ast-format',
+        defaultEnabled: true,
+    },
+    run({ root, options }): boolean {
+        const spacing = readSpacing(options);
+        let changed = false;
+
+        walkTokens(root, (token) => {
+            if (token.is('heading')) {
+                const title = token.firstChild;
+                // 若标题内仅含空白文本（如 `== ==`），在 `"never"` 模式下移除空格会粘连成 `====` 并破坏标题语法，需保持原样。
+                if (
+                    title.childNodes.some((c) => c.type !== 'text' || c.data.trim() !== '') &&
+                    normalizeTitleSpacing(title, spacing)
+                ) {
+                    changed = true;
+                }
+            }
+        });
+
+        return changed;
+    },
+});

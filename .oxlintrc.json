@@ -1,0 +1,82 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "unicorn", "import", "vitest", "jsdoc"],
+    "categories": {
+        "correctness": "error"
+    },
+    "options": {
+        "typeAware": true
+    },
+    "ignorePatterns": ["dist/**", "node_modules/**"],
+    "rules": {
+        "curly": ["error", "all"],
+        "func-style": ["error", "expression"],
+        "arrow-body-style": ["error", "as-needed"],
+        "prefer-arrow-callback": "error",
+        "prefer-const": "error",
+        "no-var": "error",
+
+        "object-shorthand": "error",
+        "prefer-template": "error",
+        "prefer-object-spread": "error",
+        "prefer-destructuring": "error",
+        "dot-notation": "error",
+
+        "no-else-return": "error",
+        "no-lonely-if": "error",
+        "no-useless-return": "error",
+        "no-unneeded-ternary": "error",
+        "consistent-return": "error",
+        "eqeqeq": ["error", "always"],
+
+        "no-param-reassign": "error",
+        "no-shadow": "error",
+        "no-use-before-define": "error",
+
+        "import/no-duplicates": "error",
+        "import/newline-after-import": "error",
+        "import/no-cycle": "error",
+
+        "typescript/consistent-type-imports": "error",
+        "typescript/array-type": ["error", { "default": "array-simple" }],
+        "typescript/consistent-type-definitions": ["error", "interface"],
+        "typescript/no-import-type-side-effects": "error",
+        "typescript/no-explicit-any": "error",
+        "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
+        "typescript/explicit-module-boundary-types": "error",
+        "typescript/no-base-to-string": "off",
+
+        "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+        "unicorn/catch-error-name": "error",
+        "unicorn/error-message": "error",
+        "unicorn/throw-new-error": "error",
+        "unicorn/prefer-node-protocol": "error",
+        "unicorn/prefer-spread": "error",
+        "unicorn/no-useless-undefined": "error",
+
+        "jsdoc/check-tag-names": "error",
+        "jsdoc/check-property-names": "error",
+        "jsdoc/check-access": "error",
+        "jsdoc/empty-tags": "error",
+        "jsdoc/no-defaults": "error",
+        "jsdoc/require-param-name": "error",
+        "jsdoc/no-blank-blocks": "error",
+
+        "jsdoc/require-param-type": "off",
+        "jsdoc/require-returns-type": "off",
+        "jsdoc/require-property-type": "off"
+    },
+    "overrides": [
+        {
+            "files": ["tests/**"],
+            "rules": {
+                "vitest/expect-expect": "error",
+                "vitest/no-focused-tests": "error",
+                "vitest/no-identical-title": "error",
+                "vitest/valid-expect": "error",
+                "vitest/no-standalone-expect": "error",
+                "vitest/valid-title": "off"
+            }
+        }
+    ]
+}
