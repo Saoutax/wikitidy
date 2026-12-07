@@ -28,8 +28,10 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": "./dist/index.js"
-        }
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
     },
     "scripts": {
         "build": "vite build && tsc --emitDeclarationOnly",
@@ -39,7 +41,8 @@
         "fmt": "oxfmt",
         "fmt:check": "oxfmt --check",
         "docs:gen": "node scripts/sync-rule-docs.mjs",
-        "docs:check": "node scripts/sync-rule-docs.mjs --check"
+        "docs:check": "node scripts/sync-rule-docs.mjs --check",
+        "prepublishOnly": "pnpm docs:check && pnpm fmt:check && pnpm lint && pnpm test && pnpm build"
     },
     "devDependencies": {
         "@types/node": "^26.6.11",
@@ -56,5 +59,6 @@
     },
     "engines": {
         "node": "^22.13.0 || >=24.11.0"
-    }
+    },
+    "packageManager": "pnpm@12.6.0"
 }

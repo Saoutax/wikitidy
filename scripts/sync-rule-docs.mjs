@@ -51,9 +51,12 @@ const loadSourceRules = async () => {
     }
 };
 
+/** 判断规则是否在零配置下默认启用（单一实现，frontmatter 与总览表共用同一口径）。 */
+const isZeroConfigEnabled = (meta, defaultCategories) =>
+    defaultCategories[meta.category] === 'on' && meta.safety === 'safe' && meta.defaultEnabled;
+
 const buildFrontmatter = (meta, defaultCategories) => {
-    const zeroConfigEnabled =
-        defaultCategories[meta.category] === 'on' && meta.safety === 'safe' && meta.defaultEnabled;
+    const zeroConfigEnabled = isZeroConfigEnabled(meta, defaultCategories);
     const supportsTidyAst = meta.phase !== 'lint-fix';
 
     return [
@@ -70,7 +73,10 @@ const buildFrontmatter = (meta, defaultCategories) => {
 
 const replaceFrontmatter = (content, frontmatter) => {
     const normalized = content.replace(/\r\n/gu, '\n');
-    const body = normalized.replace(/^---\n[\s\S]*?\n---\n*/u, '');
+    // 仅当文档以 frontmatter 开头时才剥离，避免把正文首个 `---...---` 块误当 frontmatter。
+    const body = normalized.startsWith('---\n')
+        ? normalized.replace(/^---\n[\s\S]*?\n---\n*/u, '')
+        : normalized;
     return `${frontmatter}\n\n${body}`;
 };
 
@@ -147,6 +153,23 @@ const syncFile = async (filePath, nextContent, oxfmtOptions, isCheck, staleFiles
     console.log(`Updated ${relPath}`);
 };
 
+/** 递归收集 `docs/rules` 下除 README 外的全部规则文档相对路径（`<category>/<name>.md`）。 */
+const collectRuleDocPaths = async () => {
+    const docPaths = [];
+    for (const dirEntry of await fs.readdir(RULES_DOCS_DIR, { withFileTypes: true })) {
+        if (!dirEntry.isDirectory()) {
+            continue;
+        }
+        const categoryDir = path.join(RULES_DOCS_DIR, dirEntry.name);
+        for (const fileEntry of await fs.readdir(categoryDir, { withFileTypes: true })) {
+            if (fileEntry.isFile() && fileEntry.name.endsWith('.md')) {
+                docPaths.push(`${dirEntry.name}/${fileEntry.name}`);
+            }
+        }
+    }
+    return docPaths;
+};
+
 const main = async () => {
     const isCheck = process.argv.includes('--check');
     const [{ rules, defaultCategories }, oxfmtOptions] = await Promise.all([
@@ -159,19 +182,39 @@ const main = async () => {
 
     for (const { meta } of sortedRules) {
         const docPath = path.join(RULES_DOCS_DIR, `${meta.id}.md`);
-        const raw = await fs.readFile(docPath, 'utf8');
+        let raw;
+        try {
+            raw = await fs.readFile(docPath, 'utf8');
+        } catch (error) {
+            throw new Error(
+                `Missing rule doc for "${meta.id}": expected ${path.relative(ROOT_DIR, docPath)}.`,
+                { cause: error },
+            );
+        }
         const frontmatter = buildFrontmatter(meta, defaultCategories);
         const nextContent = replaceFrontmatter(raw, frontmatter);
         await syncFile(docPath, nextContent, oxfmtOptions, isCheck, staleFiles);
 
         tableEntries.push({
             meta,
-            zeroConfigEnabled:
-                defaultCategories[meta.category] === 'on' &&
-                meta.safety === 'safe' &&
-                meta.defaultEnabled,
+            zeroConfigEnabled: isZeroConfigEnabled(meta, defaultCategories),
             summary: extractSummary(nextContent),
         });
+    }
+
+    // 孤儿文档检测：注册表中不存在的规则留下的文档不应被长期遗漏。
+    const expectedDocPaths = new Set(sortedRules.map(({ meta }) => `${meta.id}.md`));
+    const orphanDocs = (await collectRuleDocPaths()).filter(
+        (docPath) => !expectedDocPaths.has(docPath),
+    );
+    if (orphanDocs.length > 0) {
+        const message = `Orphan rule docs without a registered rule: ${orphanDocs.join(', ')}`;
+        if (isCheck) {
+            console.error(message);
+            staleFiles.push(...orphanDocs.map((docPath) => `docs/rules/${docPath}`));
+        } else {
+            console.warn(`[warn] ${message}`);
+        }
     }
 
     const indexRaw = await fs.readFile(RULES_INDEX_PATH, 'utf8');

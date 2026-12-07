@@ -10,6 +10,9 @@ runRuleTests(uselessFragment, {
         '[[File:Example.png]]',
         // 受保护上下文保持原样。
         '<nowiki>[[Category:Foo#bar]]</nowiki>',
+        '<pre>[[Category:Foo#bar]]</pre>',
+        '<syntaxhighlight>[[Category:Foo#bar]]</syntaxhighlight>',
+        '<math>[[Category:Foo#bar]]</math>',
         '<!-- [[Category:Foo#bar]] -->',
     ],
     invalid: [

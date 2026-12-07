@@ -104,6 +104,20 @@ describe('config resolution', () => {
         ).toThrow(RangeError);
     });
 
+    it('rejects unknown category keys', () => {
+        expect(() =>
+            tidy('x', { categories: { foo: 'on' } as unknown as TidyOptions['categories'] }),
+        ).toThrow(RangeError);
+    });
+
+    it('shallow-clones per-rule options so caller mutations do not affect createTidier', () => {
+        const ruleOpts: { spacing: 'always' | 'never' } = { spacing: 'never' };
+        const tidier = createTidier({ rules: { 'style/heading-space': ['on', ruleOpts] } });
+        ruleOpts.spacing = 'always';
+
+        expect(tidier.tidy('== 标题 ==').code).toBe('==标题==');
+    });
+
     it('rejects array rule configs not starting with "on"', () => {
         expect(() =>
             tidy('== 标题 ==', {
@@ -372,6 +386,15 @@ describe('patch handling', () => {
 
         expect(code).toBe('a234b789');
     });
+
+    it('throws RangeError when applyPatches receives overlapping patches directly', () => {
+        expect(() =>
+            applyPatches('0123456789', [
+                { range: [0, 5], text: 'a' },
+                { range: [3, 7], text: 'b' },
+            ]),
+        ).toThrow(RangeError);
+    });
 });
 
 describe('fail fast', () => {
@@ -381,5 +404,46 @@ describe('fail fast', () => {
         });
 
         expect(() => runAstPhase([{ rule: boom, options: {} }], Parser.parse('x'))).toThrow('boom');
+    });
+});
+
+describe('edge inputs', () => {
+    it('handles empty, blank-line-only, and comment-only inputs idempotently', () => {
+        for (const input of ['', '\n\n', '<!-- 注释 -->\n']) {
+            const first = tidy(input);
+            expect(first.code).toBe(input);
+            expect(first.changed).toBe(false);
+            expect(first.appliedRules).toEqual([]);
+            expect(first.warnings).toEqual([]);
+
+            const second = tidy(first.code);
+            expect(second.code).toBe(first.code);
+            expect(second.changed).toBe(false);
+        }
+    });
+
+    it('computes lint-fix patch offsets in UTF-16 code units for astral characters', () => {
+        // `𝄞` 与 `🎵` 各占 2 个 UTF-16 码元。
+        const result = tidy('𝄞🎵</b/>', { categories: { lint: 'on' } });
+        expect(result.code).toBe('𝄞🎵</b>');
+        expect(result.appliedRules).toEqual(['lint/self-closing-end-tag']);
+        expect(result.warnings).toEqual([]);
+    });
+
+    it('never mutates the global Parser.config', () => {
+        const beforeRef = Parser.config;
+        const beforeSnapshot = structuredClone(Parser.config);
+        tidy('==标题==\n[[a|a]]\n</b/>', { categories: { lint: 'on', hygiene: 'on' } });
+        expect(Parser.config).toBe(beforeRef);
+        expect(Parser.config).toEqual(beforeSnapshot);
+    });
+
+    it('validates options eagerly in createTidier', () => {
+        expect(() =>
+            createTidier({ rules: { 'nope/nope': 'on' } as unknown as TidyOptions['rules'] }),
+        ).toThrow(RangeError);
+        expect(() => createTidier({ allowUnsafe: 'yes' as unknown as boolean })).toThrow(
+            RangeError,
+        );
     });
 });

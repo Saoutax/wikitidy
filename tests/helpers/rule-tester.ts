@@ -13,6 +13,8 @@ export interface InvalidCase {
     readonly input: string;
     readonly output: string;
     readonly options?: RuleOptions;
+    /** 期望的 `warnings`（默认为空数组：规则补丁不应被引擎过滤）。 */
+    readonly expectedWarnings?: readonly string[];
 }
 
 /** 单条规则的完整测试集。 */
@@ -33,8 +35,10 @@ const optionsFor = (rule: Rule, ruleOptions?: RuleOptions): TidyOptions => ({
 /**
  * 类似 ESLint `RuleTester` 的单规则测试套件：
  *
- * - 所有 `valid` 用例必须原样透传（`code === input` 且 `changed === false`）；
- * - 所有 `invalid` 用例必须精确产出 `output` 并记录规则 ID；
+ * - 所有 `valid` 用例必须原样透传（`code === input`、`changed === false`、
+ *   `appliedRules` 为空、无 `warnings`），且二次执行同样原样透传；
+ * - 所有 `invalid` 用例必须精确产出 `output`、`appliedRules` 恰为本规则，
+ *   `warnings` 与 `expectedWarnings`（默认空）一致；
  * - 所有 `invalid` 产出必须满足二次执行幂等性。
  */
 export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
@@ -42,20 +46,27 @@ export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
         for (const raw of cases.valid ?? []) {
             const testCase: ValidCase = typeof raw === 'string' ? { input: raw } : raw;
             it(`valid: ${JSON.stringify(testCase.input)}`, () => {
-                const result = tidy(testCase.input, optionsFor(rule, testCase.options));
+                const config = optionsFor(rule, testCase.options);
+                const result = tidy(testCase.input, config);
                 expect(result.code).toBe(testCase.input);
                 expect(result.changed).toBe(false);
-                expect(result.appliedRules).not.toContain(rule.meta.id);
+                expect(result.appliedRules).toEqual([]);
+                expect(result.warnings).toEqual([]);
+
+                const second = tidy(result.code, config);
+                expect(second.code).toBe(testCase.input);
+                expect(second.changed).toBe(false);
             });
         }
 
         for (const invalidCase of cases.invalid ?? []) {
-            const { input, output, options } = invalidCase;
+            const { input, output, options, expectedWarnings = [] } = invalidCase;
             it(`invalid: ${JSON.stringify(input)} -> ${JSON.stringify(output)}`, () => {
                 const config = optionsFor(rule, options);
                 const first = tidy(input, config);
                 expect(first.code).toBe(output);
-                expect(first.appliedRules).toContain(rule.meta.id);
+                expect(first.appliedRules).toEqual([rule.meta.id]);
+                expect(first.warnings).toEqual(expectedWarnings);
 
                 const second = tidy(first.code, config);
                 expect(second.code).toBe(first.code);

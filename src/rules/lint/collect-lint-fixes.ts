@@ -13,7 +13,7 @@ export const collectLintFixes = (
     const patches: TextPatch[] = [];
     for (const error of errors) {
         const { fix } = error;
-        if (fix === undefined || !predicate(error, fix)) {
+        if (!fix || !predicate(error, fix)) {
             continue;
         }
         patches.push({ range: [fix.range[0], fix.range[1]], text: fix.text });

@@ -9,6 +9,8 @@ runRuleTests(extlinkSpace, {
         '[https://example.com <!--注释-->文本]',
         '<nowiki>[https://example.com   不改写]</nowiki>',
         '<pre>[https://example.com   不改写]</pre>',
+        '<syntaxhighlight>[https://example.com   不改写]</syntaxhighlight>',
+        '<math>[https://example.com   不改写]</math>',
         '<!-- [https://example.com   不改写] -->',
     ],
     invalid: [

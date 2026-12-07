@@ -1,7 +1,5 @@
 # 入门指南
 
-本指南介绍如何在项目中安装、配置并使用 `wikitidy`，以及它如何与 `wikiparser-node` 协作。
-
 ## 安装与环境要求
 
 - **Node.js**：`^22.13.0 || >=24.11.0`
@@ -12,7 +10,7 @@
 pnpm add wikitidy
 ```
 
-`wikitidy` 仅提供 ESM 导出（`"type": "module"`），无任何运行时 `dependencies`，所有规则与核心引擎均为纯同步执行。
+`wikitidy` 为纯同步 ESM 包（`"type": "module"`），零运行时依赖；`exports` 同时提供 `import` 与 `default` 条件，支持 ESM `import` 与 Node `require(esm)`。
 
 ---
 
@@ -80,5 +78,5 @@ console.log(root.toString() === result.code); // true
 ## 安全边界与幂等性
 
 - **受保护上下文**：规则不会破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释 `<!-- ... -->` 的内部内容，也不会意外引入或删除会触发 `<pre>` 块的行首空格。
-- **严格幂等性**：对任意合法输出再次运行相同配置的 `tidy()`，都会得到 `changed: false` 且 `appliedRules: []`。
+- **严格幂等性**：对所有 `safe` 规则的输出再次运行相同配置的 `tidy()`，都会得到 `changed: false` 且 `appliedRules: []`（个别 `unsafe` 规则受上游诊断限制需多次执行至收敛，详见对应规则文档）。
 - **快速失败**：传入未知规则 ID、非法开关取值或非法规则参数时，会直接抛出 `RangeError` 或 `TypeError`，不会静默忽略错误。

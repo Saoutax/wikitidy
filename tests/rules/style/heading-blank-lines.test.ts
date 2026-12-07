@@ -13,6 +13,9 @@ runRuleTests(headingBlankLines, {
         '<nowiki>\n前文\n== 标题 ==\n\n正文\n</nowiki>',
         '<pre>\n前文\n== 标题 ==\n\n正文\n</pre>',
         '<!--\n前文\n== 标题 ==\n-->',
+        '<syntaxhighlight>\n前文\n== 标题 ==\n\n正文\n</syntaxhighlight>',
+        '<poem>\n前文\n== 标题 ==\n\n正文\n</poem>',
+        '<math>== 标题 ==</math>',
         '{{模板|\n前文\n== 标题 ==\n}}',
         {
             input: '前文\n\n== 标题 ==\n\n正文',
@@ -84,5 +87,20 @@ describe('style/heading-blank-lines options validation', () => {
                 },
             }),
         ).toThrow(TypeError);
+    });
+});
+
+describe('style/heading-blank-lines default policy', () => {
+    const sample = '前文\n== 标题 ==\n正文';
+
+    it('is disabled by default even when style category is enabled', () => {
+        expect(tidy(sample).code).toBe(sample);
+        expect(tidy(sample, { categories: { style: 'on' } }).code).toBe(sample);
+    });
+
+    it('runs when explicitly enabled via rules override', () => {
+        const result = tidy(sample, { rules: { 'style/heading-blank-lines': 'on' } });
+        expect(result.code).toBe('前文\n\n== 标题 ==\n正文');
+        expect(result.changed).toBe(true);
     });
 });

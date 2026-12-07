@@ -22,7 +22,7 @@
 | [`lint/blank-alt`](lint/blank-alt.md)                                   | 关闭     | 移除文件嵌入语法中取值为空的 `alt=` 参数（例如将 `[[File:Example.png\|alt=]]` 修复为 `[[File:Example.png]]`）。                                                     |
 | [`lint/charinsert-whitespace`](lint/charinsert-whitespace.md)           | 关闭     | 移除多行 `<charinsert>` 扩展标签内各行首尾多余的空白字符。                                                                                                          |
 | [`lint/duplicate-attribute`](lint/duplicate-attribute.md)               | 关闭     | 移除 HTML 或扩展标签中空值或与前值相同的重复属性（例如 `<span id="a" id="a">`）。                                                                                   |
-| [`lint/inline-table-pipe`](lint/inline-table-pipe.md)                   | 关闭     | 将表格跨行单元格文本中出现的 `\|\|` 替换为换行后的新单元格分隔符（例如 `\n\|`）。                                                                                   |
+| [`lint/inline-table-pipe`](lint/inline-table-pipe.md)                   | 关闭     | 将表格跨行单元格文本中出现的 `\|\|` 替换为换行后的新单元格分隔符（td 为 `\n\|`，th 为 `\n!`，caption 为 `\n\|+`）。                                                 |
 | [`lint/invalid-conversion-flag`](lint/invalid-conversion-flag.md)       | 关闭     | 将语言转换器（`-{...}-`）中误写为小写的转换标志转换为大写（例如将 `-{h\|foo}-` 修复为 `-{H\|foo}-`）。                                                              |
 | [`lint/invalid-image-parameter`](lint/invalid-image-parameter.md)       | 关闭     | 移除 `<gallery>` 或 `[[File:...]]` 中无效的图片参数及不允许出现的宽度参数（例如 `[[File:Example.png\|frame\|100px]]`）。                                            |
 | [`lint/misplaced-self-closing-tag`](lint/misplaced-self-closing-tag.md) | 关闭     | 启发式修复同一行内误将行内格式闭合标签写成自闭合标签的笔误（例如将 `<small>文本<small/>` 修复为 `<small>文本</small>`）。                                           |

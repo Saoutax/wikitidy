@@ -46,6 +46,7 @@ const normalizeListToken = (listToken: Token, includeDefinition: boolean): boole
     }
 
     const markerOnly = markerNode.data.replace(/[ \t]+$/u, '');
+    // 仅跳过末级为 `;` / `:` 的定义列表标记；`:*`、`;*` 等末级为 ul/ol 的混合标记仍规范化。
     if (!includeDefinition && /[;:]$/u.test(markerOnly)) {
         return false;
     }

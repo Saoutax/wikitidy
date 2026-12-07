@@ -38,7 +38,7 @@ const INLINE_FORMAT_TAGS = new Set([
 ]);
 
 /** 遇到这些受保护节点或注释时跳过其内部扫描，避免误触原文。 */
-const PROTECTED_NODE_TYPES = new Set(['ext', 'comment', 'noinclude', 'includeonly', 'onlyinclude']);
+const PROTECTED_NODE_TYPES = new Set(['ext', 'comment', 'noinclude', 'include', 'onlyinclude']);
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
 type AstNode = Token['childNodes'][number];
@@ -130,6 +130,9 @@ const fixContainer = (container: Token): boolean => {
  * - 在 MediaWiki（RemexHtml）解析语义中，`<small>文本<small/>后续` 会将 `<small/>` 视为第二个开始标签，
  *   改写为 `</small>` 会改变后续内容的渲染样式，因此本规则标记为 `unsafe` 且默认关闭。
  * - 仅处理无属性的常见行内格式标签，不跨换行符、不跨 AST 容器节点配对，遇到嵌套或后续存在 `</tag>` 的歧义情况时跳过。
+ * - 启发式边界：配对检测只查看同层级的直接后续兄弟节点；真正的闭合标签若嵌在
+ *   同一行的兄弟 token 内部（如模板/解析器函数返回值）将无法被识别，此时该
+ *   自闭合写法会被保守地改写为闭合标签（已属 `unsafe` 范畴）。
  */
 export const misplacedSelfClosingTag = defineRule({
     meta: {

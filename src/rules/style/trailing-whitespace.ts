@@ -4,7 +4,6 @@ import { PROTECTED_CONTAINER_TYPES } from '../../utils/ast.js';
 
 const RULE_ID = 'style/trailing-whitespace';
 
-/** 匹配行尾连续的 ASCII 空格与制表符。 */
 const TRAILING_ASCII_WHITESPACE = /[ \t]+$/u;
 
 type AstNodes = Token['childNodes'][number];
@@ -118,7 +117,9 @@ const applyCutsToSpan = (span: EditableTextSpan): void => {
  *
  * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 等 `ext` 节点、HTML 注释、
  *   模板/解析器函数/参数及标签属性内部；
- * - 跳过以 ASCII 空格开头的非空行（潜在缩进 `<pre>` 块），保留其行尾空白；
+ * - 跳过以 ASCII 空格开头的行（含全空白行）：缩进 `<pre>` 块打开后，仅含空格的行会继续
+ *   pre 块，清空其行首空格会把一个 pre 拆成两个，改变渲染语义；
+ * - 以制表符开头的空白行仍可清理（MediaWiki 中制表符行首不触发 pre）；
  * - 保留 `\u00A0`、`\u3000` 等在 MediaWiki/HTML 中不会被折叠的 Unicode 空白字符；
  * - 一并清理文档末尾（EOF 前无尾随换行符）的行尾空格。
  */
@@ -147,9 +148,8 @@ export const trailingWhitespace = defineRule({
             }
 
             const trailingLen = match[0].length;
-            const isBlankLine = trailingLen === line.length;
-            // 以 ASCII 空格开头的非空行在 MediaWiki 中可能触发缩进 `<pre>` 块，保守跳过。
-            if (!isBlankLine && line.startsWith(' ')) {
+            // 跳过以空格开头的行（潜在缩进 `<pre>` 及其全空白延续行）。
+            if (line.startsWith(' ')) {
                 continue;
             }
 

@@ -61,10 +61,17 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
     options: TidyOptions<TRules> = {},
     registry: readonly Rule[] = defaultRules,
 ): EnabledRule[] => {
+    const categoriesInput: Partial<Record<RuleCategory, RuleSwitch>> = options.categories ?? {};
+    const unknownCategoryKeys = Object.keys(categoriesInput).filter(
+        (key) => key !== 'style' && key !== 'lint' && key !== 'hygiene',
+    );
+    if (unknownCategoryKeys.length > 0) {
+        throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
+    }
     const categories: Record<RuleCategory, RuleSwitch> = {
-        style: readCategorySwitch('style', options.categories?.style),
-        lint: readCategorySwitch('lint', options.categories?.lint),
-        hygiene: readCategorySwitch('hygiene', options.categories?.hygiene),
+        style: readCategorySwitch('style', categoriesInput.style),
+        lint: readCategorySwitch('lint', categoriesInput.lint),
+        hygiene: readCategorySwitch('hygiene', categoriesInput.hygiene),
     };
     const allowUnsafeValue: unknown = options.allowUnsafe;
     if (allowUnsafeValue !== undefined && typeof allowUnsafeValue !== 'boolean') {
@@ -103,7 +110,8 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
                 throw new RangeError(`Invalid rule options for "${id}": expected an object.`);
             }
             isEnabled = true;
-            ruleOptions = rawOptions ?? {};
+            // 浅拷贝，避免外部修改 options 影响后续调用。
+            ruleOptions = rawOptions === undefined ? {} : { ...rawOptions };
         } else if (override !== undefined) {
             throw new RangeError(`Invalid rule config for "${id}": ${JSON.stringify(override)}`);
         }

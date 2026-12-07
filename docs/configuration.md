@@ -133,7 +133,7 @@ const result = tidy('== 标题 ==', {
 
 `wikitidy` 不会静默忽略错误配置。以下情况会在调用 `tidy`、`createTidier` 或 `tidyAst` 时立即抛出 `RangeError`（或由规则内部参数校验抛出 `TypeError`）：
 
-- `categories` 中包含 `'on'` / `'off'` 以外的值；
+- `categories` 中包含未知分类键或 `'on'` / `'off'` 以外的值；
 - `allowUnsafe` 不是布尔值或 `undefined`；
 - `rules` 中包含未注册的规则 ID（抛出 `RangeError: Unknown rule: <id>`）；
 - `rules[id]` 不是 `'on'`、`'off'` 或以 `'on'` 开头的 `[ 'on', object ]` 元组；

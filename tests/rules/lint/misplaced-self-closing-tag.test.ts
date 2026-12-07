@@ -31,6 +31,7 @@ runRuleTests(misplacedSelfClosingTag, {
         '<pre><small>文本<small/></pre>',
         '<syntaxhighlight lang="html"><small>文本<small/></syntaxhighlight>',
         '<poem><small>文本<small/></poem>',
+        '<math><small>文本<small/></math>',
         '<!-- <small>文本<small/> -->',
     ],
     invalid: [

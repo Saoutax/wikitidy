@@ -30,24 +30,23 @@ const runLintFixPhase = (
     lintFixRules: readonly LintFixEntry[],
     source: string,
 ): { root: Token; appliedRules: string[]; warnings: string[] } => {
+    // `source` 已由 `normalizeInput` 归一化，直接作为 lint 偏移与补丁应用的基准。
     const root = Parser.parse(source);
-    // `Parser.parse()` 会在解析前清洗 `\0`、`\x7F` 与行尾 `\r`，`errors` 偏移基于清洗后文本。
-    const normalized = root.toString();
     const errors = root.lint();
     const collected: RulePatch[] = [];
 
     for (const { rule, options } of lintFixRules) {
-        for (const patch of rule.fix({ source: normalized, errors, options })) {
+        for (const patch of rule.fix({ source, root, errors, options })) {
             collected.push({ ruleId: rule.meta.id, range: patch.range, text: patch.text });
         }
     }
 
-    const { accepted, warnings } = selectPatches(collected, normalized);
+    const { accepted, warnings } = selectPatches(collected, source);
     if (accepted.length === 0) {
         return { root, appliedRules: [], warnings };
     }
 
-    const nextSource = applyPatches(normalized, accepted);
+    const nextSource = applyPatches(source, accepted);
     const acceptedIds = new Set(accepted.map((patch) => patch.ruleId));
 
     return {
@@ -71,7 +70,8 @@ const normalizeInput = (source: string): string =>
 /**
  * 对纯文本 wikitext 执行完整三阶段整理流水线（`lint-fix` -> `ast-fix` -> `ast-format`）。
  *
- * 返回的 `changed` 表示最终 `code` 与原始 `wikitext` 是否存在差异（含换行与不可见控制字符归一化）。
+ * 返回的 `changed` 表示最终 `code` 与原始 `wikitext` 是否存在差异（含换行与不可见控制字符归一化）；
+ * 仅以最终文本为准，规则实际执行但净文本效果为零（如等值替换）时 `changed` 为 `false`。
  */
 export const runTidy = (enabled: readonly EnabledRule[], wikitext: string): TidyResult => {
     const cleanInput = normalizeInput(wikitext);
@@ -95,8 +95,8 @@ export const runTidy = (enabled: readonly EnabledRule[], wikitext: string): Tidy
 /**
  * 仅执行 AST 阶段整理（`ast-fix` -> `ast-format`）。
  *
- * 由于已解析的语法树无法回放基于源码偏移的 `lint-fix` 补丁，
- * 已启用的 `lint-fix` 规则将被跳过并通过 `warnings` 提示。
+ * 已启用的 `lint-fix` 规则因依赖源码偏移会被跳过并通过 `warnings` 提示；
+ * 调用方应保证传入的 AST 基于与 `tidy()` 一致的归一化输入解析，以维持幂等性。
  */
 export const runTidyAst = (enabled: readonly EnabledRule[], root: Token): TidyResult => {
     const warnings: string[] = [];

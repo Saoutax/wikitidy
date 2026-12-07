@@ -2,7 +2,6 @@ import type { TextPatch } from './types.js';
 
 /** 附带来源规则 ID 的文本补丁。 */
 export interface RulePatch extends TextPatch {
-    /** 产出该补丁的规则 ID。 */
     readonly ruleId: string;
 }
 
@@ -83,6 +82,11 @@ export const applyPatches = (source: string, patches: readonly TextPatch[]): str
         range: [start, end],
         text,
     } of ordered) {
+        if (start < cursor) {
+            throw new RangeError(
+                `Patch span [${start}, ${end}) overlaps a previously applied patch (cursor=${cursor}); patches must be pre-filtered by "selectPatches".`,
+            );
+        }
         result += source.slice(cursor, start) + text;
         cursor = end;
     }

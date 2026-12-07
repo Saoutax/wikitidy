@@ -33,7 +33,7 @@ const normalizeEdge = (title: Token, side: 'start' | 'end', want: '' | ' '): boo
 
     if (node.type === 'text') {
         const trimmed = isStart ? node.data.replace(/^ +/u, '') : node.data.replace(/ +$/u, '');
-        // 若标题外侧紧邻 `=`，在 `"never"` 模式下保留单个空格以防与标题等号合并改变层级。
+        // `"never"` 模式下若外侧紧邻 `=`，保留/补回单空格防止与标题等号粘连改变层级。
         const boundary = isStart ? trimmed.startsWith('=') : trimmed.endsWith('=');
         const pad = want === '' && boundary ? ' ' : want;
         const next = isStart ? pad + trimmed : trimmed + pad;

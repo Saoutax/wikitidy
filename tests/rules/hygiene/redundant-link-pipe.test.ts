@@ -29,6 +29,9 @@ runRuleTests(redundantLinkPipe, {
         '[[a]]',
         // 受保护上下文保持原样。
         '<nowiki>[[a|a]]</nowiki>',
+        '<pre>[[a|a]]</pre>',
+        '<syntaxhighlight>[[a|a]]</syntaxhighlight>',
+        '<math>[[a|a]]</math>',
         '<!-- [[a|a]] -->',
     ],
     invalid: [
@@ -43,5 +46,7 @@ runRuleTests(redundantLinkPipe, {
         { input: '[[a  b|a b]]', output: '[[a b]]' },
         { input: '[[A&amp;B|A&B]]', output: '[[A&B]]' },
         { input: '[[A&#38;B|A&B]]', output: '[[A&B]]' },
+        // `<poem>` 内容按 wikitext 解析，规则在其中正常生效。
+        { input: '<poem>[[a|a]]</poem>', output: '<poem>[[a]]</poem>' },
     ],
 });

@@ -106,6 +106,8 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
         if (opts.allowConsecutive) {
             return false;
         }
+        // 相邻标题之间同时受前一个标题的 after 与本标题的 before 约束，取二者较大值加 1 作为折中：
+        // 单独一方为 0 时仍会插入另一方的空行（如 before=0、after=1 时标题间仍有 1 个空行）。
         const trailNewlines = countTrailTrailingNewlines(prevSibling);
         const totalNewlines = trailNewlines + prev.data.length;
         const targetTotal = Math.max(opts.before, opts.after) + 1;
@@ -170,7 +172,8 @@ const adjustAfter = (heading: Token, opts: ResolvedOptions): boolean => {
  * 规范化顶层章节标题前后的空行数量。
  *
  * 仅作用于直接位于根节点下的 `heading` 节点，跳过文档首尾、非文本相邻节点以及模板/表格内部；
- * 默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入。
+ * 默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入
+ * （`allowConsecutive: false` 时，连续标题间的空行数取 `max(before, after) + 1` 的折中语义）。
  */
 export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
     meta: {

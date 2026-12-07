@@ -18,6 +18,8 @@ runRuleTests(wikilinkInExtlink, {
         '<nowiki>[https://example.com [[Foo]]]</nowiki>',
         '<!-- [https://example.com [[Foo]]] -->',
         '<pre>[https://example.com [[Foo|bar]]]</pre>',
+        '<syntaxhighlight>[https://example.com [[Foo|bar]]]</syntaxhighlight>',
+        '<math>[https://example.com [[Foo|bar]]]</math>',
     ],
     invalid: [
         {

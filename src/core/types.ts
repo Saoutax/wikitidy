@@ -44,13 +44,10 @@ export interface TidyOptions<TRules extends Record<string, object> = Record<stri
 
 /** 每条规则声明的站点无关元数据。 */
 export interface RuleMeta<TId extends string = string> {
-    /** 规则唯一标识，格式通常为 `<category>/<name>`。 */
+    /** 规则唯一标识，格式为 `<category>/<name>`。 */
     readonly id: TId;
-    /** 规则所属分类。 */
     readonly category: RuleCategory;
-    /** 规则安全性级别。 */
     readonly safety: RuleSafety;
-    /** 规则所属执行阶段。 */
     readonly phase: RulePhase;
     /** 所属分类启用时，该规则是否默认开启。 */
     readonly defaultEnabled: boolean;
@@ -59,15 +56,17 @@ export interface RuleMeta<TId extends string = string> {
 /** 以半开源码区间 `[start, end)` 表示的单次文本替换补丁。 */
 export interface TextPatch {
     /** 半开区间 `[start, end)`，基于 `source` 的 UTF-16 下标。 */
-    range: [number, number];
+    readonly range: readonly [number, number];
     /** 替换后的文本内容。 */
-    text: string;
+    readonly text: string;
 }
 
 /** 传给 `lint-fix` 阶段规则的执行上下文。 */
 export interface LintFixContext {
-    /** 与 `errors` 中偏移量对应的原始 wikitext 源码。 */
+    /** 归一化后、与 `errors` 偏移量对齐的 wikitext 源码。 */
     readonly source: string;
+    /** 由 `source` 解析出的根节点，可用于按 AST 上下文过滤诊断。 */
+    readonly root: Token;
     /** 上游 `root.lint()` 产出的诊断列表。 */
     readonly errors: readonly LintError[];
     /** 当前规则解析后的配置选项。 */
@@ -84,21 +83,14 @@ export interface AstRuleContext {
 
 /** 将上游 `LintError.fix` 转换为文本补丁的 `lint-fix` 规则。 */
 export interface LintFixRule<TId extends string = string> {
-    /** 规则元数据（阶段固定为 `lint-fix`）。 */
     readonly meta: RuleMeta<TId> & { readonly phase: 'lint-fix' };
-    /** 根据源码与 lint 诊断生成待应用补丁。 */
     fix(context: LintFixContext): TextPatch[];
 }
 
 /** 原地修改 AST 节点的 `ast-fix` 或 `ast-format` 规则。 */
 export interface AstRule<TId extends string = string> {
-    /** 规则元数据（阶段为 `ast-fix` 或 `ast-format`）。 */
     readonly meta: RuleMeta<TId> & { readonly phase: 'ast-fix' | 'ast-format' };
-    /**
-     * 原地执行 AST 改写。
-     *
-     * @returns 是否实际修改了 AST
-     */
+    /** 原地执行 AST 改写，返回是否实际修改了 AST。 */
     run(context: AstRuleContext): boolean;
 }
 
@@ -107,31 +99,25 @@ export type Rule = LintFixRule | AstRule;
 
 /** 经配置解析后选中的规则及其运行时选项。 */
 export interface EnabledRule {
-    /** 规则定义。 */
     readonly rule: Rule;
-    /** 解析后的规则选项。 */
     readonly options: RuleOptions;
 }
 
 /** `lint-fix` 阶段已启用规则条目。 */
 export interface LintFixEntry extends EnabledRule {
-    /** `lint-fix` 规则实例。 */
     readonly rule: LintFixRule;
 }
 
 /** AST 阶段已启用规则条目。 */
 export interface AstEntry extends EnabledRule {
-    /** AST 规则实例。 */
     readonly rule: AstRule;
 }
 
-/** 判断已启用条目是否属于 `lint-fix` 阶段。 */
 export const isLintFixEntry = (entry: EnabledRule): entry is LintFixEntry =>
     entry.rule.meta.phase === 'lint-fix';
 
-/** 判断已启用条目是否属于 AST 阶段（`ast-fix` 或 `ast-format`）。 */
 export const isAstEntry = (entry: EnabledRule): entry is AstEntry =>
-    entry.rule.meta.phase !== 'lint-fix';
+    entry.rule.meta.phase === 'ast-fix' || entry.rule.meta.phase === 'ast-format';
 
 /** 单次 tidy 执行的返回结果。 */
 export interface TidyResult {

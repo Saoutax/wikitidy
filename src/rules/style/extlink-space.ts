@@ -7,7 +7,7 @@ const RULE_ID = 'style/extlink-space';
 
 const normalizeExtLink = (extLink: Token): boolean => {
     const urlNode = extLink.firstChild;
-    if (urlNode === undefined || urlNode.type === 'text') {
+    if (urlNode === undefined) {
         return false;
     }
 

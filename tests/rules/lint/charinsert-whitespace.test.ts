@@ -7,6 +7,9 @@ runRuleTests(charinsertWhitespace, {
         '<charinsert>\na\nb\n</charinsert>',
         // 受保护上下文保持原样。
         '<nowiki><charinsert>\n  a  \n  b  \n</charinsert></nowiki>',
+        '<pre><charinsert>\n  a  \n  b  \n</charinsert></pre>',
+        '<syntaxhighlight><charinsert>\n  a  \n  b  \n</charinsert></syntaxhighlight>',
+        '<math><charinsert>\n  a  \n  b  \n</charinsert></math>',
         '<!-- <charinsert>\n  a  \n  b  \n</charinsert> -->',
     ],
     invalid: [

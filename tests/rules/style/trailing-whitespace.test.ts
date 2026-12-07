@@ -6,9 +6,13 @@ runRuleTests(trailingWhitespace, {
         '',
         '普通段落',
         '第一行\n第二行\n',
-        // 以 ASCII 空格开头的非空行（潜在缩进 `<pre>` 块）保留行尾空格。
+        // 以 ASCII 空格开头的行（潜在缩进 `<pre>` 块）保留行尾空格。
         ' 缩进预格式化行  \n',
         ' 缩进<!-- comment -->  \n',
+        // 缩进 pre 块的空白延续行：pre 打开后仅含空格的行会继续 pre，清空会拆成两个 pre。
+        '正文\n  x\n  \n  y\n',
+        // EOF 前以空格开头的空白行同样整行保留（潜在 pre 延续行）。
+        '第一行\n   ',
         // 不换行空格（\u00A0）与全角空格（\u3000）在 MediaWiki 中不会被折叠，须保留。
         '保留不换行空格\u00A0\n',
         '保留全角空格\u3000\n',
@@ -31,9 +35,8 @@ runRuleTests(trailingWhitespace, {
         { input: '第一行  \n第二行\t \n', output: '第一行\n第二行\n' },
         // 文档末尾（无尾随换行符）的行尾空格。
         { input: '文档末尾  ', output: '文档末尾' },
-        { input: '第一行\n   ', output: '第一行\n' },
-        // 纯空白行一并清空。
-        { input: '第一行\n   \n\t \n第二行', output: '第一行\n\n\n第二行' },
+        // 以空格开头的空白行整行保留，以制表符开头的空白行清空。
+        { input: '第一行\n   \n\t \n第二行', output: '第一行\n   \n\n第二行' },
         // 标题、列表与表格单元格行尾。
         { input: '== 标题 ==  \n', output: '== 标题 ==\n' },
         { input: '* 列表项  \n# 编号项\t\n', output: '* 列表项\n# 编号项\n' },

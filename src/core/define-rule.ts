@@ -8,16 +8,17 @@ export type DefinedRule<
     TRule extends Rule = Rule,
     TOptions extends object = Record<string, never>,
 > = TRule & {
-    /** 仅用于 TypeScript 类型推导的可选幻影属性，运行时不存在。 */
-    readonly __options?: TOptions;
+    /** 仅用于 TypeScript 类型推导的幻影属性，运行时不存在。 */
+    readonly __options: TOptions;
 };
 
 /** 提取规则实例的字面量 ID 类型。 */
 export type RuleIdOf<TRule extends Rule> = TRule['meta']['id'];
 
 /** 提取规则实例声明的选项类型；未通过 `defineRule` 指定时回退为空对象映射。 */
-export type RuleOptionsOf<TRule> =
-    TRule extends DefinedRule<Rule, infer TOptions> ? TOptions : Record<string, never>;
+export type RuleOptionsOf<TRule> = TRule extends { readonly __options: infer TOptions }
+    ? TOptions
+    : Record<string, never>;
 
 /**
  * `defineRule` 的重载函数签名接口：
@@ -39,9 +40,9 @@ interface DefineRuleFn {
  */
 export const defineRule: DefineRuleFn = (<const TRule extends Rule>(
     rule?: TRule,
-): DefinedRule<TRule, Record<string, never>> | (<R extends Rule>(inner: R) => DefinedRule<R>) => {
+): DefinedRule<TRule> | ((inner: TRule) => DefinedRule<TRule>) => {
     if (rule !== undefined) {
-        return rule;
+        return rule as DefinedRule<TRule>;
     }
-    return <const R extends Rule>(inner: R): DefinedRule<R> => inner;
+    return (inner: TRule): DefinedRule<TRule> => inner as DefinedRule<TRule>;
 }) as DefineRuleFn;

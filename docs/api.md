@@ -6,16 +6,11 @@
 
 ### `tidy(wikitext, options?)`
 
-使用内置规则对纯文本 `wikitext` 执行完整整理。
+使用内置规则对纯文本 `wikitext` 执行完整整理，`options` 详见 [配置指南](configuration.md)。
 
 ```ts
 function tidy(wikitext: string, options?: TidyOptions): TidyResult;
 ```
-
-- **参数**：
-    - `wikitext: string` — 原始 MediaWiki wikitext 字符串。
-    - `options?: TidyOptions` — 可选配置对象，详见 [配置指南](configuration.md)。
-- **返回值**：`TidyResult`。
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -29,15 +24,11 @@ const res = tidy('==标题==\n[[示例|示例]]', {
 
 ### `createTidier(options?)`
 
-预先解析并校验一次 `options`，返回一个可复用的 `Tidier` 实例。适合在循环或批处理中对多篇文档应用同一套配置。
+预解析并校验一次 `options`（非法配置会立即抛出异常），返回可复用的 `Tidier` 实例，适合批量处理多篇文档。
 
 ```ts
 function createTidier(options?: TidyOptions): Tidier;
 ```
-
-- **参数**：
-    - `options?: TidyOptions` — 可选配置对象。若配置非法，会在调用 `createTidier` 时立即抛出异常。
-- **返回值**：`Tidier` 对象，包含 `tidy(wikitext: string): TidyResult` 与 `tidyAst(root: Token): TidyResult` 两个方法。
 
 ```ts
 import Parser from 'wikiparser-node';
@@ -55,16 +46,11 @@ const r2 = tidier.tidyAst(Parser.parse('==二=='));
 
 ### `tidyAst(root, options?)`
 
-原地整理已解析的 AST 根节点 `root`（`Token`）。
+原地整理已解析的 AST 根节点 `root`（直接修改 `root` 的子节点）。
 
 ```ts
 function tidyAst(root: Token, options?: TidyOptions): TidyResult;
 ```
-
-- **参数**：
-    - `root: Token` — 由 `wikiparser-node` 的 `Parser.parse()` 返回的 AST 根节点。**注意：该函数会直接原地修改 `root` 的子节点。**
-    - `options?: TidyOptions` — 可选配置对象。
-- **返回值**：`TidyResult`。
 
 > [!WARNING]
 > `tidyAst()` 仅支持基于 AST 的整理规则。如果配置中启用了依赖原始文本的规则（例如开启了 `categories: { lint: 'on' }`），这些规则会被跳过，并在 `result.warnings` 中返回一条提示信息：

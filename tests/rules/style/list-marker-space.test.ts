@@ -28,6 +28,12 @@ runRuleTests(listMarkerSpace, {
             input: '*项目',
             output: '* 项目',
         },
+        // `;*` 混合标记末级为 ul，`includeDefinition: false` 时仍按列表标记规范化。
+        {
+            input: ';*混合定义',
+            output: ';* 混合定义',
+            options: { includeDefinition: false },
+        },
         {
             input: '**   嵌套项目',
             output: '** 嵌套项目',

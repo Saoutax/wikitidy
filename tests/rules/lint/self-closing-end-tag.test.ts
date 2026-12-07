@@ -11,13 +11,21 @@ runRuleTests(selfClosingEndTag, {
         '<b>x</b>',
         // 含多余斜杠但上游未提供 `fix` 的异常写法保持原样。
         '</b/ >',
+        // void 元素上游 fix 为 open 形态（转为开始标签），会凭空插入元素，必须排除。
+        '</hr/>',
+        '</br/>',
+        'a</hr/>b',
         // 受保护上下文保持原样。
         '<nowiki></b/></nowiki>',
+        '<pre></b/></pre>',
+        '<syntaxhighlight></b/></syntaxhighlight>',
+        '<math></b/></math>',
         '<!-- </b/> -->',
     ],
     invalid: [
         { input: '</b/>', output: '</b>' },
         { input: '</span/>', output: '</span>' },
+        // 上游 fix 仅删除 `>` 前的 `/`，`/` 前的空格属上游 fix 的忠实应用，渲染无影响。
         { input: '</b />', output: '</b >' },
         { input: '<b>x</b />', output: '<b>x</b >' },
     ],

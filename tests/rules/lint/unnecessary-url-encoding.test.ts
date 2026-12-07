@@ -10,6 +10,9 @@ runRuleTests(unnecessaryUrlEncoding, {
         '[[File:Example.png|link=Foo Bar]]',
         // 受保护上下文保持原样。
         '<nowiki>[[Foo%20Bar]]</nowiki>',
+        '<pre>[[Foo%20Bar]]</pre>',
+        '<syntaxhighlight>[[Foo%20Bar]]</syntaxhighlight>',
+        '<math>[[Foo%20Bar]]</math>',
         '<!-- [[Foo%20Bar]] -->',
     ],
     invalid: [
