@@ -20,6 +20,7 @@ import { listMarkerSpace } from './style/list-marker-space.js';
 import { extlinkSpace } from './style/extlink-space.js';
 import { trailingCategories } from './style/trailing-categories.js';
 import { trailingWhitespace } from './style/trailing-whitespace.js';
+import { voidTagStyle } from './style/void-tag-style.js';
 
 /**
  * 内置规则统一注册表。
@@ -49,6 +50,7 @@ export const rules = [
     listMarkerSpace,
     trailingCategories,
     trailingWhitespace,
+    voidTagStyle,
 ] as const;
 
 /**

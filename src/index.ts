@@ -56,3 +56,4 @@ export type {
     CategoryStyle,
     TrailingCategoriesOptions,
 } from './rules/style/trailing-categories.js';
+export type { VoidTagStyle, VoidTagStyleOptions } from './rules/style/void-tag-style.js';

@@ -20,6 +20,7 @@
 | [`style/list-marker-space`](style/list-marker-space.md)                 | 开启     | 规范化列表标记（`*`、`#` 以及可选的 `;`、`:`）后的空白为单个 ASCII 空格，跳过空列表项与模板、标签等受保护上下文。                                                   |
 | [`style/trailing-categories`](style/trailing-categories.md)             | 关闭     | 将页面顶层的分类统一移动到页面末尾；若配置了 `langlinkPrefixes`，同时将匹配的跨语言链接移动到分类之后的最末尾。各类链接均保持原有相对顺序。                         |
 | [`style/trailing-whitespace`](style/trailing-whitespace.md)             | 开启     | 移除 MediaWiki wikitext 行尾、纯空白行以及文档末尾（EOF 前）中不影响渲染的 ASCII 空格（` `）与制表符（`\t`）。                                                      |
+| [`style/void-tag-style`](style/void-tag-style.md)                       | 关闭     | 规范化无属性 HTML 空元素（`br`、`hr`、`wbr`）的书写风格与标签名大小写，支持 `html5`（`<br>`）与 `xhtml`（`<br />`）两种模式。                                       |
 | [`lint/blank-alt`](lint/blank-alt.md)                                   | 关闭     | 移除文件嵌入语法中取值为空的 `alt=` 参数（例如将 `[[File:Example.png\|alt=]]` 修复为 `[[File:Example.png]]`）。                                                     |
 | [`lint/charinsert-whitespace`](lint/charinsert-whitespace.md)           | 关闭     | 移除多行 `<charinsert>` 扩展标签内各行首尾多余的空白字符。                                                                                                          |
 | [`lint/duplicate-attribute`](lint/duplicate-attribute.md)               | 关闭     | 移除 HTML 或扩展标签中空值或与前值相同的重复属性（例如 `<span id="a" id="a">`）。                                                                                   |
