@@ -38,6 +38,9 @@ interface LogicalLine {
 /** 嵌入控制标签节点类型；出现任一此类节点即视为模板/可嵌入页面，整页跳过。 */
 const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set(['include', 'noinclude', 'onlyinclude']);
 
+/** 会触发 MediaWiki 行首块级语法的前缀（列表、定义列表、标题、水平线、表格）。 */
+const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
+
 const isHorizontalWhitespaceOnly = (text: string): boolean => /^[ \t]*$/u.test(text);
 
 const readCategoryStyle = (value: unknown): CategoryStyle => {
@@ -190,20 +193,67 @@ const isPreformattedLine = (line: LogicalLine): boolean => {
     return first !== undefined && first.kind === 'text' && first.value.startsWith(' ');
 };
 
+const isAtLogicalLineStart = (kept: readonly LineItem[]): boolean =>
+    kept.every((item) => item.kind === 'other' && item.token.type === 'comment');
+
 /**
- * 从混合行中移除待移动节点，同时清理相邻空白：
+ * 计算逻辑行首受保护前缀的结束下标（半开区间 `[0, protectedEnd)`）。
+ *
+ * 跳过行首纯水平空白与 HTML 注释后，若存在待移动节点，且移走它们并剥离紧随的
+ * 水平空白后新露出的行首文本会触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、
+ * `=`、`----`、`{|`），则保留该前缀中的所有待移动节点不动，避免改变渲染语义。
+ */
+const findProtectedPrefixEnd = (items: readonly LineItem[]): number => {
+    let seenMovable = false;
+    let i = 0;
+
+    for (; i < items.length; i++) {
+        const item = items[i]!;
+        if (isMovableItem(item)) {
+            seenMovable = true;
+            continue;
+        }
+        if (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)) {
+            continue;
+        }
+        if (item.kind === 'other' && item.token.type === 'comment') {
+            continue;
+        }
+        break;
+    }
+
+    if (!seenMovable || i >= items.length) {
+        return 0;
+    }
+
+    const exposed = items[i]!;
+    if (exposed.kind === 'text') {
+        const leadingTrimmed = exposed.value.replace(/^[ \t]+/u, '');
+        if (LINE_START_BLOCK_SYNTAX.test(leadingTrimmed)) {
+            return i;
+        }
+    }
+    return 0;
+};
+
+/**
+ * 从混合行中移除下标 `>= protectedPrefixEnd` 的待移动节点，同时清理相邻空白：
  * - 节点两侧均有水平空白时合并为单个空格；
- * - 位于行首的节点移除后，剥离新露出的行首水平空白（避免意外触发 `<pre>`）；
+ * - 位于逻辑行首（含仅前置 HTML 注释）的节点移除后，剥离新露出的行首水平空白（避免意外触发 `<pre>`）；
  * - 位于行尾的节点移除后，剥离新露出的行尾水平空白。
  */
-const stripMovablesFromMixedLine = (items: readonly LineItem[]): LineItem[] => {
+const stripMovablesFromMixedLine = (
+    items: readonly LineItem[],
+    protectedPrefixEnd: number,
+): LineItem[] => {
     const kept: LineItem[] = [];
     let removedSinceLastKept = false;
     let removedAtLineStart = false;
 
-    for (const item of items) {
-        if (isMovableItem(item)) {
-            if (kept.length === 0) {
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i]!;
+        if (i >= protectedPrefixEnd && isMovableItem(item)) {
+            if (isAtLogicalLineStart(kept)) {
                 removedAtLineStart = true;
             }
             removedSinceLastKept = true;
@@ -212,7 +262,7 @@ const stripMovablesFromMixedLine = (items: readonly LineItem[]): LineItem[] => {
 
         if (item.kind === 'text') {
             let { value } = item;
-            if (kept.length === 0 && removedAtLineStart) {
+            if (isAtLogicalLineStart(kept) && removedAtLineStart) {
                 value = value.replace(/^[ \t]+/u, '');
                 removedAtLineStart = false;
             } else if (removedSinceLastKept) {
@@ -240,7 +290,9 @@ const stripMovablesFromMixedLine = (items: readonly LineItem[]): LineItem[] => {
         }
 
         removedSinceLastKept = false;
-        removedAtLineStart = false;
+        if (!(item.kind === 'other' && item.token.type === 'comment')) {
+            removedAtLineStart = false;
+        }
         kept.push(item);
     }
 
@@ -300,9 +352,11 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         category: 'style',
         safety: 'safe',
         phase: 'ast-format',
+        // 先于同阶段的空行整理规则执行，使 `style/heading-blank-lines` 基于重排后的文档结构运行。
+        order: -10,
         defaultEnabled: false,
     },
-    run({ root, options }): boolean {
+    run({ root, options, trailingMetadataNodes }): boolean {
         const opts = readOptions(options);
         if (hasIncludeControlTag(root)) {
             return false;
@@ -319,7 +373,10 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         let removedLeadingOnlyLines = true;
 
         for (const line of lines) {
-            const hasMovable = line.items.some(isMovableItem);
+            const protectedPrefixEnd = findProtectedPrefixEnd(line.items);
+            const hasMovable = line.items.some(
+                (item, index) => index >= protectedPrefixEnd && isMovableItem(item),
+            );
             if (!hasMovable || isPreformattedLine(line)) {
                 if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
                     const prevKept = keptLines[keptLines.length - 1];
@@ -336,13 +393,16 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
                 continue;
             }
 
-            const isPureMetadataLine = line.items.every(
-                (item) =>
-                    isMovableItem(item) ||
-                    (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)),
-            );
+            const isPureMetadataLine =
+                protectedPrefixEnd === 0 &&
+                line.items.every(
+                    (item) =>
+                        isMovableItem(item) ||
+                        (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)),
+                );
 
-            for (const item of line.items) {
+            for (let i = protectedPrefixEnd; i < line.items.length; i++) {
+                const item = line.items[i]!;
                 if (item.kind === 'category') {
                     categories.push(item.token);
                 } else if (item.kind === 'langlink') {
@@ -361,13 +421,23 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             removedLeadingOnlyLines = false;
             pendingCollapseAfterRemovedLine = false;
             keptLines.push({
-                items: stripMovablesFromMixedLine(line.items),
+                items: stripMovablesFromMixedLine(line.items, protectedPrefixEnd),
                 endedByNewline: line.endedByNewline,
             });
         }
 
         if (categories.length === 0 && langlinks.length === 0) {
             return false;
+        }
+
+        // 无论本次是否实际发生重排，均登记文末元数据节点，避免后续空行规则与之拉扯。
+        if (trailingMetadataNodes !== undefined) {
+            for (const token of categories) {
+                trailingMetadataNodes.add(token);
+            }
+            for (const token of langlinks) {
+                trailingMetadataNodes.add(token);
+            }
         }
 
         // 裁掉正文末尾的纯空白行与空行。

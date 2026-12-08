@@ -17,6 +17,13 @@ runRuleTests(headingBlankLines, {
         '<poem>\n前文\n== 标题 ==\n\n正文\n</poem>',
         '<math>== 标题 ==</math>',
         '{{模板|\n前文\n== 标题 ==\n}}',
+        // 标题后直至文档末尾仅剩分类节点与空白时，保留分类前空行
+        '== 标题 ==\n\n[[Category:A]]',
+        '== 标题 ==\n\n[[Category:A]]\n[[Category:B]]\n',
+        {
+            input: '== 标题 ==\n[[Category:A]]',
+            options: { after: 1 },
+        },
         {
             input: '前文\n\n== 标题 ==\n\n正文',
             options: { before: 1, after: 1 },

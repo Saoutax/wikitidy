@@ -1,5 +1,21 @@
+import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
-import { tidy } from '../../src/index.js';
+import type { TidyOptions } from '../../src/index.js';
+import { tidy, tidyAst } from '../../src/index.js';
+
+const tidyIdempotently = (input: string, options: TidyOptions): string => {
+    const first = tidy(input, options);
+    expect(first.warnings).toEqual([]);
+
+    const second = tidy(first.code, options);
+    expect(second).toEqual({
+        code: first.code,
+        changed: false,
+        appliedRules: [],
+        warnings: [],
+    });
+    return first.code;
+};
 
 describe('three-phase pipeline fixture', () => {
     it('chains lint-fix, ast-fix and ast-format idempotently', () => {
@@ -27,6 +43,186 @@ describe('three-phase pipeline fixture', () => {
 
         const second = tidy(first.code, { categories: { lint: 'on', hygiene: 'on' } });
         expect(second).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+});
+
+describe('multi-rule interaction and conflict regression', () => {
+    it('coordinates style/trailing-categories and style/heading-blank-lines without tug-of-war', () => {
+        const bothDefault: TidyOptions = {
+            rules: {
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+            },
+        };
+
+        // 空标题紧邻文末分类：不与 trailing-categories 的 blankLines 来回拉扯
+        expect(tidyIdempotently('== 标题 ==\n[[Category:A]]', bothDefault)).toBe(
+            '== 标题 ==\n\n[[Category:A]]',
+        );
+        expect(tidyIdempotently('== 标题 ==\n\n[[Category:A]]\n', bothDefault)).toBe(
+            '== 标题 ==\n\n[[Category:A]]\n',
+        );
+
+        // 标题与正文间夹着分类：先移走分类再收口标题后空行，单遍收敛
+        expect(tidyIdempotently('== 标题 ==\n\n[[Category:A]]\n\n内容', bothDefault)).toBe(
+            '== 标题 ==\n内容\n\n[[Category:A]]',
+        );
+
+        // 反向配置组合（after: 1, blankLines: 0）同样不来回拉扯
+        expect(
+            tidyIdempotently('== 标题 ==\n[[Category:A]]', {
+                rules: {
+                    'style/heading-blank-lines': ['on', { before: 1, after: 1 }],
+                    'style/trailing-categories': ['on', { blankLines: 0 }],
+                },
+            }),
+        ).toBe('== 标题 ==\n[[Category:A]]');
+
+        // 正文与标题间夹着空行与分类（before: 0）：单遍收敛
+        expect(
+            tidyIdempotently('正文\n\n[[Category:A]]\n== 标题 ==', {
+                rules: {
+                    'style/heading-blank-lines': ['on', { before: 0, after: 0 }],
+                    'style/trailing-categories': 'on',
+                },
+            }),
+        ).toBe('正文\n== 标题 ==\n\n[[Category:A]]');
+
+        // 连续标题间夹着分类（allowConsecutive: false）：单遍收敛
+        expect(
+            tidyIdempotently('== 标题 1 ==\n[[Category:A]]\n== 标题 2 ==', {
+                rules: {
+                    'style/heading-blank-lines': [
+                        'on',
+                        { before: 0, after: 0, allowConsecutive: false },
+                    ],
+                    'style/trailing-categories': 'on',
+                },
+            }),
+        ).toBe('== 标题 1 ==\n== 标题 2 ==\n\n[[Category:A]]');
+
+        // 显式配置的跨语言链接紧邻文末空标题：同样不来回拉扯
+        const withLanglinks: TidyOptions = {
+            rules: {
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': ['on', { langlinkPrefixes: ['en'] }],
+            },
+        };
+        expect(tidyIdempotently('== 标题 ==\n[[en:Foo]]', withLanglinks)).toBe(
+            '== 标题 ==\n\n[[en:Foo]]',
+        );
+        expect(tidyIdempotently('== 标题 ==\n\n[[en:Foo]]', withLanglinks)).toBe(
+            '== 标题 ==\n\n[[en:Foo]]',
+        );
+        expect(tidyIdempotently('== 标题 ==\n\n[[en:Foo]]\n\n正文', withLanglinks)).toBe(
+            '== 标题 ==\n正文\n\n[[en:Foo]]',
+        );
+    });
+
+    it('runs style/trailing-whitespace before style/heading-blank-lines for tab-only blank lines', () => {
+        const opts: TidyOptions = {
+            rules: { 'style/heading-blank-lines': 'on' },
+        };
+
+        expect(tidyIdempotently('段落\n\t\n== 标题 ==\n正文', opts)).toBe(
+            '段落\n\n== 标题 ==\n正文',
+        );
+        expect(tidyIdempotently('== 标题 ==\n\t\n正文', opts)).toBe('== 标题 ==\n正文');
+        expect(tidyIdempotently('== 标题 ==   \n\t \n正文', opts)).toBe('== 标题 ==\n正文');
+        expect(
+            tidyIdempotently('== 标题 1 ==\n\t \n== 标题 2 ==', {
+                rules: {
+                    'style/heading-blank-lines': [
+                        'on',
+                        { before: 1, after: 0, allowConsecutive: false },
+                    ],
+                },
+            }),
+        ).toBe('== 标题 1 ==\n\n== 标题 2 ==');
+    });
+
+    it('keeps mixed-line leading categories in place so list/heading rules stay idempotent', () => {
+        const opts: TidyOptions = {
+            rules: { 'style/trailing-categories': 'on' },
+        };
+
+        expect(tidyIdempotently('[[Category:A]]*item', opts)).toBe('[[Category:A]]*item');
+        expect(tidyIdempotently('[[Category:A]] *item', opts)).toBe('[[Category:A]] *item');
+        expect(tidyIdempotently('[[Category:A]]==标题==', opts)).toBe('[[Category:A]]==标题==');
+        expect(tidyIdempotently('<!-- c -->[[Category:A]]*item', opts)).toBe(
+            '<!-- c -->[[Category:A]]*item',
+        );
+        expect(tidyIdempotently('[[Category:A]]*item [[Category:B]]', opts)).toBe(
+            '[[Category:A]]*item\n\n[[Category:B]]',
+        );
+    });
+
+    it('applies lint/unnecessary-url-encoding and lint/useless-fragment together without false overlap', () => {
+        const opts: TidyOptions = { categories: { lint: 'on' } };
+        const first = tidy('[[Category:Foo%20Bar#baz]]', opts);
+        expect(first).toEqual({
+            code: '[[Category:Foo Bar]]',
+            changed: true,
+            appliedRules: ['lint/unnecessary-url-encoding', 'lint/useless-fragment'],
+            warnings: [],
+        });
+
+        const second = tidy(first.code, opts);
+        expect(second).toEqual({
+            code: '[[Category:Foo Bar]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('produces identical idempotent output between tidy() and tidyAst() with all AST rules enabled', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'on', hygiene: 'on' },
+            rules: {
+                'lint/misplaced-self-closing-tag': 'on',
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+                'style/void-tag-style': 'on',
+            },
+        };
+        const input = [
+            '==标题==   ',
+            '段落 [[Foo|Foo]] 与 [https://example.com   <BR/>] 和 <small>x<small/>   ',
+            '*项目1   ',
+            ';术语:定义   ',
+            '[[Category:A]]   ',
+            '==标题2==   ',
+            '\t',
+            '第二段   ',
+        ].join('\n');
+
+        const expected = [
+            '== 标题 ==',
+            '段落 [[Foo]] 与 [https://example.com <br>] 和 <small>x</small>',
+            '* 项目1',
+            '; 术语: 定义',
+            '',
+            '== 标题2 ==',
+            '第二段',
+            '',
+            '[[Category:A]]',
+        ].join('\n');
+
+        expect(tidyIdempotently(input, opts)).toBe(expected);
+
+        const root = Parser.parse(input);
+        const astFirst = tidyAst(root, opts);
+        expect(astFirst.code).toBe(expected);
+        expect(astFirst.warnings).toEqual([]);
+
+        const astSecond = tidyAst(root, opts);
+        expect(astSecond).toEqual({
             code: expected,
             changed: false,
             appliedRules: [],

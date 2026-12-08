@@ -68,6 +68,17 @@ runRuleTests(trailingCategories, {
             input: ' [[en:Foo]]\n正文',
             options: { langlinkPrefixes: ['en'] },
         },
+        // 混合行首移走分类后若会露出 MediaWiki 行首块级语法，保留行首分类不动
+        '[[Category:A]]*item',
+        '[[Category:A]] *item',
+        '[[Category:A]]#item',
+        '[[Category:A]];term:def',
+        '[[Category:A]]:indent',
+        '[[Category:A]]==标题==',
+        '[[Category:A]]----',
+        '[[Category:A]]{|\n| a\n|}',
+        '<!-- 注释 -->[[Category:A]]*item',
+        '[[Category:A]][[Category:B]]*item',
     ],
     invalid: [
         // 分类位于开头、中间、末尾
@@ -169,6 +180,14 @@ runRuleTests(trailingCategories, {
         {
             input: '[[Category:A]] <!-- 注释 -->',
             output: '<!-- 注释 -->\n\n[[Category:A]]',
+        },
+        {
+            input: '<!-- 注释 -->[[Category:A]] 正文',
+            output: '<!-- 注释 -->正文\n\n[[Category:A]]',
+        },
+        {
+            input: '[[Category:A]]*item [[Category:B]]',
+            output: '[[Category:A]]*item\n\n[[Category:B]]',
         },
         // 紧接标题之后（验证 heading-trail 自带换行时不产生多余空行）
         {

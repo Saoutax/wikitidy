@@ -14,8 +14,9 @@ export const runAstPhase = (
     root: Token,
 ): { appliedRules: string[] } => {
     const appliedRules: string[] = [];
+    const trailingMetadataNodes = new Set<Token>();
     for (const { rule, options } of astRules) {
-        if (rule.run({ root, options })) {
+        if (rule.run({ root, options, trailingMetadataNodes })) {
             appliedRules.push(rule.meta.id);
         }
     }

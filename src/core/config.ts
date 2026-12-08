@@ -23,11 +23,15 @@ const PHASE_ORDER: Readonly<Record<RulePhase, number>> = {
     'ast-format': 2,
 };
 
-/** 按阶段优先级优先、规则 ID 字典序其次的顺序比较两条已启用规则。 */
+/** 按阶段优先级优先、同阶段权重次之、规则 ID 字典序最后的顺序比较两条已启用规则。 */
 const compareRules = (a: EnabledRule, b: EnabledRule): number => {
     const byPhase = PHASE_ORDER[a.rule.meta.phase] - PHASE_ORDER[b.rule.meta.phase];
     if (byPhase !== 0) {
         return byPhase;
+    }
+    const byOrder = (a.rule.meta.order ?? 0) - (b.rule.meta.order ?? 0);
+    if (byOrder !== 0) {
+        return byOrder;
     }
     if (a.rule.meta.id === b.rule.meta.id) {
         return 0;

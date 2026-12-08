@@ -60,6 +60,22 @@ describe('default policy', () => {
             'style/trailing-whitespace',
         ]);
     });
+
+    it('orders same-phase rules by explicit order weight before id', () => {
+        const enabled = resolveRules({
+            rules: {
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+            },
+        });
+        const ids = enabled.map(({ rule }) => rule.meta.id);
+        expect(ids.indexOf('style/trailing-categories')).toBeLessThan(
+            ids.indexOf('style/trailing-whitespace'),
+        );
+        expect(ids.indexOf('style/trailing-whitespace')).toBeLessThan(
+            ids.indexOf('style/heading-blank-lines'),
+        );
+    });
 });
 
 describe('config resolution', () => {

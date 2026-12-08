@@ -36,14 +36,14 @@
     - 编写或修改规则前，必须先查阅 `node_modules/wikiparser-node` 的真实类型定义，严禁猜测 Token 属性、方法签名或 `LintError` 规则名。
     - `wikiparser-node` 使用 `export =` 导出，`Token` 类型须通过 `ReturnType<Parser['parse']>` 推导（见 `src/core/types.ts`），勿直接具名再导出 `Token` 类。
     - `TextPatch.range` 为基于 `source` UTF-16 下标的半开区间 `[start, end)`。
-    - 严禁破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内容，且不得意外增删会触发 `<pre>` 的行首空格。
+    - 严禁破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内容；不得意外增删会触发 `<pre>` 的行首空格，移走或改写逻辑行首（含仅前置 HTML 注释）节点时亦不得意外露出触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、`=`、`----`、`{|`）的文本。
 
 ## 4. 修改纪律与交付门禁
 
 - **最小改动**：仅修改与当前任务直接相关的代码与测试，不顺手重构无关模块，保留无关注释与文档。
 - **新增或修改规则**：
-    - 通过 `defineRule` 定义，JSDoc 须说明用途、参数与安全边界，并在 `src/rules/index.ts` 完成注册与选项类型导出。
-    - 单元测试须覆盖正常触发、不应触发的边界情况（含受保护上下文）与幂等性。
+    - 通过 `defineRule` 定义，JSDoc 须说明用途、参数与安全边界，并在 `src/rules/index.ts` 完成注册与选项类型导出；同阶段规则存在先后依赖时须通过 `meta.order` 显式声明权重（默认 `0`，越小越先执行），避免依赖规则 ID 字典序。
+    - 单元测试须覆盖正常触发、不应触发的边界情况（含受保护上下文）与幂等性；涉及块级重排、跨行空行或共享语法区间的规则，还须在 `tests/fixtures/pipeline.test.ts` 补充多规则组合回归测试，同时校验二次执行后 `changed === false` 与 `appliedRules` 为空。
 - **同步更新文档**：新增/修改规则、变更公开 API 或调整配置与行为后，须同步更新 `README.md` 与 `docs/` 下的对应文档及使用示例，并运行 `pnpm docs:gen` 同步规则文档前置元数据与总览表（可通过 `pnpm docs:check` 校验）。
 - **全量门禁**：宣称完成或提交前须依次通过以下检查，不得跳过或放宽断言（格式不符可先运行 `pnpm fmt`）：
 

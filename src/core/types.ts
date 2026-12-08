@@ -49,6 +49,8 @@ export interface RuleMeta<TId extends string = string> {
     readonly category: RuleCategory;
     readonly safety: RuleSafety;
     readonly phase: RulePhase;
+    /** 同阶段内的执行顺序权重（默认 `0`，数值越小越先执行；同权重按 `id` 字典序排列）。 */
+    readonly order?: number;
     /** 所属分类启用时，该规则是否默认开启。 */
     readonly defaultEnabled: boolean;
 }
@@ -79,6 +81,11 @@ export interface AstRuleContext {
     readonly root: Token;
     /** 当前规则解析后的配置选项。 */
     readonly options: RuleOptions;
+    /**
+     * 本次 AST 阶段运行内局部共享的文末元数据节点集合（如分类与显式配置的跨语言链接），
+     * 供块重排与空行整理规则协作，避免对同一缝隙来回改写。
+     */
+    readonly trailingMetadataNodes?: Set<Token>;
 }
 
 /** 将上游 `LintError.fix` 转换为文本补丁的 `lint-fix` 规则。 */

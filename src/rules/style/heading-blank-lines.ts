@@ -134,13 +134,46 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
     return true;
 };
 
-const adjustAfter = (heading: Token, opts: ResolvedOptions): boolean => {
+/**
+ * 判断从 `startNode` 直至父节点末尾是否仅包含空白文本、分类或文末元数据节点。
+ *
+ * 当章节标题位于正文最末尾、其后仅剩页面末尾的分类/跨语言链接块时，
+ * 跳过标题后空行调整，避免破坏分类区留白或与 `style/trailing-categories` 冲突。
+ */
+const isTrailingMetadataOnly = (
+    startNode: Token['childNodes'][number],
+    trailingMetadataNodes?: ReadonlySet<Token>,
+): boolean => {
+    for (
+        let cur: Token['childNodes'][number] | undefined = startNode;
+        cur !== undefined;
+        cur = cur.nextSibling
+    ) {
+        if (cur.type === 'text') {
+            if (!isWhitespaceOnly(cur.data)) {
+                return false;
+            }
+            continue;
+        }
+        if (cur.is('category') || trailingMetadataNodes?.has(cur) === true) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+};
+
+const adjustAfter = (
+    heading: Token,
+    opts: ResolvedOptions,
+    trailingMetadataNodes?: ReadonlySet<Token>,
+): boolean => {
     const nextNode = heading.nextSibling;
     if (nextNode === undefined || nextNode.type !== 'text') {
         return false;
     }
-    // 文档末尾（EOF）前仅存在空白时，保持原样以免与末尾换行策略冲突。
-    if (nextNode.nextSibling === undefined && isWhitespaceOnly(nextNode.data)) {
+    // 文档末尾（EOF）前仅存在空白或文末分类/跨语言链接块时，保持原样。
+    if (isTrailingMetadataOnly(nextNode, trailingMetadataNodes)) {
         return false;
     }
 
@@ -181,9 +214,11 @@ export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
         category: 'style',
         safety: 'safe',
         phase: 'ast-format',
+        // 晚于 `style/trailing-categories` 与 `style/trailing-whitespace` 执行，基于最终文档结构与空行整理。
+        order: 10,
         defaultEnabled: false,
     },
-    run({ root, options }): boolean {
+    run({ root, options, trailingMetadataNodes }): boolean {
         const opts = readOptions(options);
         let changed = false;
 
@@ -191,7 +226,7 @@ export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
             if (token.is('heading')) {
                 if (token.parentNode === root) {
                     const beforeChanged = adjustBefore(token, opts);
-                    const afterChanged = adjustAfter(token, opts);
+                    const afterChanged = adjustAfter(token, opts, trailingMetadataNodes);
                     if (beforeChanged || afterChanged) {
                         changed = true;
                     }
