@@ -52,3 +52,7 @@ export type {
 } from './rules/style/heading-blank-lines.js';
 export type { HeadingSpaceOptions, HeadingSpaceSpacing } from './rules/style/heading-space.js';
 export type { ListMarkerSpaceOptions } from './rules/style/list-marker-space.js';
+export type {
+    CategoryStyle,
+    TrailingCategoriesOptions,
+} from './rules/style/trailing-categories.js';

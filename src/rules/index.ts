@@ -18,6 +18,7 @@ import { headingBlankLines } from './style/heading-blank-lines.js';
 import { headingSpace } from './style/heading-space.js';
 import { listMarkerSpace } from './style/list-marker-space.js';
 import { extlinkSpace } from './style/extlink-space.js';
+import { trailingCategories } from './style/trailing-categories.js';
 import { trailingWhitespace } from './style/trailing-whitespace.js';
 
 /**
@@ -46,6 +47,7 @@ export const rules = [
     headingBlankLines,
     headingSpace,
     listMarkerSpace,
+    trailingCategories,
     trailingWhitespace,
 ] as const;
 
