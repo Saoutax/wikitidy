@@ -35,6 +35,7 @@
 | [`lint/unnecessary-url-encoding`](lint/unnecessary-url-encoding.md)     | 关闭     | 解码内部链接目标及文件 `link=` 参数中不必要的百分号编码（例如将 `[[Foo%20Bar]]` 解码为 `[[Foo Bar]]`）。                                                            |
 | [`lint/useless-fragment`](lint/useless-fragment.md)                     | 关闭     | 移除分类、文件等非页面链接目标中无效的 `#fragment` 锚点（例如将 `[[Category:Foo#bar]]` 修复为 `[[Category:Foo]]`）。                                                |
 | [`lint/wikilink-in-extlink`](lint/wikilink-in-extlink.md)               | 关闭     | 修复外部链接显示文字中嵌套内部链接（`[[...]]`）或带链接文件嵌入（`[[File:...]]`）的语法错误（对应 MediaWiki Linter 的 `wikilink-in-extlink`）。                     |
+| [`hygiene/duplicate-category`](hygiene/duplicate-category.md)           | 关闭     | 移除页面顶层重复出现的分类，并清理删除分类行后产生的多余空行与相邻空白。                                                                                            |
 | [`hygiene/redundant-link-pipe`](hygiene/redundant-link-pipe.md)         | 关闭     | 清理与目标等价且不改变最终渲染结果的冗余内部链接管道符，将 `[[target\|target]]` 化简为 `[[target]]`。                                                               |
 
 <!-- rules-table:end -->

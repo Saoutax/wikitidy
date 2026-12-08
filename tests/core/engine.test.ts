@@ -53,6 +53,7 @@ describe('default policy', () => {
             'lint/self-closing-end-tag',
             'lint/unnecessary-url-encoding',
             'lint/useless-fragment',
+            'hygiene/duplicate-category',
             'hygiene/redundant-link-pipe',
             'style/extlink-space',
             'style/heading-space',

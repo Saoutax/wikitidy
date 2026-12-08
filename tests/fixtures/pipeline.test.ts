@@ -181,6 +181,59 @@ describe('multi-rule interaction and conflict regression', () => {
         });
     });
 
+    it('coordinates hygiene/duplicate-category with style/trailing-categories and style/heading-blank-lines', () => {
+        const opts: TidyOptions = {
+            rules: {
+                'hygiene/duplicate-category': 'on',
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+            },
+        };
+
+        const input = [
+            '== 标题 ==',
+            '[[Category:A]]',
+            '',
+            '正文',
+            '',
+            '[[Category:B]]',
+            '[[Category:A|排序]]',
+            '[[Category:B]]',
+        ].join('\n');
+
+        const expected = ['== 标题 ==', '正文', '', '[[Category:B]]', '[[Category:A|排序]]'].join(
+            '\n',
+        );
+
+        expect(tidyIdempotently(input, opts)).toBe(expected);
+    });
+
+    it('chains lint/useless-fragment before hygiene/duplicate-category in a single pass', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/useless-fragment': 'on',
+                'hygiene/duplicate-category': 'on',
+            },
+        };
+
+        const first = tidy('[[Category:Foo#bar]]\n[[Category:Foo]]', opts);
+        expect(first).toEqual({
+            code: '[[Category:Foo]]',
+            changed: true,
+            appliedRules: ['lint/useless-fragment', 'hygiene/duplicate-category'],
+            warnings: [],
+        });
+
+        const second = tidy(first.code, opts);
+        expect(second).toEqual({
+            code: '[[Category:Foo]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('produces identical idempotent output between tidy() and tidyAst() with all AST rules enabled', () => {
         const opts: TidyOptions = {
             categories: { style: 'on', hygiene: 'on' },
