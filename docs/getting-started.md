@@ -78,5 +78,5 @@ console.log(root.toString() === result.code); // true
 ## 安全边界与幂等性
 
 - **受保护上下文**：规则不会破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释 `<!-- ... -->` 的内部内容，也不会意外引入或删除会触发 `<pre>` 块的行首空格。
-- **严格幂等性**：对所有 `safe` 规则的输出再次运行相同配置的 `tidy()`，都会得到 `changed: false` 且 `appliedRules: []`（个别 `unsafe` 规则受上游诊断限制需多次执行至收敛，详见对应规则文档）。
+- **严格幂等性**：对所有 `safe` 规则的输出再次运行相同配置的 `tidy()`，都会得到 `changed: false` 且 `appliedRules: []`（个别 `unsafe` 规则在单次执行中仅修复首个问题，需多次执行至收敛，详见对应规则文档）。
 - **快速失败**：传入未知规则 ID、非法开关取值或非法规则参数时，会直接抛出 `RangeError` 或 `TypeError`，不会静默忽略错误。
