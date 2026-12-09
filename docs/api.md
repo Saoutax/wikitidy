@@ -66,13 +66,13 @@ function tidyAst(root: Token, options?: TidyOptions): TidyResult;
 ```ts
 export interface TidyResult {
     /** 处理后的 wikitext 文本。 */
-    code: string;
+    readonly code: string;
     /** 输出 `code` 是否与输入存在差异。 */
-    changed: boolean;
+    readonly changed: boolean;
     /** 实际修改了文档的规则 ID 列表，按实际执行顺序排列。 */
-    appliedRules: string[];
+    readonly appliedRules: readonly string[];
     /** 非致命的可读提示信息（如 `tidyAst` 跳过不适用规则或跳过冲突补丁时的说明）。 */
-    warnings: string[];
+    readonly warnings: readonly string[];
 }
 ```
 

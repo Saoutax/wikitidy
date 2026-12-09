@@ -17,7 +17,7 @@
 
 在 MediaWiki 中，语言转换标志区分大小写，小写的 `h`、`a` 等标志原本会被忽略而不生效；转换为大写后会激活对应的转换规则并改变页面渲染输出，因此本规则标记为 `unsafe` 且默认关闭。
 
-此外，本规则会跳过 `<pre>`、`<nowiki>`、`<syntaxhighlight>`、`<math>` 等原文扩展标签内的内容，避免改动逐字显示的文本。
+此外，本规则会跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 等受保护扩展标签及 HTML 注释内的内容。
 
 > [!NOTE]
 > 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。

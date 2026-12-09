@@ -11,7 +11,7 @@
 
 ## 规则说明
 
-移除章节标题末尾孤立的未闭合粗体或斜体引号（例如将 `== 标题 '' ==` 修复为 `== 标题  ==`）。
+移除章节标题末尾孤立的未闭合粗体或斜体引号（例如将 `== 标题 '' ==` 修复为 `== 标题 ==`；单独运行本规则而不启用 `style/heading-space` 时会保留引号原位置空格，产出 `== 标题  ==`）。
 
 ## 设计动机与安全边界
 
@@ -28,14 +28,15 @@
 ```ts
 import { tidy } from 'wikitidy';
 
-tidy("== Title '' ==", {
+const result = tidy("== Title '' ==", {
     rules: { 'lint/unbalanced-heading-quote': 'on' },
 });
+// 默认同时开启 style/heading-space，最终输出为 '== Title =='
 ```
 
 ## 示例
 
-### 触发修复
+### 触发修复（默认端到端流水线）
 
 改写前：
 
@@ -44,12 +45,15 @@ tidy("== Title '' ==", {
 == Title ''' ==
 ```
 
-改写后：
+改写后（默认同时启用 `style/heading-space`）：
 
 ```wikitext
-== Title  ==
-== Title  ==
+== Title ==
+== Title ==
 ```
+
+> [!NOTE]
+> 若关闭 `style/heading-space` 并仅运行本规则，引号移除后会保留其原有的相邻空格（输出为 `== Title  ==`）。
 
 ### 不会触发的边界情况
 
