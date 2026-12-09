@@ -1,5 +1,12 @@
 import type { Token } from '../core/types.js';
-import { walkTokens } from './ast.js';
+import {
+    INCLUDE_CONTROL_TYPES,
+    isHorizontalWhitespaceOnly,
+    nodeEndsWithNewline,
+    walkTokens,
+} from './ast.js';
+
+export { INCLUDE_CONTROL_TYPES, isHorizontalWhitespaceOnly } from './ast.js';
 
 /** 逻辑行中的纯文本片段项。 */
 export interface TextLineItem {
@@ -31,18 +38,8 @@ export interface LogicalLine<TKind extends string = never> {
     endedByNewline: boolean;
 }
 
-/** 嵌入控制标签节点类型；出现任一此类节点即视为模板/可嵌入页面，整页跳过。 */
-export const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set([
-    'include',
-    'noinclude',
-    'onlyinclude',
-]);
-
 /** 会触发 MediaWiki 行首块级语法的前缀（列表、定义列表、标题、水平线、表格）。 */
 export const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
-
-/** 判断字符串是否仅包含 ASCII 水平空白（空格与制表符）。 */
-export const isHorizontalWhitespaceOnly = (text: string): boolean => /^[ \t]*$/u.test(text);
 
 /** 检查文档中是否存在 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 嵌入控制标签。 */
 export const hasIncludeControlTag = (root: Token): boolean => {
@@ -90,7 +87,7 @@ export const splitTopLevelLines = <TKind extends string>(
         if (kind === 'other') {
             current.items.push({ kind: 'other', token: child });
             // 如 `heading` 的 `heading-trail` 自带末尾换行时，其后的节点位于新行行首。
-            if (child.toString().endsWith('\n')) {
+            if (nodeEndsWithNewline(child)) {
                 current = { items: [], endedByNewline: false };
                 lines.push(current);
             }
@@ -133,8 +130,7 @@ export const isAtLogicalLineStart = <TKind extends string>(
  * 计算逻辑行首受保护前缀的结束下标（半开区间 `[0, protectedEnd)`）。
  *
  * 跳过行首纯水平空白、HTML 注释与目标节点后：
- * - 若新露出的节点是非文本节点（如模板、解析器函数、参数、标签或链接），为防止模板/动态节点
- *   展开后在逻辑行首触发块级语法或改变渲染语义，保守保护整个行首前缀；
+ * - 若新露出的节点是非文本节点（如模板、解析器函数、参数、标签或链接），保守保护整个行首前缀；
  * - 若新露出的文本在剥离行首水平空白后会触发 MediaWiki 行首块级语法
  *   （`*`、`#`、`;`、`:`、`=`、`----`、`{|`），同样保护整个行首前缀。
  */
@@ -253,6 +249,118 @@ export const stripItemsFromMixedLine = <TKind extends string>(
     }
 
     return kept;
+};
+
+/** 顶层逻辑行裁剪结果。 */
+export interface PruneLinesResult<TKind extends string> {
+    readonly keptLines: Array<LogicalLine<TKind>>;
+    /** 末尾是否存在被移除的纯目标行（其后不再有非空正文行）。 */
+    readonly removedTrailingLine: boolean;
+}
+
+/**
+ * 遍历逻辑行并移除满足 `shouldRemove` 的节点：
+ * - 纯待移除目标行整行删除，并在删除点局部收口因相邻空行拼接产生的多余空行或文首孤立空行；
+ * - 混合行仅剥离待移除节点并规范化相邻水平空白。
+ */
+export const pruneLogicalLines = <TKind extends string>(
+    lines: ReadonlyArray<LogicalLine<TKind>>,
+    shouldRemove: (item: LineItem<TKind>, index: number, line: LogicalLine<TKind>) => boolean,
+    onRemoved?: (item: LineItem<TKind>) => void,
+): PruneLinesResult<TKind> => {
+    const keptLines: Array<LogicalLine<TKind>> = [];
+    let pendingCollapseAfterRemovedLine = false;
+    let removedLeadingOnlyLines = true;
+    let removedTrailingLine = false;
+
+    for (const line of lines) {
+        let hasRemoved = false;
+        let isPureRemovedLine = true;
+
+        for (let i = 0; i < line.items.length; i++) {
+            const item = line.items[i];
+            if (item === undefined) {
+                continue;
+            }
+            if (shouldRemove(item, i, line)) {
+                hasRemoved = true;
+                onRemoved?.(item);
+            } else if (!(isTextItem(item) && isHorizontalWhitespaceOnly(item.value))) {
+                isPureRemovedLine = false;
+            }
+        }
+
+        if (!hasRemoved) {
+            if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
+                const prevKept = keptLines.at(-1);
+                if (prevKept === undefined || isBlankLine(prevKept)) {
+                    pendingCollapseAfterRemovedLine = false;
+                    continue;
+                }
+            }
+            pendingCollapseAfterRemovedLine = false;
+            if (!isBlankOrEmptyLine(line)) {
+                removedLeadingOnlyLines = false;
+                removedTrailingLine = false;
+            }
+            keptLines.push(line);
+            continue;
+        }
+
+        if (isPureRemovedLine) {
+            if (removedLeadingOnlyLines || keptLines.length > 0) {
+                pendingCollapseAfterRemovedLine = true;
+            }
+            removedTrailingLine = true;
+            continue;
+        }
+
+        removedLeadingOnlyLines = false;
+        removedTrailingLine = false;
+        pendingCollapseAfterRemovedLine = false;
+        keptLines.push({
+            items: stripItemsFromMixedLine(line.items, (item, index) =>
+                shouldRemove(item, index, line),
+            ),
+            endedByNewline: line.endedByNewline,
+        });
+    }
+
+    return { keptLines, removedTrailingLine };
+};
+
+/** 原地裁掉逻辑行列表末尾连续的纯空白行与空行。 */
+export const trimTrailingBlankLines = <TKind extends string>(
+    lines: Array<LogicalLine<TKind>>,
+): void => {
+    while (lines.length > 0) {
+        const last = lines.at(-1);
+        if (last !== undefined && isBlankOrEmptyLine(last)) {
+            lines.pop();
+        } else {
+            break;
+        }
+    }
+};
+
+/** 将逻辑行列表展平为可直接用于 `compactParts` 的 `Token | string` 序列（不含文末多余换行）。 */
+export const serializeLogicalLines = <TKind extends string>(
+    lines: ReadonlyArray<LogicalLine<TKind>>,
+): Array<Token | string> => {
+    const parts: Array<Token | string> = [];
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line === undefined) {
+            continue;
+        }
+        for (const item of line.items) {
+            parts.push(isTextItem(item) ? item.value : item.token);
+        }
+        if (line.endedByNewline && i < lines.length - 1) {
+            parts.push('\n');
+        }
+    }
+    return parts;
 };
 
 /** 合并相邻字符串片段，跳过空字符串，得到可直接用于 `root.append()` 的序列。 */
