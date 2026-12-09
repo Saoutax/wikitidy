@@ -1,5 +1,5 @@
-import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
 import type { TidyOptions } from '../../src/index.js';
 import { tidy, tidyAst } from '../../src/index.js';
 

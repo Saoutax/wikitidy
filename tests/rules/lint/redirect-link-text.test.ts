@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { redirectLinkText } from '../../../src/rules/lint/redirect-link-text.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(redirectLinkText, {
     valid: [

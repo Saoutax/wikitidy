@@ -1,13 +1,34 @@
 {
-    "printWidth": 100,
-    "tabWidth": 4,
-    "useTabs": false,
-    "semi": true,
-    "singleQuote": true,
-    "quoteProps": "as-needed",
-    "trailingComma": "all",
-    "bracketSpacing": true,
-    "arrowParens": "always",
-    "endOfLine": "lf",
-    "ignorePatterns": ["dist/**", "node_modules/**", "CHANGELOG.md"]
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 4,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "quoteProps": "as-needed",
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "insertFinalNewline": true,
+  "objectWrap": "preserve",
+  "experimentalOperatorPosition": "end",
+  "proseWrap": "preserve",
+  "embeddedLanguageFormatting": "auto",
+  "sortImports": {
+    "newlinesBetween": false
+  },
+  "sortPackageJson": {
+    "sortScripts": true
+  },
+  "jsdoc": false,
+  "overrides": [
+    {
+      "files": ["**/*.json", "**/*.yaml", "**/*.yml"],
+      "options": {
+        "tabWidth": 2
+      }
+    }
+  ],
+  "ignorePatterns": ["dist/**", "node_modules/**", "CHANGELOG.md"]
 }

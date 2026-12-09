@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { duplicateAttribute } from '../../../src/rules/lint/duplicate-attribute.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(duplicateAttribute, {
     valid: [

@@ -1,5 +1,5 @@
-import type { TextPatch } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
+import type { TextPatch } from '../../core/types.js';
 import { hasAncestorAtIndex } from '../../utils/ast.js';
 import { collectLintFixes } from './collect-lint-fixes.js';
 

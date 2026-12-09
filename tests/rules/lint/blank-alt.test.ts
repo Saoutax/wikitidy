@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { blankAlt } from '../../../src/rules/lint/blank-alt.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(blankAlt, {
     valid: [

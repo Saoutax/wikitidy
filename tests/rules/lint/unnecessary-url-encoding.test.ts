@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { unnecessaryUrlEncoding } from '../../../src/rules/lint/unnecessary-url-encoding.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(unnecessaryUrlEncoding, {
     valid: [

@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { redundantLinkPipe } from '../../../src/rules/hygiene/redundant-link-pipe.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(redundantLinkPipe, {
     valid: [

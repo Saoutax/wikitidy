@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { uselessFragment } from '../../../src/rules/lint/useless-fragment.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(uselessFragment, {
     valid: [

@@ -1,8 +1,8 @@
-import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
 import { tidyAst } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { trailingWhitespace } from '../../../src/rules/style/trailing-whitespace.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(trailingWhitespace, {
     valid: [

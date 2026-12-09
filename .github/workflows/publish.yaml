@@ -1,83 +1,83 @@
 name: Publish
 
 on:
-    push:
-        branches:
-            - main
-    workflow_dispatch:
-        inputs:
-            tag:
-                description: Existing release tag to retry publishing (e.g. v0.1.0)
-                required: true
-                type: string
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to retry publishing (e.g. v0.1.0)
+        required: true
+        type: string
 
 concurrency:
-    group: publish-${{ github.ref }}
-    cancel-in-progress: false
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
-    contents: write
-    pull-requests: write
-    issues: write
+  contents: write
+  pull-requests: write
+  issues: write
 
 jobs:
-    release-please:
-        if: ${{ github.event_name == 'push' }}
-        runs-on: ubuntu-latest
-        timeout-minutes: 10
-        outputs:
-            release_created: ${{ steps.release.outputs.release_created }}
-            tag_name: ${{ steps.release.outputs.tag_name }}
-        steps:
-            - uses: googleapis/release-please-action@v5
-              id: release
-              with:
-                  config-file: release-please-config.json
-                  manifest-file: .release-please-manifest.json
+  release-please:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
 
-    publish:
-        needs: release-please
-        if: >-
-            ${{ !cancelled() && (
-              (github.event_name == 'push' && needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-              (github.event_name == 'workflow_dispatch' && inputs.tag != '')
-            ) }}
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        permissions:
-            contents: write
-            id-token: write
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v7
-              with:
-                  ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
+  publish:
+    needs: release-please
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'push' && needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+      ) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
 
-            - name: Setup pnpm
-              uses: pnpm/action-setup@v6
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
 
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version: 24
-                  cache: pnpm
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
 
-            - name: Install dependencies
-              run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-            - name: Update npm
-              run: npm install -g npm@latest
+      - name: Update npm
+        run: npm install -g npm@latest
 
-            - name: Build package
-              run: pnpm build
+      - name: Build package
+        run: pnpm build
 
-            - name: Publish to npm
-              run: npm publish --provenance --access public
+      - name: Publish to npm
+        run: npm publish --provenance --access public
 
-            - name: Pack release tarball
-              run: pnpm pack
+      - name: Pack release tarball
+        run: pnpm pack
 
-            - name: Upload assets to GitHub Release
-              run: gh release upload "${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}" *.tgz --clobber
-              env:
-                  GH_TOKEN: ${{ github.token }}
+      - name: Upload assets to GitHub Release
+        run: gh release upload "${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}" *.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

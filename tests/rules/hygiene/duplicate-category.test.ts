@@ -1,8 +1,8 @@
-import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
-import { runRuleTests } from '../../helpers/rule-tester.js';
-import { duplicateCategory } from '../../../src/rules/hygiene/duplicate-category.js';
+import Parser from 'wikiparser-node';
 import { tidy } from '../../../src/index.js';
+import { duplicateCategory } from '../../../src/rules/hygiene/duplicate-category.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(duplicateCategory, {
     valid: [

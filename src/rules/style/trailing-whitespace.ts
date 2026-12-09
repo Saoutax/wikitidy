@@ -1,6 +1,6 @@
 import type { AST } from 'wikiparser-node';
-import type { Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
+import type { Token } from '../../core/types.js';
 import { PROTECTED_CONTAINER_TYPES } from '../../utils/ast.js';
 
 const RULE_ID = 'style/trailing-whitespace';

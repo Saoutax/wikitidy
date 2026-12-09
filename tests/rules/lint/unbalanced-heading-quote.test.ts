@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { unbalancedHeadingQuote } from '../../../src/rules/lint/unbalanced-heading-quote.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(unbalancedHeadingQuote, {
     valid: [

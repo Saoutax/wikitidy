@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { selfClosingEndTag } from '../../../src/rules/lint/self-closing-end-tag.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(selfClosingEndTag, {
     valid: [

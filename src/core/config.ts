@@ -1,3 +1,5 @@
+import type { RuleOptionsMap } from '../rules/index.js';
+import { rules as defaultRules } from '../rules/index.js';
 import type {
     EnabledRule,
     Rule,
@@ -7,8 +9,6 @@ import type {
     RuleSwitch,
     TidyOptions,
 } from './types.js';
-import type { RuleOptionsMap } from '../rules/index.js';
-import { rules as defaultRules } from '../rules/index.js';
 
 /** 零配置默认策略：仅启用纯格式化（`style`）分类。 */
 export const DEFAULT_CATEGORIES: Readonly<Record<RuleCategory, RuleSwitch>> = {

@@ -1,6 +1,6 @@
 import Parser from 'wikiparser-node';
-import type { RuleOptions, Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
+import type { RuleOptions, Token } from '../../core/types.js';
 import { walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/void-tag-style';

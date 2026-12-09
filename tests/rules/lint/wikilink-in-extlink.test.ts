@@ -1,5 +1,5 @@
-import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
 import { tidy, tidyAst } from '../../../src/index.js';
 import { wikilinkInExtlink } from '../../../src/rules/lint/wikilink-in-extlink.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';

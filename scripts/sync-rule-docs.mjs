@@ -27,7 +27,13 @@ const CATEGORY_ORDER = { style: 0, lint: 1, hygiene: 2 };
 
 const loadOxfmtOptions = async () => {
     const raw = JSON.parse(await fs.readFile(OXFMTRC_PATH, 'utf8'));
-    const { ignorePatterns: _ignored, ...options } = raw;
+    const {
+        $schema: _schema,
+        associations: _associations,
+        ignorePatterns: _ignored,
+        overrides: _overrides,
+        ...options
+    } = raw;
     return options;
 };
 

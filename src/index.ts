@@ -1,7 +1,7 @@
-import type { TidyOptions as CoreTidyOptions, Tidier, TidyResult, Token } from './core/types.js';
-import type { RuleOptionsMap } from './rules/index.js';
 import { resolveRules } from './core/config.js';
 import { runTidy, runTidyAst } from './core/engine.js';
+import type { TidyOptions as CoreTidyOptions, Tidier, TidyResult, Token } from './core/types.js';
+import type { RuleOptionsMap } from './rules/index.js';
 
 /** 面向外部调用方的顶层配置类型，已绑定所有内置规则的 ID 与参数类型。 */
 export type TidyOptions = CoreTidyOptions<RuleOptionsMap>;

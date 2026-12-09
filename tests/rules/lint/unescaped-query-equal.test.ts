@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { unescapedQueryEqual } from '../../../src/rules/lint/unescaped-query-equal.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(unescapedQueryEqual, {
     valid: [

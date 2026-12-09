@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { headingSpace } from '../../../src/rules/style/heading-space.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(headingSpace, {
     valid: [

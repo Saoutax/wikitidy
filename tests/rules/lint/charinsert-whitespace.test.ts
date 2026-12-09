@@ -1,5 +1,5 @@
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { charinsertWhitespace } from '../../../src/rules/lint/charinsert-whitespace.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(charinsertWhitespace, {
     valid: [

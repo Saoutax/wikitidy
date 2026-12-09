@@ -1,5 +1,5 @@
-import type { RuleOptions, Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
+import type { RuleOptions, Token } from '../../core/types.js';
 import { walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/heading-blank-lines';

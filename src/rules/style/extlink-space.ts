@@ -1,6 +1,6 @@
 import Parser from 'wikiparser-node';
-import type { Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
+import type { Token } from '../../core/types.js';
 import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/extlink-space';

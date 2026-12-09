@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { invalidImageParameter } from '../../../src/rules/lint/invalid-image-parameter.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(invalidImageParameter, {
     valid: [

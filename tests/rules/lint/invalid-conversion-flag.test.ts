@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../../src/index.js';
-import { runRuleTests } from '../../helpers/rule-tester.js';
 import { invalidConversionFlag } from '../../../src/rules/lint/invalid-conversion-flag.js';
+import { runRuleTests } from '../../helpers/rule-tester.js';
 
 runRuleTests(invalidConversionFlag, {
     valid: [

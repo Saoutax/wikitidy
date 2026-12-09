@@ -1,9 +1,9 @@
 import Parser from 'wikiparser-node';
-import type { AstEntry, EnabledRule, LintFixEntry, TidyResult, Token } from './types.js';
-import { isAstEntry, isLintFixEntry } from './types.js';
+import { collectProtectedContentSpans } from '../utils/ast.js';
 import type { RulePatch } from './patch.js';
 import { applyPatches, selectPatches } from './patch.js';
-import { collectProtectedContentSpans } from '../utils/ast.js';
+import type { AstEntry, EnabledRule, LintFixEntry, TidyResult, Token } from './types.js';
+import { isAstEntry, isLintFixEntry } from './types.js';
 
 const rangeOverlapsSpan = (
     spanStart: number,
