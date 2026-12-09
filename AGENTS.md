@@ -16,7 +16,7 @@
     - 零配置默认仅开启安全且非主观的 `style` 规则；`lint`、`hygiene`、偏主观的排版规则（`defaultEnabled: false`）及 `unsafe` 规则均默认关闭，须显式开启。
     - `safe` 规则不得改变 wikitext 渲染语义；`lint-fix` 阶段**仅允许采纳上游 `LintError.fix`**，严禁盲用 `LintError.suggestions`。
     - 可能影响语义或依赖启发式边界的规则须标记为 `unsafe`。
-    - 所有规则必须**幂等**（连续执行两次 `tidy` 结果完全一致）。
+    - 所有 `safe` 规则必须**单遍幂等**（连续执行两次 `tidy` 结果完全一致）；个别显式开启的收敛型 `unsafe` 规则（如 `lint/unescaped-query-equal`）须保证有界收敛且在文档与测试中明确披露。
 
 ### 硬性边界
 
@@ -36,7 +36,7 @@
     - 编写或修改规则前，必须先查阅 `node_modules/wikiparser-node` 的真实类型定义，严禁猜测 Token 属性、方法签名或 `LintError` 规则名。
     - `wikiparser-node` 使用 `export =` 导出，`Token` 类型须通过 `ReturnType<Parser['parse']>` 推导（见 `src/core/types.ts`），勿直接具名再导出 `Token` 类。
     - `TextPatch.range` 为基于 `source` UTF-16 下标的半开区间 `[start, end)`。
-    - 严禁破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内容；不得意外增删会触发 `<pre>` 的行首空格，移走或改写逻辑行首（含仅前置 HTML 注释）节点时亦不得意外露出触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、`=`、`----`、`{|`）的文本。
+    - 除输入归一化阶段对不可见控制字符（`\0`、`\x7F`）与换行符（`\r` → `\n`）做渲染等价处理外，严禁破坏 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内容（全流水线含 `lint-fix` 与 AST 阶段统一跳过）；不得意外增删会触发 `<pre>` 的行首空格，移走或改写逻辑行首（含仅前置 HTML 注释）节点时亦不得意外露出触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、`=`、`----`、`{|`）的文本或可能改变行首语义的非文本节点。
 
 ## 4. 修改纪律与交付门禁
 
