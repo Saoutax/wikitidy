@@ -26,7 +26,7 @@ import { voidTagStyle } from './style/void-tag-style.js';
 /**
  * 内置规则统一注册表。
  *
- * 实际执行顺序由引擎依据 `meta.phase` 与 `meta.id` 自动排序决定，
+ * 实际执行顺序由引擎依据 `meta.phase`、`meta.order` 与 `meta.id` 自动排序决定，
  * 因此此处只需保证完整收录所有内置规则，无需手动维护顺序。
  */
 export const rules = [

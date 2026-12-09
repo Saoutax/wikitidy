@@ -129,13 +129,13 @@ export const isAstEntry = (entry: EnabledRule): entry is AstEntry =>
 /** 单次 tidy 执行的返回结果。 */
 export interface TidyResult {
     /** 处理后的 wikitext 文本。 */
-    code: string;
+    readonly code: string;
     /** 输出 `code` 是否与输入存在差异。 */
-    changed: boolean;
+    readonly changed: boolean;
     /** 实际修改了文档的规则 ID 列表，按执行顺序排列。 */
-    appliedRules: string[];
+    readonly appliedRules: readonly string[];
     /** 非致命的可读提示信息（如跳过的冲突补丁、跳过的阶段等）。 */
-    warnings: string[];
+    readonly warnings: readonly string[];
 }
 
 /** 预解析配置后可复用的 tidier 实例。 */
