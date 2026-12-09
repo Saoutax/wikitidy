@@ -32,11 +32,7 @@ const normalizeExtLink = (extLink: Token): boolean => {
 
     const parsed = Parser.parse(nextSource);
     const replacement = parsed.firstChild;
-    if (
-        parsed.childNodes.length !== 1 ||
-        replacement === undefined ||
-        replacement.type !== 'ext-link'
-    ) {
+    if (parsed.childNodes.length !== 1 || replacement?.type !== 'ext-link') {
         return false;
     }
 

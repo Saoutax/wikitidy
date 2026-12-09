@@ -52,7 +52,7 @@ const normalizeListToken = (listToken: Token, includeDefinition: boolean): boole
     }
 
     const range = listToken.nextSibling;
-    if (range === undefined || range.type !== 'list-range' || isEmptyListRange(range)) {
+    if (range?.type !== 'list-range' || isEmptyListRange(range)) {
         return false;
     }
 
@@ -72,7 +72,7 @@ const normalizeListToken = (listToken: Token, includeDefinition: boolean): boole
 
 const normalizeDdToken = (ddToken: Token): boolean => {
     const range = ddToken.nextSibling;
-    if (range === undefined || range.type !== 'list-range' || isEmptyListRange(range)) {
+    if (range?.type !== 'list-range' || isEmptyListRange(range)) {
         return false;
     }
 

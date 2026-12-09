@@ -72,7 +72,7 @@ const buildFrontmatter = (meta, defaultCategories) => {
 };
 
 const replaceFrontmatter = (content, frontmatter) => {
-    const normalized = content.replace(/\r\n/gu, '\n');
+    const normalized = content.replaceAll('\r\n', '\n');
     // 仅当文档以 frontmatter 开头时才剥离，避免把正文首个 `---...---` 块误当 frontmatter。
     const body = normalized.startsWith('---\n')
         ? normalized.replace(/^---\n[\s\S]*?\n---\n*/u, '')
@@ -81,12 +81,12 @@ const replaceFrontmatter = (content, frontmatter) => {
 };
 
 const extractSummary = (content) => {
-    const normalized = content.replace(/\r\n/gu, '\n');
+    const normalized = content.replaceAll('\r\n', '\n');
     const match = /## 规则说明\n+([^\n]+)/u.exec(normalized);
     if (!match) {
         throw new Error('Missing "## 规则说明" summary paragraph.');
     }
-    return match[1].trim().replace(/\|/gu, '\\|');
+    return match[1].trim().replaceAll('|', '\\|');
 };
 
 const sortRules = (rules) =>
@@ -115,7 +115,7 @@ const buildRulesTable = (entries) => {
 };
 
 const replaceRulesTable = (content, table) => {
-    const normalized = content.replace(/\r\n/gu, '\n');
+    const normalized = content.replaceAll('\r\n', '\n');
     const startIdx = normalized.indexOf(TABLE_START_MARKER);
     const endIdx = normalized.indexOf(TABLE_END_MARKER);
     if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
@@ -140,7 +140,7 @@ const formatMarkdown = async (filePath, content, oxfmtOptions) => {
 
 const syncFile = async (filePath, nextContent, oxfmtOptions, isCheck, staleFiles) => {
     const formatted = await formatMarkdown(filePath, nextContent, oxfmtOptions);
-    const prevContent = (await fs.readFile(filePath, 'utf8')).replace(/\r\n/gu, '\n');
+    const prevContent = (await fs.readFile(filePath, 'utf8')).replaceAll('\r\n', '\n');
     if (prevContent === formatted) {
         return;
     }

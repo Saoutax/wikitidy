@@ -212,7 +212,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
                 value = value.replace(/^[ \t]+/u, '');
                 removedAtLineStart = false;
             } else if (removedSinceLastKept) {
-                const prev = kept[kept.length - 1];
+                const prev = kept.at(-1);
                 if (
                     prev !== undefined &&
                     isTextItem(prev) &&
@@ -225,7 +225,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
             }
             removedSinceLastKept = false;
             if (value.length > 0) {
-                const prev = kept[kept.length - 1];
+                const prev = kept.at(-1);
                 if (prev !== undefined && isTextItem(prev)) {
                     prev.value += value;
                 } else {
@@ -243,7 +243,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
     }
 
     if (removedSinceLastKept) {
-        const last = kept[kept.length - 1];
+        const last = kept.at(-1);
         if (last !== undefined && isTextItem(last)) {
             last.value = last.value.replace(/[ \t]+$/u, '');
             if (last.value.length === 0) {
@@ -263,7 +263,7 @@ export const compactParts = (parts: ReadonlyArray<Token | string>): Array<Token 
             if (part.length === 0) {
                 continue;
             }
-            const prev = result[result.length - 1];
+            const prev = result.at(-1);
             if (typeof prev === 'string') {
                 result[result.length - 1] = prev + part;
             } else {

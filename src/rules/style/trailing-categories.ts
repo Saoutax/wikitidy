@@ -188,7 +188,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             );
             if (!hasMovable || isPreformattedLine(line)) {
                 if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
-                    const prevKept = keptLines[keptLines.length - 1];
+                    const prevKept = keptLines.at(-1);
                     if (prevKept === undefined || isBlankLine(prevKept)) {
                         pendingCollapseAfterRemovedLine = false;
                         continue;
@@ -257,7 +257,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
 
         // 裁掉正文末尾的纯空白行与空行。
         while (keptLines.length > 0) {
-            const last = keptLines[keptLines.length - 1];
+            const last = keptLines.at(-1);
             if (last !== undefined && isBlankOrEmptyLine(last)) {
                 keptLines.pop();
             } else {
@@ -284,7 +284,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         const hasBody = bodyParts.length > 0;
 
         if (hasBody) {
-            const lastBody = bodyParts[bodyParts.length - 1];
+            const lastBody = bodyParts.at(-1);
             if (lastBody !== undefined) {
                 const existingNewlines =
                     typeof lastBody === 'string'

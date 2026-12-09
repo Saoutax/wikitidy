@@ -92,7 +92,7 @@ const stripTrailTrailingNewlines = (heading: Token): void => {
 
 const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
     const prev = heading.previousSibling;
-    if (prev === undefined || prev.type !== 'text') {
+    if (prev?.type !== 'text') {
         return false;
     }
     // 文档开头（BOF）前仅存在空白时，保持原样以免误删有意留白。
@@ -169,7 +169,7 @@ const adjustAfter = (
     trailingMetadataNodes?: ReadonlySet<Token>,
 ): boolean => {
     const nextNode = heading.nextSibling;
-    if (nextNode === undefined || nextNode.type !== 'text') {
+    if (nextNode?.type !== 'text') {
         return false;
     }
     // 文档末尾（EOF）前仅存在空白或文末分类/跨语言链接块时，保持原样。

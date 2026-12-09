@@ -188,7 +188,7 @@ export const duplicateCategory = defineRule({
 
             for (let i = 0; i < line.items.length; i++) {
                 const item = line.items[i];
-                if (item === undefined || item.kind !== 'category') {
+                if (item?.kind !== 'category') {
                     continue;
                 }
                 const info = extractCategoryKeyAndSortKey(item.token);
@@ -230,7 +230,7 @@ export const duplicateCategory = defineRule({
 
             if (!hasRemoved) {
                 if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
-                    const prevKept = keptLines[keptLines.length - 1];
+                    const prevKept = keptLines.at(-1);
                     if (prevKept === undefined || isBlankLine(prevKept)) {
                         pendingCollapseAfterRemovedLine = false;
                         continue;
@@ -274,7 +274,7 @@ export const duplicateCategory = defineRule({
         // 仅当文档最末尾确实有纯分类行被移除时，收口因此新露出的末尾孤立空行。
         if (removedTrailingLine) {
             while (keptLines.length > 0) {
-                const last = keptLines[keptLines.length - 1];
+                const last = keptLines.at(-1);
                 if (last !== undefined && isBlankOrEmptyLine(last)) {
                     keptLines.pop();
                 } else {
@@ -298,7 +298,7 @@ export const duplicateCategory = defineRule({
         }
 
         if (hasTrailingNewline && rawParts.length > 0) {
-            const lastPart = rawParts[rawParts.length - 1];
+            const lastPart = rawParts.at(-1);
             if (lastPart !== undefined) {
                 const lastText = typeof lastPart === 'string' ? lastPart : lastPart.toString();
                 if (!lastText.endsWith('\n')) {

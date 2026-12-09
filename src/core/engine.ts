@@ -95,7 +95,7 @@ const runLintFixPhase = (
  * 可能变成 `\r\n` 破坏幂等性，直接删除也会导致受保护上下文与文本粘连，因此统一转为 `\n`。
  */
 const normalizeInput = (source: string): string =>
-    source.replace(/[\0\x7F]/gu, '').replace(/\r\n?/gu, '\n');
+    source.replaceAll(/[\0\x7F]/gu, '').replaceAll(/\r\n?/gu, '\n');
 
 /**
  * 对纯文本 wikitext 执行完整三阶段整理流水线（`lint-fix` -> `ast-fix` -> `ast-format`）。
