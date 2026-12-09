@@ -2,6 +2,7 @@ import type { RuleIdOf, RuleOptionsOf } from '../core/define-rule.js';
 import { duplicateCategory } from './hygiene/duplicate-category.js';
 import { redundantHeadingBold } from './hygiene/redundant-heading-bold.js';
 import { redundantLinkPipe } from './hygiene/redundant-link-pipe.js';
+import { redundantTemplatePrefix } from './hygiene/redundant-template-prefix.js';
 import { blankAlt } from './lint/blank-alt.js';
 import { charinsertWhitespace } from './lint/charinsert-whitespace.js';
 import { duplicateAttribute } from './lint/duplicate-attribute.js';
@@ -49,6 +50,7 @@ export const rules = [
     duplicateCategory,
     redundantHeadingBold,
     redundantLinkPipe,
+    redundantTemplatePrefix,
     extlinkSpace,
     headingBlankLines,
     headingSpace,

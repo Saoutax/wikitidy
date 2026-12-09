@@ -438,4 +438,53 @@ describe('multi-rule interaction and conflict regression', () => {
 
         expect(tidyIdempotently(input, opts)).toBe(expected);
     });
+
+    it('chains hygiene/redundant-template-prefix before style/template-layout and other hygiene rules', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'on', hygiene: 'on' },
+            rules: {
+                'style/template-layout': [
+                    'on',
+                    {
+                        minParams: 2,
+                        include: ['Infobox'],
+                    },
+                ],
+            },
+        };
+
+        const input = [
+            '==导语==',
+            '{{Template:Infobox|名称=[[示例|示例]]|子项={{模板:Tag|值}}}}',
+        ].join('\n');
+
+        const expected = [
+            '== 导语 ==',
+            '{{Infobox',
+            '|名称 = [[示例]]',
+            '|子项 = {{Tag|值}}',
+            '}}',
+        ].join('\n');
+
+        const first = tidy(input, opts);
+        expect(first).toEqual({
+            code: expected,
+            changed: true,
+            appliedRules: [
+                'hygiene/redundant-link-pipe',
+                'hygiene/redundant-template-prefix',
+                'style/heading-space',
+                'style/template-layout',
+            ],
+            warnings: [],
+        });
+
+        const second = tidy(first.code, opts);
+        expect(second).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

@@ -55,6 +55,7 @@ describe('default policy', () => {
             'lint/useless-fragment',
             'hygiene/duplicate-category',
             'hygiene/redundant-link-pipe',
+            'hygiene/redundant-template-prefix',
             'style/extlink-space',
             'style/heading-space',
             'style/list-marker-space',
