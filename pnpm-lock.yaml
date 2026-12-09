@@ -189,7 +189,7 @@ importers:
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
       wikiparser-node:
         specifier: ^2.2.1
-        version: 2.2.1
+        version: 2.2.2
 
 packages:
 
@@ -217,8 +217,8 @@ packages:
       culori:
         optional: true
 
-  '@bhsd/nodejs@1.4.0':
-    resolution: {integrity: sha512-K8N2eoMlvpWZOnkEDLXWLnjmscXwu5JyNP20H/+/pdrr55W2No3bTAwcbSlvdq7wZayGPrNxRbxN/LFn6U/uxQ==}
+  '@bhsd/nodejs@1.4.1':
+    resolution: {integrity: sha512-tP3huWhdOMRIALZFNDellEIaLmrQPi/EwCoNvh/bHVa5JYAUhJz47+VxDDDVX545x33SxqEIbzA4Uf/1T5vMIQ==}
     engines: {node: ^22.13.0 || >=24.11.0}
 
   '@bhsd/stylelint-util@2.0.0':
@@ -1078,8 +1078,8 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  wikiparser-node@2.2.1:
-    resolution: {integrity: sha512-3DBb/cTcbxygxJR5Z2xFMbAtHe1fFL6exaE+xv5NZ/sQKU6IuSQ4FyC+yAO34beV542jYrgi0JVGHj8dew2i4Q==}
+  wikiparser-node@2.2.2:
+    resolution: {integrity: sha512-LxQwy0HDVgNs/83JEt7rYVJ2DyTyD/nP6CoMGcsmnVTsSfnNpjsSHRaJrp0HnvEQHtKlXNKqu8X0EkBkkigm+A==}
     engines: {node: ^22.13.0 || >=24.11.0}
     hasBin: true
     peerDependencies:
@@ -1123,7 +1123,7 @@ snapshots:
     optionalDependencies:
       culori: 4.0.2
 
-  '@bhsd/nodejs@1.4.0': {}
+  '@bhsd/nodejs@1.4.1': {}
 
   '@bhsd/stylelint-util@2.0.0': {}
 
@@ -1660,11 +1660,11 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  wikiparser-node@2.2.1:
+  wikiparser-node@2.2.2:
     dependencies:
       '@bhsd/cm-util': 2.4.3
       '@bhsd/common': 4.2.0(culori@4.0.2)
-      '@bhsd/nodejs': 1.4.0
+      '@bhsd/nodejs': 1.4.1
       '@bhsd/stylelint-util': 2.0.0
       culori: 4.0.2
       entities: 9.0.0
