@@ -18,6 +18,7 @@
 | [`style/heading-blank-lines`](style/heading-blank-lines.md)             | 关闭     | 规范化顶层章节标题前后的空行数量，默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入。                                                                         |
 | [`style/heading-space`](style/heading-space.md)                         | 开启     | 规范化 MediaWiki wikitext 标题等号（`=`）内侧的 ASCII 空格，在默认模式下统一为单空格（`== 标题 ==`），或在 `"never"` 模式下移除内侧多余空格（`==标题==`）。                         |
 | [`style/list-marker-space`](style/list-marker-space.md)                 | 开启     | 规范化列表标记（`*`、`#` 以及可选的 `;`、`:`）后的空白为单个 ASCII 空格，跳过空列表项与模板、标签等受保护上下文。                                                                   |
+| [`style/template-layout`](style/template-layout.md)                     | 关闭     | 为参数数量达到阈值的普通模板执行多行换行与参数分隔符排版，支持固定空格、分隔符起始位置对齐、紧凑三种预设以及黑白名单、额外自定义分隔符（如 `::`）与细粒度空白选项。                 |
 | [`style/trailing-categories`](style/trailing-categories.md)             | 关闭     | 将页面顶层的分类统一移动到页面末尾；若配置了 `langlinkPrefixes`，同时将匹配的跨语言链接移动到分类之后的最末尾。各类链接均保持原有相对顺序。                                         |
 | [`style/trailing-whitespace`](style/trailing-whitespace.md)             | 开启     | 移除 MediaWiki wikitext 行尾、纯空白行以及文档末尾中不影响渲染的 ASCII 空格（` `）与制表符（`\t`）。                                                                                |
 | [`style/void-tag-style`](style/void-tag-style.md)                       | 关闭     | 规范化无属性 HTML 空元素（`br`、`hr`、`wbr`）的书写风格与标签名大小写，支持 `html5`（`<br>`）与 `xhtml`（`<br />`）两种模式。                                                       |

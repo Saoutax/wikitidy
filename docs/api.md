@@ -113,5 +113,6 @@ export type Token = ReturnType<Parser['parse']>;
 - `BlankLineCount`、`HeadingBlankLinesOptions` — `style/heading-blank-lines` 规则选项类型
 - `HeadingSpaceOptions`、`HeadingSpaceSpacing` — `style/heading-space` 规则选项类型
 - `ListMarkerSpaceOptions` — `style/list-marker-space` 规则选项类型
+- `TemplateKeyWidthMode`、`TemplateLayoutOptions`、`TemplateLayoutStyle`、`TemplateMatcher` — `style/template-layout` 规则选项类型
 - `CategoryStyle`、`TrailingCategoriesOptions` — `style/trailing-categories` 规则选项类型
 - `VoidTagStyle`、`VoidTagStyleOptions` — `style/void-tag-style` 规则选项类型

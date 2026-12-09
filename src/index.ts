@@ -53,6 +53,12 @@ export type {
 export type { HeadingSpaceOptions, HeadingSpaceSpacing } from './rules/style/heading-space.js';
 export type { ListMarkerSpaceOptions } from './rules/style/list-marker-space.js';
 export type {
+    TemplateKeyWidthMode,
+    TemplateLayoutOptions,
+    TemplateLayoutStyle,
+    TemplateMatcher,
+} from './rules/style/template-layout.js';
+export type {
     CategoryStyle,
     TrailingCategoriesOptions,
 } from './rules/style/trailing-categories.js';

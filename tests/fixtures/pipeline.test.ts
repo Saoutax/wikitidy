@@ -395,4 +395,47 @@ describe('multi-rule interaction and conflict regression', () => {
             warnings: [],
         });
     });
+
+    it('coordinates style/template-layout with trailing-whitespace, heading-blank-lines, trailing-categories and hygiene rules', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'on', hygiene: 'on' },
+            rules: {
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+                'style/void-tag-style': 'on',
+                'style/template-layout': [
+                    'on',
+                    {
+                        minParams: 2,
+                        style: 'aligned',
+                        customSeparators: ['::'],
+                        trailingSpaceOnEmptyValue: true,
+                    },
+                ],
+            },
+        };
+
+        const input = [
+            '{{Infobox|名称=[[页面|页面]]|note=第一行<br/>第二行|empty=|tag::值}}   ',
+            '[[Category:示例]]',
+            '==导语==   ',
+            '正文内容。   ',
+        ].join('\n');
+
+        const expected = [
+            '{{Infobox',
+            '|名称  = [[页面]]',
+            '|note  = 第一行<br>第二行',
+            '|empty = ',
+            '|tag   :: 值',
+            '}}',
+            '',
+            '== 导语 ==',
+            '正文内容。',
+            '',
+            '[[Category:示例]]',
+        ].join('\n');
+
+        expect(tidyIdempotently(input, opts)).toBe(expected);
+    });
 });
