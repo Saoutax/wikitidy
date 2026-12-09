@@ -1,21 +1,5 @@
 import type { MarkdownRenderer } from 'vitepress';
-
-interface MarkdownEnvLike {
-    readonly relativePath?: string;
-}
-
-const RULE_DOC_PATH_RE = /^rules\/(?:style|lint|hygiene)\/[^/]+\.md$/u;
-
-const isRuleDocPage = (env: unknown): boolean => {
-    if (typeof env !== 'object' || env === null) {
-        return false;
-    }
-    const { relativePath } = env as MarkdownEnvLike;
-    if (typeof relativePath !== 'string') {
-        return false;
-    }
-    return RULE_DOC_PATH_RE.test(relativePath.replaceAll('\\', '/'));
-};
+import { extractRuleIdFromEnv } from '../shared/rule-meta.js';
 
 /**
  * markdown-it 插件：在规则文档的首个 H1 标题后自动注入 `<RuleMeta />` 组件，
@@ -23,7 +7,7 @@ const isRuleDocPage = (env: unknown): boolean => {
  */
 export const ruleMetaInjectPlugin = (md: MarkdownRenderer): void => {
     md.core.ruler.push('wikitidy-rule-meta-inject', (state) => {
-        if (!isRuleDocPage(state.env)) {
+        if (extractRuleIdFromEnv(state.env) === undefined) {
             return;
         }
 

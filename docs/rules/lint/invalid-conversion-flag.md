@@ -25,7 +25,7 @@
 ## 启用方式
 
 > [!NOTE]
-> 本规则 `defaultEnabled` 为 `false`，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
 
 ```ts
 import { tidy } from 'wikitidy';

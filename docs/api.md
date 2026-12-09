@@ -89,7 +89,7 @@ export interface Tidier {
 
 ### `Token`
 
-`wikiparser-node` 使用 CommonJS `export =` 导出，无法直接作为具名类型再导出 `Token` 类，因此 `wikitidy` 通过解析器实例推导并导出 `Token` 类型：
+表示 `wikiparser-node` 解析产出的 AST 节点类型，由 `Parser.parse()` 返回值推导得出：
 
 ```ts
 export type Token = ReturnType<Parser['parse']>;

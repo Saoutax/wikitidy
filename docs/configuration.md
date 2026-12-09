@@ -71,7 +71,7 @@ const result = tidy(wikitext, {
 ```
 
 > [!NOTE]
-> `allowUnsafe: true` 仅会自动启用所属分类已开启且自身 `defaultEnabled` 为 `true` 的 `unsafe` 规则；当前内置的所有 `unsafe` 规则均同时声明了 `defaultEnabled: false`，仍需通过 `rules` 显式启用。
+> `allowUnsafe: true` 仅会自动启用所属分类已开启且允许随分类默认开启的 `unsafe` 规则；当前内置的所有 `unsafe` 规则均默认关闭，仍需通过 `rules` 显式启用。
 
 ---
 
@@ -87,17 +87,15 @@ const result = tidy(wikitext, {
 
 ### 覆盖优先级与解析规则
 
-当一个分类开启时，单条规则默认启用的条件为：
+当一个分类开启时，单条规则自动启用的条件为：
 
-```text
-categories[rule.category] === 'on'
-  && (rule.safety === 'safe' || allowUnsafe === true)
-  && rule.defaultEnabled === true
-```
+1. 所属分类已设为 `'on'`；
+2. 规则安全性为 `'safe'`，或已设置 `allowUnsafe: true`；
+3. 该规则在规则文档中标明「所属分类启用时默认开启：是」。
 
 随后应用 `rules` 覆盖表：
 
-- **`'on'` 或 `['on', options]`**：无视所属分类开关、`allowUnsafe` 与 `defaultEnabled`，**强制启用**该规则。
+- **`'on'` 或 `['on', options]`**：无视所属分类开关、`allowUnsafe` 与分类默认策略，**强制启用**该规则。
 - **`'off'`**：无论所属分类是否开启，**始终禁用**该规则。
 
 ### 示例：不开启整个分类，仅启用单条规则

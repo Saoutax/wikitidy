@@ -63,6 +63,19 @@ export const parseRuleFrontmatter = (
     };
 };
 
+/** 从 VitePress Markdown `env` 中提取规则文档页对应的规则 ID；非规则页返回 `undefined`。 */
+export const extractRuleIdFromEnv = (env: unknown): string | undefined => {
+    if (typeof env !== 'object' || env === null) {
+        return undefined;
+    }
+    const { relativePath } = env as { readonly relativePath?: unknown };
+    if (typeof relativePath !== 'string') {
+        return undefined;
+    }
+    const normalized = relativePath.replaceAll('\\', '/');
+    return /^rules\/((?:style|lint|hygiene)\/[^/]+)\.md$/u.exec(normalized)?.[1];
+};
+
 /** 从原始 Markdown 文本开头的 frontmatter 块解析键值对（支持中文键名）。 */
 export const parseSimpleFrontmatter = (markdown: string): Record<string, string> => {
     const normalized = markdown.replaceAll('\r\n', '\n');

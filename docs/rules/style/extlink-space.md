@@ -34,7 +34,3 @@
 ```wikitext
 参见 [https://example.com 此处] 与 [https://example.org]。
 ```
-
-## 配置选项
-
-本规则暂无额外配置选项。

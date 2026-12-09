@@ -46,7 +46,7 @@ tidy('{{Template:Example|a=1}}', {
 ```
 
 > [!NOTE]
-> 模板命名空间别名完全读取自调用方配置给 `wikiparser-node` 的 `Parser.config`（或传给 `tidyAst()` 的 AST 所使用的站点配置）。如需识别特定维基站点的自定义模板别名，请在解析前正确配置 `Parser.config`。
+> 模板命名空间别名读取自调用方配置给 `wikiparser-node` 的 `Parser.config`（调用 `tidyAst()` 时同步遵循 AST 自身绑定的命名空间配置），魔术字与解析器函数冲突校验依据当前 `Parser.config`。如需适配特定维基站点的自定义配置，请在解析前正确配置 `Parser.config`。
 
 ## 示例
 

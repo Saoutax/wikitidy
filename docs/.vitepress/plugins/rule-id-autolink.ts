@@ -1,24 +1,8 @@
 import type { MarkdownRenderer } from 'vitepress';
+import { extractRuleIdFromEnv } from '../shared/rule-meta.js';
 
-interface MarkdownEnvLike {
-    readonly relativePath?: string;
-}
-
-const RULE_DOC_PATH_RE = /^rules\/((?:style|lint|hygiene)\/[^/]+)\.md$/u;
 const HTML_LINK_OPEN_RE = /^<a\b[^>]*>$/iu;
 const HTML_LINK_CLOSE_RE = /^<\/a\s*>$/iu;
-
-const extractCurrentRuleId = (env: unknown): string | undefined => {
-    if (typeof env !== 'object' || env === null) {
-        return undefined;
-    }
-    const { relativePath } = env as MarkdownEnvLike;
-    if (typeof relativePath !== 'string') {
-        return undefined;
-    }
-    const normalized = relativePath.replaceAll('\\', '/');
-    return RULE_DOC_PATH_RE.exec(normalized)?.[1];
-};
 
 /**
  * markdown-it 插件：将正文中精确匹配已注册规则 ID 的行内代码自动包裹为对应规则页链接。
@@ -29,7 +13,7 @@ export const createRuleIdAutolinkPlugin =
     (knownRuleIds: ReadonlySet<string>): ((md: MarkdownRenderer) => void) =>
     (md) => {
         md.core.ruler.push('wikitidy-rule-id-autolink', (state) => {
-            const currentRuleId = extractCurrentRuleId(state.env);
+            const currentRuleId = extractRuleIdFromEnv(state.env);
             let headingDepth = 0;
 
             for (const token of state.tokens) {
