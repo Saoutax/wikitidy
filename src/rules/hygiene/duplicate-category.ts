@@ -1,18 +1,22 @@
 import type { Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
-import { walkTokens } from '../../utils/ast.js';
+import type { LineItem, LogicalLine } from '../../utils/top-level-lines.js';
+import {
+    compactParts,
+    findProtectedPrefixEnd,
+    hasIncludeControlTag,
+    isBlankLine,
+    isBlankOrEmptyLine,
+    isHorizontalWhitespaceOnly,
+    isPreformattedLine,
+    splitTopLevelLines,
+    stripItemsFromMixedLine,
+} from '../../utils/top-level-lines.js';
 
 const RULE_ID = 'hygiene/duplicate-category';
 
-type LineItem =
-    | { readonly kind: 'text'; value: string }
-    | { readonly kind: 'other'; readonly token: Token }
-    | { readonly kind: 'category'; readonly token: Token };
-
-interface LogicalLine {
-    items: LineItem[];
-    endedByNewline: boolean;
-}
+type CategoryLineItem = LineItem<'category'>;
+type CategoryLogicalLine = LogicalLine<'category'>;
 
 type SortKeyInfo =
     | { readonly kind: 'empty'; readonly value: '' }
@@ -25,116 +29,7 @@ interface CategoryOccurrence {
     readonly removable: boolean;
 }
 
-/** 嵌入控制标签节点类型；出现任一此类节点即视为模板/可嵌入页面，整页跳过。 */
-const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set(['include', 'noinclude', 'onlyinclude']);
-
-/** 会触发 MediaWiki 行首块级语法的前缀（列表、定义列表、标题、水平线、表格）。 */
-const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
-
-const isHorizontalWhitespaceOnly = (text: string): boolean => /^[ \t]*$/u.test(text);
-
-/** 检查文档中是否存在 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 嵌入控制标签。 */
-const hasIncludeControlTag = (root: Token): boolean => {
-    let found = false;
-    walkTokens(root, (token) => {
-        if (INCLUDE_CONTROL_TYPES.has(token.type)) {
-            found = true;
-            return false;
-        }
-        return !found;
-    });
-    return found;
-};
-
-/** 将 `root.childNodes` 按顶层 `\n` 切分为逻辑行。 */
-const splitTopLevelLines = (root: Token): LogicalLine[] => {
-    const lines: LogicalLine[] = [{ items: [], endedByNewline: false }];
-    let current = lines[0]!;
-
-    for (const child of root.childNodes) {
-        if (child.type === 'text') {
-            const segments = child.data.split('\n');
-            for (let i = 0; i < segments.length; i++) {
-                const segment = segments[i]!;
-                if (segment.length > 0) {
-                    current.items.push({ kind: 'text', value: segment });
-                }
-                if (i < segments.length - 1) {
-                    current.endedByNewline = true;
-                    current = { items: [], endedByNewline: false };
-                    lines.push(current);
-                }
-            }
-            continue;
-        }
-
-        if (child.is('category')) {
-            current.items.push({ kind: 'category', token: child });
-        } else {
-            current.items.push({ kind: 'other', token: child });
-            // 如 `heading` 的 `heading-trail` 自带末尾换行时，其后的节点位于新行行首。
-            if (child.toString().endsWith('\n')) {
-                current = { items: [], endedByNewline: false };
-                lines.push(current);
-            }
-        }
-    }
-
-    return lines;
-};
-
-const isBlankOrEmptyLine = (line: LogicalLine): boolean =>
-    line.items.every((item) => item.kind === 'text' && isHorizontalWhitespaceOnly(item.value));
-
-const isBlankLine = (line: LogicalLine): boolean => line.endedByNewline && isBlankOrEmptyLine(line);
-
-const isPreformattedLine = (line: LogicalLine): boolean => {
-    const [first] = line.items;
-    return first !== undefined && first.kind === 'text' && first.value.startsWith(' ');
-};
-
-const isAtLogicalLineStart = (kept: readonly LineItem[]): boolean =>
-    kept.every((item) => item.kind === 'other' && item.token.type === 'comment');
-
-/**
- * 计算逻辑行首受保护前缀的结束下标（半开区间 `[0, protectedEnd)`）。
- *
- * 跳过行首纯水平空白、HTML 注释与分类节点后，若新露出的文本在剥离行首水平空白后
- * 会触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、`=`、`----`、`{|`），
- * 则将该前缀中的所有分类标记为不可移除，避免改变渲染语义。
- */
-const findProtectedPrefixEnd = (items: readonly LineItem[]): number => {
-    let seenCategory = false;
-    let i = 0;
-
-    for (; i < items.length; i++) {
-        const item = items[i]!;
-        if (item.kind === 'category') {
-            seenCategory = true;
-            continue;
-        }
-        if (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)) {
-            continue;
-        }
-        if (item.kind === 'other' && item.token.type === 'comment') {
-            continue;
-        }
-        break;
-    }
-
-    if (!seenCategory || i >= items.length) {
-        return 0;
-    }
-
-    const exposed = items[i]!;
-    if (exposed.kind === 'text') {
-        const leadingTrimmed = exposed.value.replace(/^[ \t]+/u, '');
-        if (LINE_START_BLOCK_SYNTAX.test(leadingTrimmed)) {
-            return i;
-        }
-    }
-    return 0;
-};
+const isCategoryItem = (item: CategoryLineItem): boolean => item.kind === 'category';
 
 /**
  * 提取顶层分类节点的规范化分类键（`link.title`）与 `sortKey` 信息。
@@ -197,7 +92,11 @@ const collectRemovableInGroup = (
     let firstValueIndex = -1;
 
     for (let i = 0; i < occurrences.length; i++) {
-        const { sortKey } = occurrences[i]!;
+        const entry = occurrences[i];
+        if (entry === undefined) {
+            continue;
+        }
+        const { sortKey } = entry;
         if (sortKey.kind === 'dynamic') {
             return;
         }
@@ -219,17 +118,18 @@ const collectRemovableInGroup = (
 
     // 移除位于首个有效非空 sortKey 之前的全部可移除无/空 sortKey 条目。
     for (let i = 0; i < keepCandidatesStart; i++) {
-        const entry = occurrences[i]!;
-        if (entry.removable) {
+        const entry = occurrences[i];
+        if (entry?.removable) {
             tokensToRemove.add(entry.token);
         }
     }
 
     // 在等价候选区间 `[keepCandidatesStart, occurrences.length)` 内选定唯一保留项：
-    // 若存在不可移除项（如位于行首块级语法前缀或 `<pre>` 行），优先保留其中第一条，避免残留多余副本。
+    // 若存在不可移除项（如位于行首受保护前缀或 `<pre>` 行），优先保留其中第一条，避免残留多余副本。
     let keepIndex = keepCandidatesStart;
     for (let i = keepCandidatesStart; i < occurrences.length; i++) {
-        if (!occurrences[i]!.removable) {
+        const entry = occurrences[i];
+        if (entry !== undefined && !entry.removable) {
             keepIndex = i;
             break;
         }
@@ -239,118 +139,26 @@ const collectRemovableInGroup = (
         if (i === keepIndex) {
             continue;
         }
-        const entry = occurrences[i]!;
-        if (entry.removable) {
+        const entry = occurrences[i];
+        if (entry?.removable) {
             tokensToRemove.add(entry.token);
         }
     }
 };
 
 /**
- * 从混合行中移除待删分类节点，同时清理相邻水平空白：
- * - 节点两侧均有水平空白时合并为单个空格；
- * - 位于逻辑行首（含仅前置 HTML 注释）的节点移除后，剥离新露出的行首水平空白（避免意外触发 `<pre>`）；
- * - 位于行尾的节点移除后，剥离新露出的行尾水平空白。
- */
-const stripRemovedCategoriesFromMixedLine = (
-    items: readonly LineItem[],
-    tokensToRemove: ReadonlySet<Token>,
-): LineItem[] => {
-    const kept: LineItem[] = [];
-    let removedSinceLastKept = false;
-    let removedAtLineStart = false;
-
-    for (const item of items) {
-        if (item.kind === 'category' && tokensToRemove.has(item.token)) {
-            if (isAtLogicalLineStart(kept)) {
-                removedAtLineStart = true;
-            }
-            removedSinceLastKept = true;
-            continue;
-        }
-
-        if (item.kind === 'text') {
-            let { value } = item;
-            if (isAtLogicalLineStart(kept) && removedAtLineStart) {
-                value = value.replace(/^[ \t]+/u, '');
-                removedAtLineStart = false;
-            } else if (removedSinceLastKept) {
-                const prev = kept[kept.length - 1];
-                if (
-                    prev !== undefined &&
-                    prev.kind === 'text' &&
-                    /[ \t]+$/u.test(prev.value) &&
-                    /^[ \t]+/u.test(value)
-                ) {
-                    prev.value = prev.value.replace(/[ \t]+$/u, ' ');
-                    value = value.replace(/^[ \t]+/u, '');
-                }
-            }
-            removedSinceLastKept = false;
-            if (value.length > 0) {
-                const prev = kept[kept.length - 1];
-                if (prev !== undefined && prev.kind === 'text') {
-                    prev.value += value;
-                } else {
-                    kept.push({ kind: 'text', value });
-                }
-            }
-            continue;
-        }
-
-        removedSinceLastKept = false;
-        if (!(item.kind === 'other' && item.token.type === 'comment')) {
-            removedAtLineStart = false;
-        }
-        kept.push(item);
-    }
-
-    if (removedSinceLastKept) {
-        const last = kept[kept.length - 1];
-        if (last !== undefined && last.kind === 'text') {
-            last.value = last.value.replace(/[ \t]+$/u, '');
-            if (last.value.length === 0) {
-                kept.pop();
-            }
-        }
-    }
-
-    return kept;
-};
-
-/** 合并相邻字符串片段，跳过空字符串，得到可直接用于 `root.append()` 的序列。 */
-const compactParts = (parts: ReadonlyArray<Token | string>): Array<Token | string> => {
-    const result: Array<Token | string> = [];
-    for (const part of parts) {
-        if (typeof part === 'string') {
-            if (part.length === 0) {
-                continue;
-            }
-            const prev = result[result.length - 1];
-            if (typeof prev === 'string') {
-                result[result.length - 1] = prev + part;
-            } else {
-                result.push(part);
-            }
-        } else {
-            result.push(part);
-        }
-    }
-    return result;
-};
-
-/**
  * 移除文档顶层中语义等价的重复分类，并在删除位置做局部空行与相邻空白善后。
  *
+ * **安全边界（`safe`）**：
  * - 依据 `wikiparser-node` 的 `CategoryToken.link`（`Title`）判断分类是否等价，自动遵循
- *   调用方的 `Parser.config`（命名空间别名、下划线/空格归一化与 `capitalLinks`）。
+ *   调用方的 `Parser.config`（命名空间别名、下划线/空格归一化与 `capitalLinks`）；
  * - 严格遵守 MediaWiki 后者覆盖前者语义：
  *   - 均无/空 `sortKey` 或 `sortKey` 完全相同时，保留最早出现的条目；
  *   - 无/空 `sortKey` 在前且后续存在唯一非空 `sortKey` 时，移除前面的无 `sortKey` 条目并保留最早出现的带 `sortKey` 条目；
- *   - 非空 `sortKey` 后再次出现无/空 `sortKey`，或存在多个不同非空 `sortKey`，或含动态目标/`sortKey` 时整组跳过。
- * - 仅处理顶层分类；整页含 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 时整页跳过。
- * - 移除纯分类行时不留空行，且仅在本次删除位置局部收口拼接出的多余空行或首尾孤立空行，不改动文档其他位置原有的空行；
- *   保护 `<pre>` 行与行首块级语法。
+ *   - 非空 `sortKey` 后再次出现无/空 `sortKey`，或存在多个不同非空 `sortKey`，或含动态目标/`sortKey` 时整组跳过；
+ * - 仅处理顶层分类；整页含 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 时整页跳过；
+ * - 移除纯分类行时不留空行，仅在本次删除位置局部收口拼接出的多余空行或首尾孤立空行；
+ *   保护 `<pre>` 行、行首块级语法以及移除后会暴露到逻辑行首的非文本节点（如模板、魔术字、链接等）。
  */
 export const duplicateCategory = defineRule({
     meta: {
@@ -367,18 +175,20 @@ export const duplicateCategory = defineRule({
 
         const originalCode = root.toString();
         const hasTrailingNewline = originalCode.endsWith('\n');
-        const lines = splitTopLevelLines(root);
+        const lines = splitTopLevelLines<'category'>(root, (token) =>
+            token.is('category') ? 'category' : 'other',
+        );
 
         const groups = new Map<string, CategoryOccurrence[]>();
         for (const line of lines) {
             const preformatted = isPreformattedLine(line);
             const protectedPrefixEnd = preformatted
                 ? line.items.length
-                : findProtectedPrefixEnd(line.items);
+                : findProtectedPrefixEnd(line.items, isCategoryItem);
 
             for (let i = 0; i < line.items.length; i++) {
-                const item = line.items[i]!;
-                if (item.kind !== 'category') {
+                const item = line.items[i];
+                if (item === undefined || item.kind !== 'category') {
                     continue;
                 }
                 const info = extractCategoryKeyAndSortKey(item.token);
@@ -408,7 +218,7 @@ export const duplicateCategory = defineRule({
             return false;
         }
 
-        const keptLines: LogicalLine[] = [];
+        const keptLines: CategoryLogicalLine[] = [];
         let pendingCollapseAfterRemovedLine = false;
         let removedLeadingOnlyLines = true;
         let removedTrailingLine = false;
@@ -453,21 +263,32 @@ export const duplicateCategory = defineRule({
             removedTrailingLine = false;
             pendingCollapseAfterRemovedLine = false;
             keptLines.push({
-                items: stripRemovedCategoriesFromMixedLine(line.items, tokensToRemove),
+                items: stripItemsFromMixedLine(
+                    line.items,
+                    (item) => item.kind === 'category' && tokensToRemove.has(item.token),
+                ),
                 endedByNewline: line.endedByNewline,
             });
         }
 
         // 仅当文档最末尾确实有纯分类行被移除时，收口因此新露出的末尾孤立空行。
         if (removedTrailingLine) {
-            while (keptLines.length > 0 && isBlankOrEmptyLine(keptLines[keptLines.length - 1]!)) {
-                keptLines.pop();
+            while (keptLines.length > 0) {
+                const last = keptLines[keptLines.length - 1];
+                if (last !== undefined && isBlankOrEmptyLine(last)) {
+                    keptLines.pop();
+                } else {
+                    break;
+                }
             }
         }
 
         const rawParts: Array<Token | string> = [];
         for (let i = 0; i < keptLines.length; i++) {
-            const line = keptLines[i]!;
+            const line = keptLines[i];
+            if (line === undefined) {
+                continue;
+            }
             for (const item of line.items) {
                 rawParts.push(item.kind === 'text' ? item.value : item.token);
             }
@@ -477,10 +298,12 @@ export const duplicateCategory = defineRule({
         }
 
         if (hasTrailingNewline && rawParts.length > 0) {
-            const lastPart = rawParts[rawParts.length - 1]!;
-            const lastText = typeof lastPart === 'string' ? lastPart : lastPart.toString();
-            if (!lastText.endsWith('\n')) {
-                rawParts.push('\n');
+            const lastPart = rawParts[rawParts.length - 1];
+            if (lastPart !== undefined) {
+                const lastText = typeof lastPart === 'string' ? lastPart : lastPart.toString();
+                if (!lastText.endsWith('\n')) {
+                    rawParts.push('\n');
+                }
             }
         }
 

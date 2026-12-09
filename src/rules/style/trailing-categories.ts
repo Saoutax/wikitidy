@@ -1,6 +1,17 @@
 import type { RuleOptions, Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
-import { walkTokens } from '../../utils/ast.js';
+import type { LineItem, LogicalLine } from '../../utils/top-level-lines.js';
+import {
+    compactParts,
+    findProtectedPrefixEnd,
+    hasIncludeControlTag,
+    isBlankLine,
+    isBlankOrEmptyLine,
+    isHorizontalWhitespaceOnly,
+    isPreformattedLine,
+    splitTopLevelLines,
+    stripItemsFromMixedLine,
+} from '../../utils/top-level-lines.js';
 import type { BlankLineCount } from './heading-blank-lines.js';
 
 const RULE_ID = 'style/trailing-categories';
@@ -24,24 +35,9 @@ interface ResolvedOptions {
     readonly blankLines: BlankLineCount;
 }
 
-type LineItem =
-    | { readonly kind: 'text'; value: string }
-    | { readonly kind: 'other'; readonly token: Token }
-    | { readonly kind: 'category'; readonly token: Token }
-    | { readonly kind: 'langlink'; readonly token: Token };
-
-interface LogicalLine {
-    items: LineItem[];
-    endedByNewline: boolean;
-}
-
-/** 嵌入控制标签节点类型；出现任一此类节点即视为模板/可嵌入页面，整页跳过。 */
-const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set(['include', 'noinclude', 'onlyinclude']);
-
-/** 会触发 MediaWiki 行首块级语法的前缀（列表、定义列表、标题、水平线、表格）。 */
-const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
-
-const isHorizontalWhitespaceOnly = (text: string): boolean => /^[ \t]*$/u.test(text);
+type MetadataKind = 'category' | 'langlink';
+type MetadataLineItem = LineItem<MetadataKind>;
+type MetadataLogicalLine = LogicalLine<MetadataKind>;
 
 const readCategoryStyle = (value: unknown): CategoryStyle => {
     if (value === undefined) {
@@ -96,24 +92,11 @@ const readOptions = (options: RuleOptions): ResolvedOptions => ({
     blankLines: readBlankLines(options.blankLines),
 });
 
-/** 检查文档中是否存在 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 嵌入控制标签。 */
-const hasIncludeControlTag = (root: Token): boolean => {
-    let found = false;
-    walkTokens(root, (token) => {
-        if (INCLUDE_CONTROL_TYPES.has(token.type)) {
-            found = true;
-            return false;
-        }
-        return !found;
-    });
-    return found;
-};
-
 /**
  * 判断顶层 `link` 节点是否为匹配 `prefixes` 的跨语言链接。
  *
  * 严格排除带管道符显示文本的链接（`childNodes.length !== 1`）、目标含非文本节点的链接、
- * 以及带前导冒号的正文可见跨语言内链（如 `[[:en:Foo]]`）。
+ * 以及带前导冒号的正文可见跨语言内部链接（如 `[[:en:Foo]]`）。
  */
 const isLangLink = (token: Token, prefixes: ReadonlySet<string>): boolean => {
     if (prefixes.size === 0 || !token.is('link') || token.childNodes.length !== 1) {
@@ -140,210 +123,28 @@ const isLangLink = (token: Token, prefixes: ReadonlySet<string>): boolean => {
     return pageTitle.length > 0 && prefixes.has(prefix);
 };
 
-/** 将 `root.childNodes` 按顶层 `\n` 切分为逻辑行。 */
-const splitTopLevelLines = (root: Token, prefixes: ReadonlySet<string>): LogicalLine[] => {
-    const lines: LogicalLine[] = [{ items: [], endedByNewline: false }];
-    let current = lines[0]!;
-
-    for (const child of root.childNodes) {
-        if (child.type === 'text') {
-            const segments = child.data.split('\n');
-            for (let i = 0; i < segments.length; i++) {
-                const segment = segments[i]!;
-                if (segment.length > 0) {
-                    current.items.push({ kind: 'text', value: segment });
-                }
-                if (i < segments.length - 1) {
-                    current.endedByNewline = true;
-                    current = { items: [], endedByNewline: false };
-                    lines.push(current);
-                }
-            }
-            continue;
-        }
-
-        if (child.is('category')) {
-            current.items.push({ kind: 'category', token: child });
-        } else if (isLangLink(child, prefixes)) {
-            current.items.push({ kind: 'langlink', token: child });
-        } else {
-            current.items.push({ kind: 'other', token: child });
-            // 如 `heading` 的 `heading-trail` 自带末尾换行时，其后的节点位于新行行首。
-            if (child.toString().endsWith('\n')) {
-                current = { items: [], endedByNewline: false };
-                lines.push(current);
-            }
-        }
-    }
-
-    return lines;
-};
-
 const isMovableItem = (
-    item: LineItem,
-): item is { readonly kind: 'category' | 'langlink'; readonly token: Token } =>
+    item: MetadataLineItem,
+): item is { readonly kind: MetadataKind; readonly token: Token } =>
     item.kind === 'category' || item.kind === 'langlink';
-
-const isBlankLine = (line: LogicalLine): boolean =>
-    line.endedByNewline &&
-    line.items.every((item) => item.kind === 'text' && isHorizontalWhitespaceOnly(item.value));
-
-const isPreformattedLine = (line: LogicalLine): boolean => {
-    const [first] = line.items;
-    return first !== undefined && first.kind === 'text' && first.value.startsWith(' ');
-};
-
-const isAtLogicalLineStart = (kept: readonly LineItem[]): boolean =>
-    kept.every((item) => item.kind === 'other' && item.token.type === 'comment');
-
-/**
- * 计算逻辑行首受保护前缀的结束下标（半开区间 `[0, protectedEnd)`）。
- *
- * 跳过行首纯水平空白与 HTML 注释后，若存在待移动节点，且移走它们并剥离紧随的
- * 水平空白后新露出的行首文本会触发 MediaWiki 行首块级语法（`*`、`#`、`;`、`:`、
- * `=`、`----`、`{|`），则保留该前缀中的所有待移动节点不动，避免改变渲染语义。
- */
-const findProtectedPrefixEnd = (items: readonly LineItem[]): number => {
-    let seenMovable = false;
-    let i = 0;
-
-    for (; i < items.length; i++) {
-        const item = items[i]!;
-        if (isMovableItem(item)) {
-            seenMovable = true;
-            continue;
-        }
-        if (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)) {
-            continue;
-        }
-        if (item.kind === 'other' && item.token.type === 'comment') {
-            continue;
-        }
-        break;
-    }
-
-    if (!seenMovable || i >= items.length) {
-        return 0;
-    }
-
-    const exposed = items[i]!;
-    if (exposed.kind === 'text') {
-        const leadingTrimmed = exposed.value.replace(/^[ \t]+/u, '');
-        if (LINE_START_BLOCK_SYNTAX.test(leadingTrimmed)) {
-            return i;
-        }
-    }
-    return 0;
-};
-
-/**
- * 从混合行中移除下标 `>= protectedPrefixEnd` 的待移动节点，同时清理相邻空白：
- * - 节点两侧均有水平空白时合并为单个空格；
- * - 位于逻辑行首（含仅前置 HTML 注释）的节点移除后，剥离新露出的行首水平空白（避免意外触发 `<pre>`）；
- * - 位于行尾的节点移除后，剥离新露出的行尾水平空白。
- */
-const stripMovablesFromMixedLine = (
-    items: readonly LineItem[],
-    protectedPrefixEnd: number,
-): LineItem[] => {
-    const kept: LineItem[] = [];
-    let removedSinceLastKept = false;
-    let removedAtLineStart = false;
-
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i]!;
-        if (i >= protectedPrefixEnd && isMovableItem(item)) {
-            if (isAtLogicalLineStart(kept)) {
-                removedAtLineStart = true;
-            }
-            removedSinceLastKept = true;
-            continue;
-        }
-
-        if (item.kind === 'text') {
-            let { value } = item;
-            if (isAtLogicalLineStart(kept) && removedAtLineStart) {
-                value = value.replace(/^[ \t]+/u, '');
-                removedAtLineStart = false;
-            } else if (removedSinceLastKept) {
-                const prev = kept[kept.length - 1];
-                if (
-                    prev !== undefined &&
-                    prev.kind === 'text' &&
-                    /[ \t]+$/u.test(prev.value) &&
-                    /^[ \t]+/u.test(value)
-                ) {
-                    prev.value = prev.value.replace(/[ \t]+$/u, ' ');
-                    value = value.replace(/^[ \t]+/u, '');
-                }
-            }
-            removedSinceLastKept = false;
-            if (value.length > 0) {
-                const prev = kept[kept.length - 1];
-                if (prev !== undefined && prev.kind === 'text') {
-                    prev.value += value;
-                } else {
-                    kept.push({ kind: 'text', value });
-                }
-            }
-            continue;
-        }
-
-        removedSinceLastKept = false;
-        if (!(item.kind === 'other' && item.token.type === 'comment')) {
-            removedAtLineStart = false;
-        }
-        kept.push(item);
-    }
-
-    if (removedSinceLastKept) {
-        const last = kept[kept.length - 1];
-        if (last !== undefined && last.kind === 'text') {
-            last.value = last.value.replace(/[ \t]+$/u, '');
-            if (last.value.length === 0) {
-                kept.pop();
-            }
-        }
-    }
-
-    return kept;
-};
 
 const countTrailingNewlines = (text: string): number => {
     const match = /\n+$/u.exec(text);
     return match === null ? 0 : match[0].length;
 };
 
-/** 合并相邻字符串片段，跳过空字符串，得到可直接用于 `root.append()` 的序列。 */
-const compactParts = (parts: ReadonlyArray<Token | string>): Array<Token | string> => {
-    const result: Array<Token | string> = [];
-    for (const part of parts) {
-        if (typeof part === 'string') {
-            if (part.length === 0) {
-                continue;
-            }
-            const prev = result[result.length - 1];
-            if (typeof prev === 'string') {
-                result[result.length - 1] = prev + part;
-            } else {
-                result.push(part);
-            }
-        } else {
-            result.push(part);
-        }
-    }
-    return result;
-};
-
 /**
  * 将顶层分类移动至页面最末尾，并将显式配置的跨语言链接置于分类之后的最末尾。
  *
+ * **安全边界（`safe`）**：
  * - 仅作用于直接位于根节点下的 `category` 节点与匹配 `langlinkPrefixes` 的顶层 `link` 节点，
- *   保持各自原有相对顺序；`{{DEFAULTSORT:...}}` 保持原位不动。
+ *   保持各自原有相对顺序；`{{DEFAULTSORT:...}}` 保持原位不动；
  * - 遇到包含 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 的页面时整页跳过，
- *   避免破坏模板嵌入时的空白与渲染语义。
+ *   避免破坏模板嵌入时的空白与渲染语义；
  * - 跳过以行首空格开头的预格式化（`<pre>`）行上的节点，并在移走行首节点后剥离新露出的行首空格，
- *   防止意外触发 `<pre>`。
+ *   防止意外触发 `<pre>`；
+ * - 若移走逻辑行首（含仅前置 HTML 注释）节点后会露出 MediaWiki 行首块级语法或任意非文本节点
+ *   （如模板、解析器函数、链接等），保守保留该行首前缀不动；
  * - 属于偏主观的页面排版规则（`defaultEnabled: false`），需在配置中显式开启。
  */
 export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
@@ -364,16 +165,24 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
 
         const originalCode = root.toString();
         const hasTrailingNewline = originalCode.endsWith('\n');
-        const lines = splitTopLevelLines(root, opts.langlinkPrefixes);
+        const lines = splitTopLevelLines<MetadataKind>(root, (token) => {
+            if (token.is('category')) {
+                return 'category';
+            }
+            if (isLangLink(token, opts.langlinkPrefixes)) {
+                return 'langlink';
+            }
+            return 'other';
+        });
 
         const categories: Token[] = [];
         const langlinks: Token[] = [];
-        const keptLines: LogicalLine[] = [];
+        const keptLines: MetadataLogicalLine[] = [];
         let pendingCollapseAfterRemovedLine = false;
         let removedLeadingOnlyLines = true;
 
         for (const line of lines) {
-            const protectedPrefixEnd = findProtectedPrefixEnd(line.items);
+            const protectedPrefixEnd = findProtectedPrefixEnd(line.items, isMovableItem);
             const hasMovable = line.items.some(
                 (item, index) => index >= protectedPrefixEnd && isMovableItem(item),
             );
@@ -402,7 +211,10 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
                 );
 
             for (let i = protectedPrefixEnd; i < line.items.length; i++) {
-                const item = line.items[i]!;
+                const item = line.items[i];
+                if (item === undefined) {
+                    continue;
+                }
                 if (item.kind === 'category') {
                     categories.push(item.token);
                 } else if (item.kind === 'langlink') {
@@ -421,7 +233,10 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             removedLeadingOnlyLines = false;
             pendingCollapseAfterRemovedLine = false;
             keptLines.push({
-                items: stripMovablesFromMixedLine(line.items, protectedPrefixEnd),
+                items: stripItemsFromMixedLine(
+                    line.items,
+                    (item, index) => index >= protectedPrefixEnd && isMovableItem(item),
+                ),
                 endedByNewline: line.endedByNewline,
             });
         }
@@ -442,11 +257,8 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
 
         // 裁掉正文末尾的纯空白行与空行。
         while (keptLines.length > 0) {
-            const last = keptLines[keptLines.length - 1]!;
-            const isEmpty = last.items.every(
-                (item) => item.kind === 'text' && isHorizontalWhitespaceOnly(item.value),
-            );
-            if (isEmpty) {
+            const last = keptLines[keptLines.length - 1];
+            if (last !== undefined && isBlankOrEmptyLine(last)) {
                 keptLines.pop();
             } else {
                 break;
@@ -455,13 +267,12 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
 
         const rawParts: Array<Token | string> = [];
         for (let i = 0; i < keptLines.length; i++) {
-            const line = keptLines[i]!;
+            const line = keptLines[i];
+            if (line === undefined) {
+                continue;
+            }
             for (const item of line.items) {
-                if (item.kind === 'text') {
-                    rawParts.push(item.value);
-                } else {
-                    rawParts.push(item.token);
-                }
+                rawParts.push(item.kind === 'text' ? item.value : item.token);
             }
             if (line.endedByNewline && i < keptLines.length - 1) {
                 rawParts.push('\n');
@@ -473,23 +284,29 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         const hasBody = bodyParts.length > 0;
 
         if (hasBody) {
-            const lastBody = bodyParts[bodyParts.length - 1]!;
-            const existingNewlines =
-                typeof lastBody === 'string'
-                    ? countTrailingNewlines(lastBody)
-                    : countTrailingNewlines(lastBody.toString());
-            const neededNewlines = Math.max(0, opts.blankLines + 1 - existingNewlines);
-            if (neededNewlines > 0) {
-                bodyParts.push('\n'.repeat(neededNewlines));
+            const lastBody = bodyParts[bodyParts.length - 1];
+            if (lastBody !== undefined) {
+                const existingNewlines =
+                    typeof lastBody === 'string'
+                        ? countTrailingNewlines(lastBody)
+                        : countTrailingNewlines(lastBody.toString());
+                const neededNewlines = Math.max(0, opts.blankLines + 1 - existingNewlines);
+                if (neededNewlines > 0) {
+                    bodyParts.push('\n'.repeat(neededNewlines));
+                }
             }
         }
 
         const categorySeparator = opts.categoryStyle === 'multiline' ? '\n' : '';
         for (let i = 0; i < categories.length; i++) {
+            const token = categories[i];
+            if (token === undefined) {
+                continue;
+            }
             if (i > 0 && categorySeparator.length > 0) {
                 bodyParts.push(categorySeparator);
             }
-            bodyParts.push(categories[i]!);
+            bodyParts.push(token);
         }
 
         if (categories.length > 0 && langlinks.length > 0) {
@@ -497,10 +314,14 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         }
 
         for (let i = 0; i < langlinks.length; i++) {
+            const token = langlinks[i];
+            if (token === undefined) {
+                continue;
+            }
             if (i > 0) {
                 bodyParts.push('\n');
             }
-            bodyParts.push(langlinks[i]!);
+            bodyParts.push(token);
         }
 
         if (hasTrailingNewline) {

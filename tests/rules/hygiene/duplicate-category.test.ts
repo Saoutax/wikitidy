@@ -45,11 +45,15 @@ runRuleTests(duplicateCategory, {
         '<!-- [[Category:A]] -->\n[[Category:A]]',
         '{{#if:{{{1|}}}|[[Category:A]]|[[Category:A]]}}',
         '{{模板|[[Category:A]]}}\n[[Category:A]]',
-        // `<pre>` 预格式化行与行首块级语法受保护前缀不可移除。
+        // `<pre>` 预格式化行与行首块级语法/暴露非文本节点的受保护前缀不可移除。
         ' [[Category:A]]\n [[Category:A]]',
         '[[Category:A]]*item\n[[Category:A|X]]',
         '[[Category:A]]==标题==\n[[Category:A|X]]',
         '<!-- c -->[[Category:A]] #item\n[[Category:A|X]]',
+        '[[Category:A]] {{stub}}\n[[Category:A|X]]',
+        '[[Category:A]] {{#if:1|x}}\n[[Category:A|X]]',
+        '[[Category:A]] [[Foo]]\n[[Category:A|X]]',
+        '[[Category:A]] <b>x</b>\n[[Category:A|X]]',
     ],
     invalid: [
         // 基础重复：保留最早出现的条目。

@@ -43,6 +43,10 @@ runRuleTests(trailingCategories, {
             input: '[[en:Foo|英文页]]\n正文内容',
             options: { langlinkPrefixes: ['en'] },
         },
+        {
+            input: '[[en:]]\n正文内容',
+            options: { langlinkPrefixes: ['en'] },
+        },
         // DEFAULTSORT 保持原位不动
         '{{DEFAULTSORT:Foo}}\n正文内容',
         // 包含 <noinclude> / <includeonly> / <onlyinclude> 的模板页整页跳过
@@ -79,6 +83,12 @@ runRuleTests(trailingCategories, {
         '[[Category:A]]{|\n| a\n|}',
         '<!-- 注释 -->[[Category:A]]*item',
         '[[Category:A]][[Category:B]]*item',
+        // 混合行首移走分类后若会露出非文本节点（模板、魔术字、链接、HTML 标签等），同样保留行首分类不动
+        '[[Category:A]] {{stub}}',
+        '[[Category:A]] {{#if:1|x}}',
+        '[[Category:A]] [[Foo]]',
+        '[[Category:A]] <b>x</b>',
+        '<!-- 注释 -->[[Category:A]] {{stub}}',
     ],
     invalid: [
         // 分类位于开头、中间、末尾
