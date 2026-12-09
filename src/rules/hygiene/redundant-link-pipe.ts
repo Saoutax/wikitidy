@@ -1,6 +1,6 @@
 import type { Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
-import { walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/redundant-link-pipe';
 
@@ -53,11 +53,13 @@ const isRedundantPipe = (linkToken: Token, target: Token, text: Token): boolean 
 /**
  * 清理与目标等价且不改变最终显示结果的冗余内部链接管道符。
  *
- * 先通过 `Token.normalizeTitle` 基于当前站点配置（含 `capitalLinks` 等）校验并比对目标与显示文本的规范化标题；
- * 当两者指向同一标题且满足安全边界时，将目标同步为显示文本并移除管道符（例如
- * `[[ Foo |Foo]]` -> `[[Foo]]`、`[[a_b|a b]]` -> `[[a b]]`、`[[foo|Foo]]` -> `[[Foo]]`）。
- * 仅处理 AST 中的 `link` 节点；分类、文件等特殊命名空间依赖调用方在 `Parser.config` 中
- * 正确配置对应站点别名后才会由解析器识别为 `category` / `file` 节点并自动跳过。
+ * **安全边界（`safe`）**：
+ * - 先通过 `Token.normalizeTitle` 基于当前站点配置（含 `capitalLinks` 等）校验并比对目标与显示文本的规范化标题；
+ *   当两者指向同一标题且不含 `%`、`|`、`#`、前导冒号或非纯文本节点时，将目标同步为显示文本并移除管道符
+ *   （例如 `[[ Foo |Foo]]` -> `[[Foo]]`、`[[a_b|a b]]` -> `[[a b]]`、`[[foo|Foo]]` -> `[[Foo]]`）；
+ * - 仅处理 AST 中的 `link` 节点；分类、文件等特殊命名空间依赖调用方在 `Parser.config` 中
+ *   正确配置对应站点别名后才会由解析器识别为 `category` / `file` 节点并自动跳过；
+ * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内部。
  */
 export const redundantLinkPipe = defineRule({
     meta: {
@@ -71,6 +73,9 @@ export const redundantLinkPipe = defineRule({
         let changed = false;
 
         walkTokens(root, (token) => {
+            if (token !== root && isProtectedContentNode(token)) {
+                return false;
+            }
             if (token.is('link')) {
                 const [target, text] = token.childNodes;
                 if (

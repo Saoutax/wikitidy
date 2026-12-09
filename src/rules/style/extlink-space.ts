@@ -1,7 +1,7 @@
 import Parser from 'wikiparser-node';
 import type { Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
-import { walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/extlink-space';
 
@@ -47,8 +47,10 @@ const normalizeExtLink = (extLink: Token): boolean => {
 /**
  * 规范化外部链接 `[url text]` 中网址与显示文本之间的空白。
  *
+ * **安全边界（`safe`）**：
  * - 将 URL 与显示文本之间的多个空白（含制表符 `\t`）折叠为单个 ASCII 空格；
- * - 移除无显示文本的外链（如 `[https://example.com   ]`）中的尾随空白。
+ * - 移除无显示文本的外部链接（如 `[https://example.com   ]`）中的尾随空白；
+ * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内部。
  */
 export const extlinkSpace = defineRule({
     meta: {
@@ -62,6 +64,9 @@ export const extlinkSpace = defineRule({
         let changed = false;
 
         walkTokens(root, (token) => {
+            if (token !== root && isProtectedContentNode(token)) {
+                return false;
+            }
             if (token.type === 'ext-link') {
                 if (normalizeExtLink(token)) {
                     changed = true;

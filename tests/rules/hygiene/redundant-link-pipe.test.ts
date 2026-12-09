@@ -30,7 +30,9 @@ runRuleTests(redundantLinkPipe, {
         // 受保护上下文保持原样。
         '<nowiki>[[a|a]]</nowiki>',
         '<pre>[[a|a]]</pre>',
+        '<pre format="wikitext">[[a|a]]</pre>',
         '<syntaxhighlight>[[a|a]]</syntaxhighlight>',
+        '<poem>[[a|a]]</poem>',
         '<math>[[a|a]]</math>',
         '<!-- [[a|a]] -->',
     ],
@@ -46,7 +48,8 @@ runRuleTests(redundantLinkPipe, {
         { input: '[[a  b|a b]]', output: '[[a b]]' },
         { input: '[[A&amp;B|A&B]]', output: '[[A&B]]' },
         { input: '[[A&#38;B|A&B]]', output: '[[A&B]]' },
-        // `<poem>` 内容按 wikitext 解析，规则在其中正常生效。
-        { input: '<poem>[[a|a]]</poem>', output: '<poem>[[a]]</poem>' },
+        // `<ref>`、`<gallery>` 与模板参数内的内部链接仍正常化简。
+        { input: '<ref>[[a|a]]</ref>', output: '<ref>[[a]]</ref>' },
+        { input: '{{t|[[a|a]]}}', output: '{{t|[[a]]}}' },
     ],
 });

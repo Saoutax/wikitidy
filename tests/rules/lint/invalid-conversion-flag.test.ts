@@ -14,8 +14,9 @@ runRuleTests(invalidConversionFlag, {
         '<syntaxhighlight>-{h|foo}-</syntaxhighlight>',
         '<math>-{h|foo}-</math>',
         '<!-- -{h|foo}- -->',
-        // `<pre>` 逐字显示但上游仍会报诊断，须跳过（含嵌套在其他扩展标签内）。
+        // 受保护扩展标签内部均须跳过（含 `<pre>`、`<poem>` 及嵌套场景）。
         '<pre>-{h|foo}-</pre>',
+        '<poem>-{h|foo}-</poem>',
         '<poem><pre>-{h|foo}-</pre></poem>',
         '<ref><pre>-{h|foo}-</pre></ref>',
     ],

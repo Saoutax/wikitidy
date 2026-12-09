@@ -3,6 +3,17 @@ import type { AstEntry, EnabledRule, LintFixEntry, TidyResult, Token } from './t
 import { isAstEntry, isLintFixEntry } from './types.js';
 import type { RulePatch } from './patch.js';
 import { applyPatches, selectPatches } from './patch.js';
+import { collectProtectedContentSpans } from '../utils/ast.js';
+
+const rangeOverlapsSpan = (
+    spanStart: number,
+    spanEnd: number,
+    rangeStart: number,
+    rangeEnd: number,
+): boolean =>
+    rangeStart === rangeEnd
+        ? spanStart <= rangeStart && rangeStart < spanEnd
+        : rangeStart < spanEnd && spanStart < rangeEnd;
 
 /**
  * 按顺序执行 AST 阶段规则（原地修改）。
@@ -33,7 +44,25 @@ const runLintFixPhase = (
 ): { root: Token; appliedRules: string[]; warnings: string[] } => {
     // `source` 已由 `normalizeInput` 归一化，直接作为 lint 偏移与补丁应用的基准。
     const root = Parser.parse(source);
-    const errors = root.lint();
+    const rawErrors = root.lint();
+    const protectedSpans = rawErrors.length > 0 ? collectProtectedContentSpans(root) : [];
+    const errors =
+        protectedSpans.length === 0
+            ? rawErrors
+            : rawErrors.filter(
+                  (error) =>
+                      !protectedSpans.some(
+                          ([start, end]) =>
+                              rangeOverlapsSpan(start, end, error.startIndex, error.endIndex) ||
+                              (error.fix !== undefined &&
+                                  rangeOverlapsSpan(
+                                      start,
+                                      end,
+                                      error.fix.range[0],
+                                      error.fix.range[1],
+                                  )),
+                      ),
+              );
     const collected: RulePatch[] = [];
 
     for (const { rule, options } of lintFixRules) {

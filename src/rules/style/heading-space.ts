@@ -1,6 +1,6 @@
 import type { RuleOptions, Token } from '../../core/types.js';
 import { defineRule } from '../../core/define-rule.js';
-import { walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/heading-space';
 
@@ -63,7 +63,14 @@ const normalizeTitleSpacing = (title: Token, spacing: HeadingSpaceSpacing): bool
     return changedStart || changedEnd;
 };
 
-/** 规范化 wikitext 标题等号内侧的空格（`==标题==` <-> `== 标题 ==`）。 */
+/**
+ * 规范化 wikitext 标题等号内侧的空格（`==标题==` <-> `== 标题 ==`）。
+ *
+ * **安全边界（`safe`）**：
+ * - 仅修改标题最外层首尾的 ASCII 空格，不改写标题内部嵌套的注释、HTML 标签或 `<nowiki>`；
+ * - 跳过纯空白标题（如 `== ==`），并在 `"never"` 模式下为紧邻等号的正文保留防粘连单空格；
+ * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内部。
+ */
 export const headingSpace = defineRule<HeadingSpaceOptions>()({
     meta: {
         id: RULE_ID,
@@ -77,6 +84,9 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
         let changed = false;
 
         walkTokens(root, (token) => {
+            if (token !== root && isProtectedContentNode(token)) {
+                return false;
+            }
             if (token.is('heading')) {
                 const title = token.firstChild;
                 // 若标题内仅含空白文本（如 `== ==`），在 `"never"` 模式下移除空格会粘连成 `====` 并破坏标题语法，需保持原样。
@@ -87,6 +97,7 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
                     changed = true;
                 }
             }
+            return true;
         });
 
         return changed;

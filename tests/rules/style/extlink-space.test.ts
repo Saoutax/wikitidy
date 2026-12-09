@@ -9,7 +9,9 @@ runRuleTests(extlinkSpace, {
         '[https://example.com <!--注释-->文本]',
         '<nowiki>[https://example.com   不改写]</nowiki>',
         '<pre>[https://example.com   不改写]</pre>',
+        '<pre format="wikitext">[https://example.com   不改写]</pre>',
         '<syntaxhighlight>[https://example.com   不改写]</syntaxhighlight>',
+        '<poem>a [https://example.com   不改写]</poem>',
         '<math>[https://example.com   不改写]</math>',
         '<!-- [https://example.com   不改写] -->',
     ],
@@ -37,6 +39,15 @@ runRuleTests(extlinkSpace, {
         {
             input: '参见 [https://example.com   此处] 与 [https://example.org  ]。',
             output: '参见 [https://example.com 此处] 与 [https://example.org]。',
+        },
+        // `<ref>` 与模板参数内的外部链接仍正常整理。
+        {
+            input: '<ref>[https://example.com   引用]</ref>',
+            output: '<ref>[https://example.com 引用]</ref>',
+        },
+        {
+            input: '{{t|[https://example.com   文本]}}',
+            output: '{{t|[https://example.com 文本]}}',
         },
     ],
 });

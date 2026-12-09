@@ -8,9 +8,10 @@ runRuleTests(headingSpace, {
         '=== 层级 ===',
         // `<nowiki>` 节点外侧的空格位于其外部，不会改写内部内容。
         '== <nowiki>a</nowiki> ==',
-        // 受保护上下文内部保持原样（`<poem>` 内容按 wikitext 解析，但块级标题不在其内部解析）。
+        // 受保护上下文内部保持原样（含 `<pre format="wikitext">` 与 `<poem>`）。
         '<nowiki>==标题==</nowiki>',
         '<pre>==标题==</pre>',
+        '<pre format="wikitext">\n==标题==\n</pre>',
         '<syntaxhighlight>==标题==</syntaxhighlight>',
         '<math>==标题==</math>',
         '<poem>\n==标题==\n</poem>',
