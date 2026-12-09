@@ -1,5 +1,11 @@
 # wikitidy
 
+[![npm version](https://img.shields.io/npm/v/wikitidy)](https://www.npmjs.com/package/wikitidy)
+[![npm downloads](https://img.shields.io/npm/dt/wikitidy)](https://www.npmjs.com/package/wikitidy)
+[![CI](https://img.shields.io/github/actions/workflow/status/Saoutax/wikitidy/ci.yaml?branch=main&label=CI)](https://github.com/Saoutax/wikitidy/actions/workflows/ci.yaml)
+[![Docs](https://img.shields.io/badge/docs-VitePress-646cff)](https://saoutax.github.io/wikitidy/)
+[![License](https://img.shields.io/github/license/Saoutax/wikitidy)](LICENSE)
+
 基于 [`wikiparser-node`](https://github.com/bhsd-harry/wikiparser-node) 的站点无关 MediaWiki wikitext 整理库：提供格式规范化、安全语法错误修复与冗余语法清理能力。
 
 > [!WARNING]
@@ -89,6 +95,8 @@ const results = pages.map((text) => tidier.tidy(text));
 ```
 
 ## 文档导航
+
+在线文档站：<https://saoutax.github.io/wikitidy/>
 
 | 文档                                | 内容                                                         |
 | ----------------------------------- | ------------------------------------------------------------ |

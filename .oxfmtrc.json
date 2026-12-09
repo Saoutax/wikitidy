@@ -15,6 +15,9 @@
   "experimentalOperatorPosition": "end",
   "proseWrap": "preserve",
   "embeddedLanguageFormatting": "auto",
+  "htmlWhitespaceSensitivity": "css",
+  "singleAttributePerLine": false,
+  "vueIndentScriptAndStyle": false,
   "sortImports": {
     "newlinesBetween": false
   },
@@ -30,5 +33,11 @@
       }
     }
   ],
-  "ignorePatterns": ["dist/**", "node_modules/**", "CHANGELOG.md"]
+  "ignorePatterns": [
+    "dist/**",
+    "node_modules/**",
+    "docs/.vitepress/cache/**",
+    "docs/.vitepress/dist/**",
+    "CHANGELOG.md"
+  ]
 }

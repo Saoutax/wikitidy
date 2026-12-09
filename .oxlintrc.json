@@ -1,13 +1,18 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "import", "vitest", "jsdoc"],
+  "plugins": ["typescript", "unicorn", "import", "vitest", "jsdoc", "vue"],
   "categories": {
     "correctness": "error"
   },
   "options": {
     "typeAware": true
   },
-  "ignorePatterns": ["dist/**", "node_modules/**"],
+  "ignorePatterns": [
+    "dist/**",
+    "node_modules/**",
+    "docs/.vitepress/cache/**",
+    "docs/.vitepress/dist/**"
+  ],
   "rules": {
     "curly": ["error", "all"],
     "func-style": ["error", "expression"],
@@ -113,6 +118,20 @@
         "vitest/valid-expect": "error",
         "vitest/no-standalone-expect": "error",
         "vitest/valid-title": "off"
+      }
+    },
+    {
+      "files": ["docs/.vitepress/**/*.vue"],
+      "rules": {
+        "unicorn/filename-case": ["error", { "case": "pascalCase" }],
+        "vue/define-props-declaration": ["error", "type-based"],
+        "vue/define-emits-declaration": ["error", "type-based"],
+        "vue/no-import-compiler-macros": "error",
+        "vue/no-multiple-slot-args": "error",
+        "vue/no-required-prop-with-default": "error",
+        "vue/next-tick-style": ["error", "promise"],
+        "vue/require-typed-ref": "error",
+        "vue/prop-name-casing": ["error", "camelCase"]
       }
     }
   ]

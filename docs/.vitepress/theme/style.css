@@ -1,0 +1,176 @@
+/* 侧边栏规则条目与状态小徽章 */
+.wt-sidebar-rule-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.wt-sidebar-rule-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wt-sidebar-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.wt-sidebar-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+}
+
+.wt-sidebar-badge.is-default {
+    color: var(--vp-c-green-1);
+    background-color: var(--vp-c-green-soft);
+}
+
+.wt-sidebar-badge.is-unsafe {
+    color: var(--vp-c-danger-1);
+    background-color: var(--vp-c-danger-soft);
+}
+
+/* 自动链接的规则 ID 行内代码样式 */
+.vp-doc a.wt-rule-autolink {
+    text-decoration: none;
+}
+
+.vp-doc a.wt-rule-autolink code {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: color-mix(in srgb, var(--vp-c-brand-1) 55%, transparent);
+    text-underline-offset: 3px;
+    transition:
+        color 0.2s ease,
+        background-color 0.2s ease,
+        text-decoration-color 0.2s ease;
+}
+
+.vp-doc a.wt-rule-autolink:hover code {
+    color: var(--vp-c-brand-1);
+    text-decoration-style: solid;
+    text-decoration-color: var(--vp-c-brand-1);
+}
+
+/* 站内链接悬停预览卡片（顶层 Popover + 无 Popover 降级） */
+.wt-link-preview {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 12px 14px;
+    width: min(360px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 10px;
+    background-color: var(--vp-c-bg-elv);
+    color: var(--vp-c-text-1);
+    box-shadow: var(--vp-shadow-3);
+    font-size: 13px;
+    line-height: 1.55;
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    z-index: 60;
+}
+
+.wt-link-preview:not(.is-visible) {
+    display: none;
+}
+
+.wt-link-preview:is(:popover-open, .is-visible) {
+    display: block;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+@starting-style {
+    .wt-link-preview:is(:popover-open, .is-visible) {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wt-link-preview {
+        transition:
+            opacity 0.16s ease,
+            transform 0.16s ease,
+            display 0.16s ease,
+            overlay 0.16s ease;
+        transition-behavior: allow-discrete;
+    }
+}
+
+.wt-link-preview__breadcrumb {
+    margin-bottom: 2px;
+    color: var(--vp-c-text-3);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.wt-link-preview__title {
+    color: var(--vp-c-text-1);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.wt-link-preview__title code,
+.wt-link-preview__summary code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: var(--vp-code-bg);
+    color: var(--vp-code-color);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.9em;
+}
+
+.wt-link-preview__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.wt-link-preview__default-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.wt-link-preview__default-pill.is-on {
+    color: var(--vp-c-green-1);
+    background-color: var(--vp-c-green-soft);
+}
+
+.wt-link-preview__default-pill.is-off {
+    color: var(--vp-c-text-2);
+    background-color: var(--vp-c-bg-soft);
+}
+
+.wt-link-preview__summary {
+    display: -webkit-box;
+    margin: 8px 0 0;
+    color: var(--vp-c-text-2);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
