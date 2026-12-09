@@ -11,8 +11,6 @@ const RULE_ID = 'lint/invalid-conversion-flag';
  * **安全边界（`unsafe`）**：
  * - 在 MediaWiki 中，小写转换标志原本处于无效/被忽略状态，转换为大写后会激活对应的转换规则并改变页面渲染输出，
  *   因此标记为 `unsafe` 且默认关闭。
- * - 受保护扩展标签（`<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`）及 HTML 注释
- *   内部的诊断已由引擎 `lint-fix` 阶段统一过滤。
  */
 export const invalidConversionFlag = defineRule({
     meta: {

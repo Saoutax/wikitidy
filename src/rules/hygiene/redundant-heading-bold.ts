@@ -1,16 +1,12 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
-
-type ChildNode = Token['childNodes'][number];
+import type { AstChild } from '../../utils/ast.js';
+import { INCLUDE_CONTROL_TYPES, isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/redundant-heading-bold';
 
 /** 视为冗余加粗的 HTML 标签名（`wikiparser-node` 中已归一化为小写）。 */
 const BOLD_HTML_TAGS: ReadonlySet<string> = new Set(['b', 'strong']);
-
-/** 不可跨越的嵌入控制节点类型，避免破坏嵌入模式下的开闭配对。 */
-const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set(['include', 'noinclude', 'onlyinclude']);
 
 /**
  * 含全局转换表副作用、隐藏或非当前位置常规渲染的语言转换器有效标志：
@@ -122,7 +118,7 @@ const collectEditableContainers = (container: Token, result: Token[]): void => {
  * 检查 `[openIndex, closeIndex]` 区间内是否存在嵌入控制节点。
  */
 const hasIncludeControlBetween = (
-    children: readonly ChildNode[],
+    children: readonly AstChild[],
     openIndex: number,
     closeIndex: number,
 ): boolean => {
@@ -346,7 +342,7 @@ const cleanContainer = (container: Token): boolean => {
     }
 
     // 快照待修改节点引用，避免删除过程中下标偏移。
-    const mutations: Array<readonly [ChildNode, NodeAction]> = [];
+    const mutations: Array<readonly [AstChild, NodeAction]> = [];
     for (const [index, action] of accepted) {
         const node = container.childNodes[index];
         if (node !== undefined) {

@@ -1,6 +1,8 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import { walkTokens } from '../../utils/ast.js';
+import type { AstChild } from '../../utils/ast.js';
+import { countTrailingNewlines, isAsciiWhitespaceOnly } from '../../utils/ast.js';
+import { readBlankLineCountOption, readBooleanOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-blank-lines';
 
@@ -23,37 +25,17 @@ interface ResolvedOptions {
     readonly allowConsecutive: boolean;
 }
 
-const readBlankLineCount = (
-    value: unknown,
-    field: 'before' | 'after',
-    fallback: BlankLineCount,
-): BlankLineCount => {
-    if (value === undefined) {
-        return fallback;
-    }
-    if (value === 0 || value === 1) {
-        return value;
-    }
-    throw new TypeError(`Invalid "${field}" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
+const parseOptions = (options: RuleOptions): ResolvedOptions => ({
+    before: readBlankLineCountOption(options.before, 'before', RULE_ID, 1),
+    after: readBlankLineCountOption(options.after, 'after', RULE_ID, 0),
+    allowConsecutive: readBooleanOption(
+        options.allowConsecutive,
+        'allowConsecutive',
+        RULE_ID,
+        true,
+    ),
+});
 
-const readOptions = (options: RuleOptions): ResolvedOptions => {
-    const before = readBlankLineCount(options.before, 'before', 1);
-    const after = readBlankLineCount(options.after, 'after', 0);
-    const { allowConsecutive } = options;
-    if (allowConsecutive !== undefined && typeof allowConsecutive !== 'boolean') {
-        throw new TypeError(
-            `Invalid "allowConsecutive" option for ${RULE_ID}: ${JSON.stringify(allowConsecutive)}`,
-        );
-    }
-    return {
-        before,
-        after,
-        allowConsecutive: allowConsecutive ?? true,
-    };
-};
-
-const isWhitespaceOnly = (text: string): boolean => /^[ \t\n]*$/u.test(text);
 const isNewlinesOnly = (text: string): boolean => /^\n+$/u.test(text);
 
 /**
@@ -68,11 +50,7 @@ const countTrailTrailingNewlines = (heading: Token): number => {
         return 0;
     }
     const last = trail.lastChild;
-    if (last?.type !== 'text') {
-        return 0;
-    }
-    const match = /\n+$/u.exec(last.data);
-    return match === null ? 0 : match[0].length;
+    return last?.type === 'text' ? countTrailingNewlines(last.data) : 0;
 };
 
 /** 清除 `heading-trail` 末尾的纯换行，使其统一交由 `nextSibling` 管理。 */
@@ -96,7 +74,7 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
         return false;
     }
     // 文档开头（BOF）前仅存在空白时，保持原样以免误删有意留白。
-    if (prev.previousSibling === undefined && isWhitespaceOnly(prev.data)) {
+    if (prev.previousSibling === undefined && isAsciiWhitespaceOnly(prev.data)) {
         return false;
     }
 
@@ -106,8 +84,7 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
         if (opts.allowConsecutive) {
             return false;
         }
-        // 相邻标题之间同时受前一个标题的 after 与本标题的 before 约束，取二者较大值加 1 作为折中：
-        // 单独一方为 0 时仍会插入另一方的空行（如 before=0、after=1 时标题间仍有 1 个空行）。
+        // 相邻标题间同时受前标题的 after 与本标题的 before 约束，空行数取 max(before, after)（对应换行数加 1）。
         const trailNewlines = countTrailTrailingNewlines(prevSibling);
         const totalNewlines = trailNewlines + prev.data.length;
         const targetTotal = Math.max(opts.before, opts.after) + 1;
@@ -119,17 +96,18 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
         return true;
     }
 
-    const match = /\n+$/u.exec(prev.data);
-    if (match === null) {
+    const existingNewlines = countTrailingNewlines(prev.data);
+    if (existingNewlines === 0) {
         return false;
     }
 
     const targetNewlines = opts.before + 1;
-    if (match[0].length === targetNewlines) {
+    if (existingNewlines === targetNewlines) {
         return false;
     }
 
-    const next = prev.data.slice(0, match.index) + '\n'.repeat(targetNewlines);
+    const next =
+        prev.data.slice(0, prev.data.length - existingNewlines) + '\n'.repeat(targetNewlines);
     prev.replaceData(next);
     return true;
 };
@@ -141,16 +119,12 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
  * 跳过标题后空行调整，避免破坏分类区留白或与 `style/trailing-categories` 冲突。
  */
 const isTrailingMetadataOnly = (
-    startNode: Token['childNodes'][number],
+    startNode: AstChild,
     trailingMetadataNodes?: ReadonlySet<Token>,
 ): boolean => {
-    for (
-        let cur: Token['childNodes'][number] | undefined = startNode;
-        cur !== undefined;
-        cur = cur.nextSibling
-    ) {
+    for (let cur: AstChild | undefined = startNode; cur !== undefined; cur = cur.nextSibling) {
         if (cur.type === 'text') {
-            if (!isWhitespaceOnly(cur.data)) {
+            if (!isAsciiWhitespaceOnly(cur.data)) {
                 return false;
             }
             continue;
@@ -207,7 +181,7 @@ const adjustAfter = (
  * **安全边界（`safe`）**：
  * - 仅作用于直接位于根节点下的 `heading` 节点，跳过文档首尾、非文本相邻节点以及模板/表格内部；
  * - 默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入
- *   （`allowConsecutive: false` 时，连续标题间的空行数取 `max(before, after) + 1` 的折中语义）；
+ *   （`allowConsecutive: false` 时，连续标题间的空行数取 `max(before, after)` 的折中语义）；
  * - 属于偏主观的页面排版规则（`defaultEnabled: false`），需在配置中显式开启。
  */
 export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
@@ -216,27 +190,24 @@ export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
         category: 'style',
         safety: 'safe',
         phase: 'ast-format',
-        // 晚于 `style/trailing-categories` 与 `style/trailing-whitespace` 执行，基于最终文档结构与空行整理。
+        // 晚于 `style/trailing-categories`、`style/trailing-whitespace` 与 `style/template-layout` 执行。
         order: 10,
         defaultEnabled: false,
     },
-    run({ root, options, trailingMetadataNodes }): boolean {
-        const opts = readOptions(options);
+    parseOptions: (options): unknown => parseOptions(options),
+    run({ root, options, parsedOptions, trailingMetadataNodes }): boolean {
+        const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
         let changed = false;
 
-        walkTokens(root, (token) => {
-            if (token.is('heading')) {
-                if (token.parentNode === root) {
-                    const beforeChanged = adjustBefore(token, opts);
-                    const afterChanged = adjustAfter(token, opts, trailingMetadataNodes);
-                    if (beforeChanged || afterChanged) {
-                        changed = true;
-                    }
+        for (const child of root.childNodes) {
+            if (child.type !== 'text' && child.is('heading')) {
+                const beforeChanged = adjustBefore(child, opts);
+                const afterChanged = adjustAfter(child, opts, trailingMetadataNodes);
+                if (beforeChanged || afterChanged) {
+                    changed = true;
                 }
-                return false;
             }
-            return true;
-        });
+        }
 
         return changed;
     },

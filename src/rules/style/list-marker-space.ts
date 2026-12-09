@@ -1,6 +1,11 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import { PROTECTED_CONTAINER_TYPES, walkTokens } from '../../utils/ast.js';
+import {
+    isHorizontalWhitespaceOnly,
+    PROTECTED_CONTAINER_TYPES,
+    walkTokens,
+} from '../../utils/ast.js';
+import { readBooleanOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/list-marker-space';
 
@@ -10,22 +15,14 @@ export interface ListMarkerSpaceOptions {
     readonly includeDefinition?: boolean;
 }
 
-const readIncludeDefinition = (options: RuleOptions): boolean => {
-    const { includeDefinition } = options;
-    if (includeDefinition === undefined) {
-        return true;
-    }
-    if (typeof includeDefinition === 'boolean') {
-        return includeDefinition;
-    }
-    throw new TypeError(
-        `Invalid "includeDefinition" option for ${RULE_ID}: ${JSON.stringify(includeDefinition)}`,
-    );
-};
+const parseOptions = (options: RuleOptions): boolean =>
+    readBooleanOption(options.includeDefinition, 'includeDefinition', RULE_ID, true);
 
 const isEmptyListRange = (range: Token): boolean =>
     range.childNodes.length === 0 ||
-    range.childNodes.every((child) => child.type === 'text' && /^[ \t]*$/u.test(child.data));
+    range.childNodes.every(
+        (child) => child.type === 'text' && isHorizontalWhitespaceOnly(child.data),
+    );
 
 const trimLeadingRangeSpaces = (range: Token): boolean => {
     const first = range.firstChild;
@@ -106,8 +103,9 @@ export const listMarkerSpace = defineRule<ListMarkerSpaceOptions>()({
         phase: 'ast-format',
         defaultEnabled: true,
     },
-    run({ root, options }): boolean {
-        const includeDefinition = readIncludeDefinition(options);
+    parseOptions,
+    run({ root, options, parsedOptions }): boolean {
+        const includeDefinition = (parsedOptions as boolean | undefined) ?? parseOptions(options);
         let changed = false;
 
         walkTokens(root, (token) => {

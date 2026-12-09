@@ -2,8 +2,10 @@ import Parser from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { walkTokens } from '../../utils/ast.js';
+import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/void-tag-style';
+const STYLE_VALUES = ['html5', 'xhtml'] as const;
 
 /** 需要规范化写法的 HTML 空元素标签名集合（均为小写）。 */
 const VOID_TAGS: ReadonlySet<string> = new Set(['br', 'hr', 'wbr']);
@@ -12,7 +14,7 @@ const VOID_TAGS: ReadonlySet<string> = new Set(['br', 'hr', 'wbr']);
 const PROTECTED_NODE_TYPES: ReadonlySet<string> = new Set(['ext', 'comment']);
 
 /** 无属性 HTML 空元素的目标书写风格。 */
-export type VoidTagStyle = 'html5' | 'xhtml';
+export type VoidTagStyle = (typeof STYLE_VALUES)[number];
 
 /** `style/void-tag-style` 规则的配置选项。 */
 export interface VoidTagStyleOptions {
@@ -24,16 +26,8 @@ export interface VoidTagStyleOptions {
     readonly style?: VoidTagStyle;
 }
 
-const readStyle = (options: RuleOptions): VoidTagStyle => {
-    const { style } = options;
-    if (style === undefined || style === 'html5') {
-        return 'html5';
-    }
-    if (style === 'xhtml') {
-        return 'xhtml';
-    }
-    throw new TypeError(`Invalid "style" option for ${RULE_ID}: ${JSON.stringify(style)}`);
-};
+const parseOptions = (options: RuleOptions): VoidTagStyle =>
+    readEnumOption(options.style, 'style', RULE_ID, STYLE_VALUES, 'html5');
 
 /**
  * 判断 `AttributesToken` 是否不包含任何属性、注释或模板等非空白内容。
@@ -68,8 +62,9 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
         phase: 'ast-format',
         defaultEnabled: false,
     },
-    run({ root, options }): boolean {
-        const style = readStyle(options);
+    parseOptions,
+    run({ root, options, parsedOptions }): boolean {
+        const style = (parsedOptions as VoidTagStyle | undefined) ?? parseOptions(options);
         let changed = false;
 
         walkTokens(root, (token) => {

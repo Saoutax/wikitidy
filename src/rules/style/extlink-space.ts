@@ -11,10 +11,20 @@ const normalizeExtLink = (extLink: Token): boolean => {
         return false;
     }
 
+    const raw = extLink.toString();
     const urlStr = urlNode.toString();
     const hasText = extLink.childNodes.length > 1;
-    let nextSource: string;
+    const rest = raw.slice(1 + urlStr.length, -1);
 
+    if (!hasText) {
+        if (rest.length === 0) {
+            return false;
+        }
+    } else if (rest.startsWith(' ') && rest.length > 1 && rest[1] !== ' ' && rest[1] !== '\t') {
+        return false;
+    }
+
+    let nextSource: string;
     if (!hasText) {
         nextSource = `[${urlStr}]`;
     } else {
@@ -26,7 +36,7 @@ const normalizeExtLink = (extLink: Token): boolean => {
         nextSource = trimmed === '' ? `[${urlStr}]` : `[${urlStr} ${trimmed}]`;
     }
 
-    if (extLink.toString() === nextSource) {
+    if (raw === nextSource) {
         return false;
     }
 

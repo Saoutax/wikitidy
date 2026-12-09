@@ -1,23 +1,29 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
+import {
+    countTrailingNewlines,
+    nodeEndsWithNewline,
+    replaceChildrenInPlace,
+} from '../../utils/ast.js';
+import { readBlankLineCountOption, readEnumOption } from '../../utils/options.js';
 import type { LineItem, LogicalLine } from '../../utils/top-level-lines.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
     hasIncludeControlTag,
-    isBlankLine,
-    isBlankOrEmptyLine,
-    isHorizontalWhitespaceOnly,
     isPreformattedLine,
+    pruneLogicalLines,
+    serializeLogicalLines,
     splitTopLevelLines,
-    stripItemsFromMixedLine,
+    trimTrailingBlankLines,
 } from '../../utils/top-level-lines.js';
 import type { BlankLineCount } from './heading-blank-lines.js';
 
 const RULE_ID = 'style/trailing-categories';
+const CATEGORY_STYLE_VALUES = ['multiline', 'inline'] as const;
 
 /** 分类在页面末尾的排版方式：`'multiline'` 为每行一条，`'inline'` 为单行紧贴。 */
-export type CategoryStyle = 'multiline' | 'inline';
+export type CategoryStyle = (typeof CATEGORY_STYLE_VALUES)[number];
 
 /** `style/trailing-categories` 规则的配置选项。 */
 export interface TrailingCategoriesOptions {
@@ -38,16 +44,6 @@ interface ResolvedOptions {
 type MetadataKind = 'category' | 'langlink';
 type MetadataLineItem = LineItem<MetadataKind>;
 type MetadataLogicalLine = LogicalLine<MetadataKind>;
-
-const readCategoryStyle = (value: unknown): CategoryStyle => {
-    if (value === undefined) {
-        return 'multiline';
-    }
-    if (value === 'multiline' || value === 'inline') {
-        return value;
-    }
-    throw new TypeError(`Invalid "categoryStyle" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
 
 const readLanglinkPrefixes = (value: unknown): ReadonlySet<string> => {
     if (value === undefined) {
@@ -76,20 +72,16 @@ const readLanglinkPrefixes = (value: unknown): ReadonlySet<string> => {
     return prefixes;
 };
 
-const readBlankLines = (value: unknown): BlankLineCount => {
-    if (value === undefined) {
-        return 1;
-    }
-    if (value === 0 || value === 1) {
-        return value;
-    }
-    throw new TypeError(`Invalid "blankLines" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
-
-const readOptions = (options: RuleOptions): ResolvedOptions => ({
-    categoryStyle: readCategoryStyle(options.categoryStyle),
+const parseOptions = (options: RuleOptions): ResolvedOptions => ({
+    categoryStyle: readEnumOption(
+        options.categoryStyle,
+        'categoryStyle',
+        RULE_ID,
+        CATEGORY_STYLE_VALUES,
+        'multiline',
+    ),
     langlinkPrefixes: readLanglinkPrefixes(options.langlinkPrefixes),
-    blankLines: readBlankLines(options.blankLines),
+    blankLines: readBlankLineCountOption(options.blankLines, 'blankLines', RULE_ID, 1),
 });
 
 /**
@@ -128,11 +120,6 @@ const isMovableItem = (
 ): item is { readonly kind: MetadataKind; readonly token: Token } =>
     item.kind === 'category' || item.kind === 'langlink';
 
-const countTrailingNewlines = (text: string): number => {
-    const match = /\n+$/u.exec(text);
-    return match === null ? 0 : match[0].length;
-};
-
 /**
  * 将顶层分类移动至页面最末尾，并将显式配置的跨语言链接置于分类之后的最末尾。
  *
@@ -157,14 +144,13 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         order: -10,
         defaultEnabled: false,
     },
-    run({ root, options, trailingMetadataNodes }): boolean {
-        const opts = readOptions(options);
+    parseOptions: (options): unknown => parseOptions(options),
+    run({ root, options, parsedOptions, trailingMetadataNodes }): boolean {
+        const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
         if (hasIncludeControlTag(root)) {
             return false;
         }
 
-        const originalCode = root.toString();
-        const hasTrailingNewline = originalCode.endsWith('\n');
         const lines = splitTopLevelLines<MetadataKind>(root, (token) => {
             if (token.is('category')) {
                 return 'category';
@@ -175,71 +161,29 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             return 'other';
         });
 
+        const protectedEnds = new Map<MetadataLogicalLine, number>();
+        for (const line of lines) {
+            protectedEnds.set(
+                line,
+                isPreformattedLine(line)
+                    ? line.items.length
+                    : findProtectedPrefixEnd(line.items, isMovableItem),
+            );
+        }
+
         const categories: Token[] = [];
         const langlinks: Token[] = [];
-        const keptLines: MetadataLogicalLine[] = [];
-        let pendingCollapseAfterRemovedLine = false;
-        let removedLeadingOnlyLines = true;
-
-        for (const line of lines) {
-            const protectedPrefixEnd = findProtectedPrefixEnd(line.items, isMovableItem);
-            const hasMovable = line.items.some(
-                (item, index) => index >= protectedPrefixEnd && isMovableItem(item),
-            );
-            if (!hasMovable || isPreformattedLine(line)) {
-                if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
-                    const prevKept = keptLines.at(-1);
-                    if (prevKept === undefined || isBlankLine(prevKept)) {
-                        pendingCollapseAfterRemovedLine = false;
-                        continue;
-                    }
-                }
-                pendingCollapseAfterRemovedLine = false;
-                if (!isBlankLine(line) && line.items.length > 0) {
-                    removedLeadingOnlyLines = false;
-                }
-                keptLines.push(line);
-                continue;
-            }
-
-            const isPureMetadataLine =
-                protectedPrefixEnd === 0 &&
-                line.items.every(
-                    (item) =>
-                        isMovableItem(item) ||
-                        (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)),
-                );
-
-            for (let i = protectedPrefixEnd; i < line.items.length; i++) {
-                const item = line.items[i];
-                if (item === undefined) {
-                    continue;
-                }
+        const { keptLines } = pruneLogicalLines(
+            lines,
+            (item, index, line) => index >= (protectedEnds.get(line) ?? 0) && isMovableItem(item),
+            (item) => {
                 if (item.kind === 'category') {
                     categories.push(item.token);
                 } else if (item.kind === 'langlink') {
                     langlinks.push(item.token);
                 }
-            }
-
-            if (isPureMetadataLine) {
-                // 纯元数据行被移除后，若前后均为孤立空行（或处于文档最开头），收口紧随其后的多余空行。
-                if (removedLeadingOnlyLines || keptLines.length > 0) {
-                    pendingCollapseAfterRemovedLine = true;
-                }
-                continue;
-            }
-
-            removedLeadingOnlyLines = false;
-            pendingCollapseAfterRemovedLine = false;
-            keptLines.push({
-                items: stripItemsFromMixedLine(
-                    line.items,
-                    (item, index) => index >= protectedPrefixEnd && isMovableItem(item),
-                ),
-                endedByNewline: line.endedByNewline,
-            });
-        }
+            },
+        );
 
         if (categories.length === 0 && langlinks.length === 0) {
             return false;
@@ -255,41 +199,22 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             }
         }
 
-        // 裁掉正文末尾的纯空白行与空行。
-        while (keptLines.length > 0) {
-            const last = keptLines.at(-1);
-            if (last !== undefined && isBlankOrEmptyLine(last)) {
-                keptLines.pop();
-            } else {
-                break;
-            }
-        }
+        const originalCode = root.toString();
+        const hasTrailingNewline = originalCode.endsWith('\n');
 
-        const rawParts: Array<Token | string> = [];
-        for (let i = 0; i < keptLines.length; i++) {
-            const line = keptLines[i];
-            if (line === undefined) {
-                continue;
-            }
-            for (const item of line.items) {
-                rawParts.push(item.kind === 'text' ? item.value : item.token);
-            }
-            if (line.endedByNewline && i < keptLines.length - 1) {
-                rawParts.push('\n');
-            }
-        }
-
+        trimTrailingBlankLines(keptLines);
+        const bodyParts = compactParts(serializeLogicalLines(keptLines));
         const blockSeparator = '\n'.repeat(opts.blankLines + 1);
-        const bodyParts = compactParts(rawParts);
-        const hasBody = bodyParts.length > 0;
 
-        if (hasBody) {
+        if (bodyParts.length > 0) {
             const lastBody = bodyParts.at(-1);
             if (lastBody !== undefined) {
                 const existingNewlines =
                     typeof lastBody === 'string'
                         ? countTrailingNewlines(lastBody)
-                        : countTrailingNewlines(lastBody.toString());
+                        : nodeEndsWithNewline(lastBody)
+                          ? countTrailingNewlines(lastBody.toString())
+                          : 0;
                 const neededNewlines = Math.max(0, opts.blankLines + 1 - existingNewlines);
                 if (neededNewlines > 0) {
                     bodyParts.push('\n'.repeat(neededNewlines));
@@ -336,11 +261,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             return false;
         }
 
-        for (let i = root.childNodes.length - 1; i >= 0; i--) {
-            root.childNodes[i]?.remove();
-        }
-        root.append(...finalParts);
-        root.normalize();
+        replaceChildrenInPlace(root, finalParts);
         return true;
     },
 });

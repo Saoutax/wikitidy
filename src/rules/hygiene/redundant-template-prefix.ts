@@ -2,12 +2,15 @@ import Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import type { AstChild } from '../../utils/ast.js';
+import {
+    isAsciiWhitespaceOnly,
+    isProtectedContentNode,
+    TEMPLATE_NS,
+    walkTokens,
+} from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/redundant-template-prefix';
-
-/** MediaWiki 标准模板命名空间 ID（核心固定常量）。 */
-const TEMPLATE_NS = 10;
 
 /**
  * 校验命名空间别名时使用的非主命名空间默认值。
@@ -15,9 +18,6 @@ const TEMPLATE_NS = 10;
  * 传入非 `0` 值可跳过跨维基前缀匹配，避免同名跨维基前缀抢先截断模板命名空间别名识别。
  */
 const ALIAS_CHECK_DEFAULT_NS = 1;
-
-/** 仅含 ASCII 水平空白或换行的纯空白匹配。 */
-const WHITESPACE_ONLY = /^[ \t\n]*$/u;
 
 /**
  * 匹配模板名首个有效文本节点开头的冗余命名空间前缀：
@@ -34,7 +34,6 @@ const HTML_COMMENT_PATTERN = /<!--[\s\S]*?(?:-->|$)/gu;
 /** 匹配可能触发解析器函数的首个半角或全角冒号。 */
 const MAGIC_WORD_COLON = /[:：]/u;
 
-type AstChild = Token['childNodes'][number];
 type AstText = Extract<AstChild, { readonly type: 'text' }>;
 
 /**
@@ -152,7 +151,7 @@ const stripRedundantPrefix = (token: Token, config: Config): boolean => {
         if (
             targetNode === undefined &&
             child.type === 'text' &&
-            !WHITESPACE_ONLY.test(child.data)
+            !isAsciiWhitespaceOnly(child.data)
         ) {
             targetNode = child;
             targetIndex = i;

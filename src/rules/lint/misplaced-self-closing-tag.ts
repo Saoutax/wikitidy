@@ -1,6 +1,7 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { walkTokens } from '../../utils/ast.js';
+import type { AstChild } from '../../utils/ast.js';
+import { INCLUDE_CONTROL_TYPES, nodeContainsNewline, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'lint/misplaced-self-closing-tag';
 
@@ -9,7 +10,7 @@ const RULE_ID = 'lint/misplaced-self-closing-tag';
  * - 天然排除 `br`、`hr`、`wbr` 等合法自闭合空元素；
  * - 排除 `div`、`span`、`p`、`td`、`tr` 等常被误用作空占位符或跨行布局的容器标签。
  */
-const INLINE_FORMAT_TAGS = new Set([
+const INLINE_FORMAT_TAGS: ReadonlySet<string> = new Set([
     'small',
     'big',
     'b',
@@ -37,23 +38,21 @@ const INLINE_FORMAT_TAGS = new Set([
     'bdo',
 ]);
 
-/** 遇到这些受保护节点或注释时跳过其内部扫描，避免误触原文。 */
-const PROTECTED_NODE_TYPES = new Set(['ext', 'comment', 'noinclude', 'include', 'onlyinclude']);
-
-/** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
-type AstNode = Token['childNodes'][number];
-
-const hasLineBreak = (node: AstNode): boolean =>
-    node.type === 'text' ? node.data.includes('\n') : node.toString().includes('\n');
+/** 遇到这些受保护节点、注释或嵌入控制标签时跳过其内部扫描。 */
+const PROTECTED_NODE_TYPES: ReadonlySet<string> = new Set([
+    'ext',
+    'comment',
+    ...INCLUDE_CONTROL_TYPES,
+]);
 
 const hasSameLineClosingLater = (
-    children: readonly AstNode[],
+    children: readonly AstChild[],
     startIndex: number,
     tagName: string,
 ): boolean => {
     for (let i = startIndex + 1; i < children.length; i++) {
         const sibling = children[i];
-        if (sibling === undefined || hasLineBreak(sibling)) {
+        if (sibling === undefined || nodeContainsNewline(sibling)) {
             return false;
         }
         if (
@@ -79,11 +78,16 @@ const fixContainer = (container: Token): boolean => {
         if (child === undefined) {
             continue;
         }
-        if (hasLineBreak(child)) {
-            openCounts.clear();
+        const isHtml = child.type !== 'text' && child.is('html');
+        // 尚无未闭合开始标签时，非 HTML 节点不会改变状态，无需扫描子树换行。
+        if (!isHtml) {
+            if (openCounts.size > 0 && nodeContainsNewline(child)) {
+                openCounts.clear();
+            }
             continue;
         }
-        if (child.type === 'text' || !child.is('html')) {
+        if (nodeContainsNewline(child)) {
+            openCounts.clear();
             continue;
         }
 
@@ -128,11 +132,9 @@ const fixContainer = (container: Token): boolean => {
  *
  * **安全边界（`unsafe`）**：
  * - 在 MediaWiki（RemexHtml）解析语义中，`<small>文本<small/>后续` 会将 `<small/>` 视为第二个开始标签，
- *   改写为 `</small>` 会改变后续内容的渲染样式，因此本规则标记为 `unsafe` 且默认关闭。
- * - 仅处理无属性的常见行内格式标签，不跨换行符、不跨 AST 容器节点配对，遇到嵌套或后续存在 `</tag>` 的歧义情况时跳过。
- * - 启发式边界：配对检测只查看同层级的直接后续兄弟节点；真正的闭合标签若嵌在
- *   同一行的兄弟 token 内部（如模板/解析器函数返回值）将无法被识别，此时该
- *   自闭合写法会被保守地改写为闭合标签（已属 `unsafe` 范畴）。
+ *   改写为 `</small>` 会改变后续内容的渲染样式，因此本规则标记为 `unsafe` 且默认关闭；
+ * - 仅处理无属性的常见行内格式标签，不跨换行符、不跨同层直接子节点边界配对（嵌在模板等兄弟节点内部的闭合标签无法识别），
+ *   遇到嵌套或后续同行存在 `</tag>` 时跳过。
  */
 export const misplacedSelfClosingTag = defineRule({
     meta: {
@@ -140,6 +142,8 @@ export const misplacedSelfClosingTag = defineRule({
         category: 'lint',
         safety: 'unsafe',
         phase: 'ast-fix',
+        // 先于同阶段 `hygiene` 规则执行（如 `hygiene/redundant-heading-bold`），使组合场景单遍收敛。
+        order: -20,
         defaultEnabled: false,
     },
     run({ root }): boolean {

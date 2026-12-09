@@ -1,22 +1,21 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import type { LineItem, LogicalLine } from '../../utils/top-level-lines.js';
+import { nodeEndsWithNewline, replaceChildrenInPlace } from '../../utils/ast.js';
+import type { LineItem } from '../../utils/top-level-lines.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
     hasIncludeControlTag,
-    isBlankLine,
-    isBlankOrEmptyLine,
-    isHorizontalWhitespaceOnly,
     isPreformattedLine,
+    pruneLogicalLines,
+    serializeLogicalLines,
     splitTopLevelLines,
-    stripItemsFromMixedLine,
+    trimTrailingBlankLines,
 } from '../../utils/top-level-lines.js';
 
 const RULE_ID = 'hygiene/duplicate-category';
 
 type CategoryLineItem = LineItem<'category'>;
-type CategoryLogicalLine = LogicalLine<'category'>;
 
 type SortKeyInfo =
     | { readonly kind: 'empty'; readonly value: '' }
@@ -173,8 +172,6 @@ export const duplicateCategory = defineRule({
             return false;
         }
 
-        const originalCode = root.toString();
-        const hasTrailingNewline = originalCode.endsWith('\n');
         const lines = splitTopLevelLines<'category'>(root, (token) =>
             token.is('category') ? 'category' : 'other',
         );
@@ -218,90 +215,27 @@ export const duplicateCategory = defineRule({
             return false;
         }
 
-        const keptLines: CategoryLogicalLine[] = [];
-        let pendingCollapseAfterRemovedLine = false;
-        let removedLeadingOnlyLines = true;
-        let removedTrailingLine = false;
-
-        for (const line of lines) {
-            const hasRemoved = line.items.some(
-                (item) => item.kind === 'category' && tokensToRemove.has(item.token),
-            );
-
-            if (!hasRemoved) {
-                if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
-                    const prevKept = keptLines.at(-1);
-                    if (prevKept === undefined || isBlankLine(prevKept)) {
-                        pendingCollapseAfterRemovedLine = false;
-                        continue;
-                    }
-                }
-                pendingCollapseAfterRemovedLine = false;
-                if (!isBlankOrEmptyLine(line)) {
-                    removedLeadingOnlyLines = false;
-                    removedTrailingLine = false;
-                }
-                keptLines.push(line);
-                continue;
-            }
-
-            const isPureRemovedLine = line.items.every(
-                (item) =>
-                    (item.kind === 'category' && tokensToRemove.has(item.token)) ||
-                    (item.kind === 'text' && isHorizontalWhitespaceOnly(item.value)),
-            );
-
-            if (isPureRemovedLine) {
-                if (removedLeadingOnlyLines || keptLines.length > 0) {
-                    pendingCollapseAfterRemovedLine = true;
-                }
-                removedTrailingLine = true;
-                continue;
-            }
-
-            removedLeadingOnlyLines = false;
-            removedTrailingLine = false;
-            pendingCollapseAfterRemovedLine = false;
-            keptLines.push({
-                items: stripItemsFromMixedLine(
-                    line.items,
-                    (item) => item.kind === 'category' && tokensToRemove.has(item.token),
-                ),
-                endedByNewline: line.endedByNewline,
-            });
-        }
+        const originalCode = root.toString();
+        const hasTrailingNewline = originalCode.endsWith('\n');
+        const { keptLines, removedTrailingLine } = pruneLogicalLines(
+            lines,
+            (item) => item.kind === 'category' && tokensToRemove.has(item.token),
+        );
 
         // 仅当文档最末尾确实有纯分类行被移除时，收口因此新露出的末尾孤立空行。
         if (removedTrailingLine) {
-            while (keptLines.length > 0) {
-                const last = keptLines.at(-1);
-                if (last !== undefined && isBlankOrEmptyLine(last)) {
-                    keptLines.pop();
-                } else {
-                    break;
-                }
-            }
+            trimTrailingBlankLines(keptLines);
         }
 
-        const rawParts: Array<Token | string> = [];
-        for (let i = 0; i < keptLines.length; i++) {
-            const line = keptLines[i];
-            if (line === undefined) {
-                continue;
-            }
-            for (const item of line.items) {
-                rawParts.push(item.kind === 'text' ? item.value : item.token);
-            }
-            if (line.endedByNewline && i < keptLines.length - 1) {
-                rawParts.push('\n');
-            }
-        }
-
+        const rawParts = serializeLogicalLines(keptLines);
         if (hasTrailingNewline && rawParts.length > 0) {
             const lastPart = rawParts.at(-1);
             if (lastPart !== undefined) {
-                const lastText = typeof lastPart === 'string' ? lastPart : lastPart.toString();
-                if (!lastText.endsWith('\n')) {
+                const endsWithNewline =
+                    typeof lastPart === 'string'
+                        ? lastPart.endsWith('\n')
+                        : nodeEndsWithNewline(lastPart);
+                if (!endsWithNewline) {
                     rawParts.push('\n');
                 }
             }
@@ -315,11 +249,7 @@ export const duplicateCategory = defineRule({
             return false;
         }
 
-        for (let i = root.childNodes.length - 1; i >= 0; i--) {
-            root.childNodes[i]?.remove();
-        }
-        root.append(...finalParts);
-        root.normalize();
+        replaceChildrenInPlace(root, finalParts);
         return true;
     },
 });

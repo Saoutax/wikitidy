@@ -1,15 +1,25 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import type { AstChild } from '../../utils/ast.js';
+import {
+    isAsciiWhitespaceOnly,
+    isHorizontalWhitespaceOnly,
+    isProtectedContentNode,
+    TEMPLATE_NS,
+    walkTokens,
+} from '../../utils/ast.js';
 import { countCodePoints, getEastAsianDisplayWidth } from '../../utils/display-width.js';
+import { readBooleanOption, readEnumOption, readIntOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/template-layout';
+const STYLE_VALUES = ['spaced', 'aligned', 'compact'] as const;
+const KEY_WIDTH_MODE_VALUES = ['east-asian', 'code-point'] as const;
 
 /** 模板参数排版风格预设。 */
-export type TemplateLayoutStyle = 'spaced' | 'aligned' | 'compact';
+export type TemplateLayoutStyle = (typeof STYLE_VALUES)[number];
 
 /** 对齐模式下参数键名宽度的计算口径。 */
-export type TemplateKeyWidthMode = 'east-asian' | 'code-point';
+export type TemplateKeyWidthMode = (typeof KEY_WIDTH_MODE_VALUES)[number];
 
 /** 模板名称匹配器：支持按当前站点规范化比对的字符串或正则表达式。 */
 export type TemplateMatcher = string | RegExp;
@@ -96,7 +106,6 @@ interface ResolvedOptions {
     readonly closingNewline: boolean;
 }
 
-type AstChild = Token['childNodes'][number];
 type AstText = Extract<AstChild, { readonly type: 'text' }>;
 
 interface ParamToken extends Token {
@@ -127,9 +136,6 @@ type AnalyzedParam =
           readonly kind: 'multiline-key';
       };
 
-/** MediaWiki 默认模板命名空间 ID（核心固定标准常量）。 */
-const TEMPLATE_NS = 10;
-
 /** 按行解析内容的扩展标签，内部将模板拆成多行会直接破坏标签语法。 */
 const LINE_BASED_EXT_TAGS: ReadonlySet<string> = new Set([
     'gallery',
@@ -152,8 +158,6 @@ const SINGLE_LINE_CONTAINER_TYPES: ReadonlySet<string> = new Set([
     'translate-attr',
 ]);
 
-const HORIZONTAL_WS_ONLY = /^[ \t]*$/u;
-const ALL_ASCII_WS_OR_NL = /^[ \t\n]*$/u;
 const LEADING_WS_OR_NL = /^[ \t\n]+/u;
 const TRAILING_WS_OR_NL = /[ \t\n]+$/u;
 const LEADING_HORIZONTAL_WS = /^[ \t]+/u;
@@ -165,56 +169,6 @@ const isRegExp = (value: unknown): value is RegExp =>
 
 const toStatelessRegExp = (pattern: RegExp): RegExp =>
     new RegExp(pattern.source, pattern.flags.replaceAll('g', '').replaceAll('y', ''));
-
-const readMinParams = (value: unknown): number => {
-    if (value === undefined) {
-        return 6;
-    }
-    if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
-        return value;
-    }
-    throw new TypeError(`Invalid "minParams" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
-
-const readStyle = (value: unknown): TemplateLayoutStyle => {
-    if (value === undefined) {
-        return 'spaced';
-    }
-    if (value === 'spaced' || value === 'aligned' || value === 'compact') {
-        return value;
-    }
-    throw new TypeError(`Invalid "style" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
-
-const readKeyWidthMode = (value: unknown): TemplateKeyWidthMode => {
-    if (value === undefined) {
-        return 'east-asian';
-    }
-    if (value === 'east-asian' || value === 'code-point') {
-        return value;
-    }
-    throw new TypeError(`Invalid "keyWidthMode" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
-
-const readBoolean = (value: unknown, field: string, fallback: boolean): boolean => {
-    if (value === undefined) {
-        return fallback;
-    }
-    if (typeof value === 'boolean') {
-        return value;
-    }
-    throw new TypeError(`Invalid "${field}" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
-
-const readSpaceCount = (value: unknown, field: string, fallback: number): number => {
-    if (value === undefined) {
-        return fallback;
-    }
-    if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
-        return value;
-    }
-    throw new TypeError(`Invalid "${field}" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-};
 
 const readMatcherList = (
     value: unknown,
@@ -314,41 +268,52 @@ const readTemplateCustomSeparators = (
     return entries;
 };
 
-const readOptions = (options: RuleOptions): ResolvedOptions => {
-    const style = readStyle(options.style);
+const parseOptions = (options: RuleOptions): ResolvedOptions => {
+    const style = readEnumOption(options.style, 'style', RULE_ID, STYLE_VALUES, 'spaced');
     const defaultSpace = style === 'compact' ? 0 : 1;
     const include = readMatcherList(options.include, 'include');
     const exclude = readMatcherList(options.exclude, 'exclude');
 
     return {
-        minParams: readMinParams(options.minParams),
+        minParams: readIntOption(options.minParams, 'minParams', RULE_ID, 1, 6),
         style,
-        keyWidthMode: readKeyWidthMode(options.keyWidthMode),
+        keyWidthMode: readEnumOption(
+            options.keyWidthMode,
+            'keyWidthMode',
+            RULE_ID,
+            KEY_WIDTH_MODE_VALUES,
+            'east-asian',
+        ),
         includeStrings: include.strings,
         includeRegexes: include.regexes,
         excludeStrings: exclude.strings,
         excludeRegexes: exclude.regexes,
         customSeparators: readCustomSeparators(options.customSeparators),
         templateCustomSeparators: readTemplateCustomSeparators(options.templateCustomSeparators),
-        allowAnonymous: readBoolean(options.allowAnonymous, 'allowAnonymous', false),
-        pipeIndent: ' '.repeat(readSpaceCount(options.pipeIndent, 'pipeIndent', 0)),
-        spaceAfterPipe: readBoolean(options.spaceAfterPipe, 'spaceAfterPipe', false),
-        spaceBeforeSeparator: readSpaceCount(
+        allowAnonymous: readBooleanOption(options.allowAnonymous, 'allowAnonymous', RULE_ID, false),
+        pipeIndent: ' '.repeat(readIntOption(options.pipeIndent, 'pipeIndent', RULE_ID, 0, 0)),
+        spaceAfterPipe: readBooleanOption(options.spaceAfterPipe, 'spaceAfterPipe', RULE_ID, false),
+        spaceBeforeSeparator: readIntOption(
             options.spaceBeforeSeparator,
             'spaceBeforeSeparator',
+            RULE_ID,
+            0,
             defaultSpace,
         ),
-        spaceAfterSeparator: readSpaceCount(
+        spaceAfterSeparator: readIntOption(
             options.spaceAfterSeparator,
             'spaceAfterSeparator',
+            RULE_ID,
+            0,
             defaultSpace,
         ),
-        trailingSpaceOnEmptyValue: readBoolean(
+        trailingSpaceOnEmptyValue: readBooleanOption(
             options.trailingSpaceOnEmptyValue,
             'trailingSpaceOnEmptyValue',
+            RULE_ID,
             false,
         ),
-        closingNewline: readBoolean(options.closingNewline, 'closingNewline', true),
+        closingNewline: readBooleanOption(options.closingNewline, 'closingNewline', RULE_ID, true),
     };
 };
 
@@ -482,7 +447,7 @@ const analyzeParam = (
 
 const isWhitespaceOnlyContainer = (container: Token): boolean =>
     container.childNodes.every(
-        (child) => child.type === 'text' && ALL_ASCII_WS_OR_NL.test(child.data),
+        (child) => child.type === 'text' && isAsciiWhitespaceOnly(child.data),
     );
 
 const replaceWhitespaceOnlyContainer = (container: Token, nextText: string): boolean => {
@@ -519,7 +484,7 @@ const setContainerLeadingWhitespace = (container: Token, want: string): boolean 
         if (
             first?.type === 'text' &&
             second?.type === 'text' &&
-            ALL_ASCII_WS_OR_NL.test(first.data)
+            isAsciiWhitespaceOnly(first.data)
         ) {
             first.remove();
             changed = true;
@@ -557,7 +522,7 @@ const setContainerTrailingWhitespace = (container: Token, want: string): boolean
     while (container.childNodes.length >= 2) {
         const last = container.childNodes.at(-1);
         const prev = container.childNodes.at(-2);
-        if (last?.type === 'text' && prev?.type === 'text' && ALL_ASCII_WS_OR_NL.test(last.data)) {
+        if (last?.type === 'text' && prev?.type === 'text' && isAsciiWhitespaceOnly(last.data)) {
             last.remove();
             changed = true;
         } else {
@@ -601,7 +566,7 @@ const setValueLeadingWhitespace = (container: Token, spaceAfterSep: string): boo
         if (
             first?.type === 'text' &&
             second?.type === 'text' &&
-            HORIZONTAL_WS_ONLY.test(first.data)
+            isHorizontalWhitespaceOnly(first.data)
         ) {
             first.remove();
             changed = true;
@@ -721,9 +686,9 @@ const formatCustomParam = (
     const currentSepIndex = valContainer.childNodes.indexOf(sepNode);
     const trailingSiblings = valContainer.childNodes.slice(currentSepIndex + 1);
     const rightIsEmpty =
-        ALL_ASCII_WS_OR_NL.test(rightText) &&
+        isAsciiWhitespaceOnly(rightText) &&
         trailingSiblings.every(
-            (child) => child.type === 'text' && ALL_ASCII_WS_OR_NL.test(child.data),
+            (child) => child.type === 'text' && isAsciiWhitespaceOnly(child.data),
         );
 
     let nextRight: string;
@@ -810,6 +775,26 @@ const formatAnonymousParam = (param: ParamToken, expectedTail: string): boolean 
     return false;
 };
 
+interface NormalizedTemplateFilters {
+    readonly includeStrings: ReadonlySet<string>;
+    readonly excludeStrings: ReadonlySet<string>;
+    readonly templateCustomSepMap: ReadonlyMap<string, readonly string[]>;
+}
+
+const buildNormalizedFilters = (root: Token, opts: ResolvedOptions): NormalizedTemplateFilters => {
+    const includeStrings = new Set(
+        opts.includeStrings.map((name) => normalizeTemplateTitle(root, name)),
+    );
+    const excludeStrings = new Set(
+        opts.excludeStrings.map((name) => normalizeTemplateTitle(root, name)),
+    );
+    const templateCustomSepMap = new Map<string, readonly string[]>();
+    for (const [name, seps] of opts.templateCustomSeparators) {
+        templateCustomSepMap.set(normalizeTemplateTitle(root, name), seps);
+    }
+    return { includeStrings, excludeStrings, templateCustomSepMap };
+};
+
 /**
  * 对达到参数数量阈值的普通模板执行多行换行与参数分隔符排版。
  *
@@ -830,23 +815,17 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
         category: 'style',
         safety: 'unsafe',
         phase: 'ast-format',
-        order: 0,
+        // 晚于 `style/void-tag-style` 等行内格式整理（0）且早于 `style/heading-blank-lines`（10），
+        // 确保键名内行内语法定型后再计算对齐宽度，维持单遍幂等。
+        order: 5,
         defaultEnabled: false,
     },
-    run({ root, options }): boolean {
-        const opts = readOptions(options);
-        const includeStrings = new Set(
-            opts.includeStrings.map((name) => normalizeTemplateTitle(root, name)),
-        );
-        const excludeStrings = new Set(
-            opts.excludeStrings.map((name) => normalizeTemplateTitle(root, name)),
-        );
-        const templateCustomSepMap = new Map<string, readonly string[]>();
-        for (const [name, seps] of opts.templateCustomSeparators) {
-            templateCustomSepMap.set(normalizeTemplateTitle(root, name), seps);
-        }
-        const hasIncludeFilter = includeStrings.size > 0 || opts.includeRegexes.length > 0;
-        const hasExcludeFilter = excludeStrings.size > 0 || opts.excludeRegexes.length > 0;
+    parseOptions: (options): unknown => parseOptions(options),
+    run({ root, options, parsedOptions }): boolean {
+        const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
+        const hasIncludeFilter = opts.includeStrings.length > 0 || opts.includeRegexes.length > 0;
+        const hasExcludeFilter = opts.excludeStrings.length > 0 || opts.excludeRegexes.length > 0;
+        let filters: NormalizedTemplateFilters | undefined;
 
         let changed = false;
 
@@ -871,6 +850,9 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
             if (args.length < opts.minParams) {
                 return true;
             }
+
+            filters ??= buildNormalizedFilters(root, opts);
+            const { includeStrings, excludeStrings, templateCustomSepMap } = filters;
 
             const templateName = token.name;
             if (

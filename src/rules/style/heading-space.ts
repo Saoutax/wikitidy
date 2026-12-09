@@ -1,11 +1,13 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-space';
+const SPACING_VALUES = ['always', 'never'] as const;
 
 /** 标题两侧是否保留单个 ASCII 空格的模式。 */
-export type HeadingSpaceSpacing = 'always' | 'never';
+export type HeadingSpaceSpacing = (typeof SPACING_VALUES)[number];
 
 /** `style/heading-space` 规则的配置选项。 */
 export interface HeadingSpaceOptions {
@@ -13,16 +15,8 @@ export interface HeadingSpaceOptions {
     readonly spacing?: HeadingSpaceSpacing;
 }
 
-const readSpacing = (options: RuleOptions): HeadingSpaceSpacing => {
-    const { spacing } = options;
-    if (spacing === undefined || spacing === 'always') {
-        return 'always';
-    }
-    if (spacing === 'never') {
-        return 'never';
-    }
-    throw new TypeError(`Invalid "spacing" option for ${RULE_ID}: ${JSON.stringify(spacing)}`);
-};
+const parseOptions = (options: RuleOptions): HeadingSpaceSpacing =>
+    readEnumOption(options.spacing, 'spacing', RULE_ID, SPACING_VALUES, 'always');
 
 const normalizeEdge = (title: Token, side: 'start' | 'end', want: '' | ' '): boolean => {
     const isStart = side === 'start';
@@ -79,8 +73,9 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
         phase: 'ast-format',
         defaultEnabled: true,
     },
-    run({ root, options }): boolean {
-        const spacing = readSpacing(options);
+    parseOptions,
+    run({ root, options, parsedOptions }): boolean {
+        const spacing = (parsedOptions as HeadingSpaceSpacing | undefined) ?? parseOptions(options);
         let changed = false;
 
         walkTokens(root, (token) => {
@@ -96,6 +91,7 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
                 ) {
                     changed = true;
                 }
+                return false;
             }
             return true;
         });

@@ -487,4 +487,64 @@ describe('multi-rule interaction and conflict regression', () => {
             warnings: [],
         });
     });
+
+    it('chains lint/misplaced-self-closing-tag before hygiene/redundant-heading-bold and hygiene/redundant-link-pipe in a single pass', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'on', lint: 'off', hygiene: 'on' },
+            rules: {
+                'lint/misplaced-self-closing-tag': 'on',
+                'hygiene/redundant-heading-bold': 'on',
+            },
+        };
+
+        const simple = tidy('==<b>标题<b/>==', opts);
+        expect(simple).toEqual({
+            code: '== 标题 ==',
+            changed: true,
+            appliedRules: [
+                'lint/misplaced-self-closing-tag',
+                'hygiene/redundant-heading-bold',
+                'style/heading-space',
+            ],
+            warnings: [],
+        });
+        expect(tidyIdempotently('==<b>标题<b/>==', opts)).toBe('== 标题 ==');
+
+        const linked = tidy('==[[页面|<b>页面<b/>]]==', opts);
+        expect(linked).toEqual({
+            code: '== [[页面]] ==',
+            changed: true,
+            appliedRules: [
+                'lint/misplaced-self-closing-tag',
+                'hygiene/redundant-heading-bold',
+                'hygiene/redundant-link-pipe',
+                'style/heading-space',
+            ],
+            warnings: [],
+        });
+        expect(tidyIdempotently('==[[页面|<b>页面<b/>]]==', opts)).toBe('== [[页面]] ==');
+    });
+
+    it('runs style/void-tag-style before style/template-layout so aligned keys stay single-pass idempotent', () => {
+        const equalOpts: TidyOptions = {
+            rules: {
+                'style/void-tag-style': 'on',
+                'style/template-layout': ['on', { minParams: 2, style: 'aligned' }],
+            },
+        };
+        const equalExpected = ['{{Infobox', '|a<br> = 1', '|long  = 2', '}}'].join('\n');
+        expect(tidyIdempotently('{{Infobox|a<br/>=1|long=2}}', equalOpts)).toBe(equalExpected);
+
+        const customOpts: TidyOptions = {
+            rules: {
+                'style/void-tag-style': 'on',
+                'style/template-layout': [
+                    'on',
+                    { minParams: 2, style: 'aligned', customSeparators: ['::'] },
+                ],
+            },
+        };
+        const customExpected = ['{{Infobox', '|a<br> :: 1', '|long  :: 2', '}}'].join('\n');
+        expect(tidyIdempotently('{{Infobox|a<br/>::1|long::2}}', customOpts)).toBe(customExpected);
+    });
 });

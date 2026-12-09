@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import Parser from 'wikiparser-node';
 import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
 import { runAstPhase, runTidy } from '../../src/core/engine.js';
-import { applyPatches, selectPatches } from '../../src/core/patch.js';
+import { applyPatches, overlapsSortedSpans, selectPatches } from '../../src/core/patch.js';
 import type { AstRule, LintFixRule } from '../../src/core/types.js';
 import type { TidyOptions } from '../../src/index.js';
 import { createTidier, tidy, tidyAst } from '../../src/index.js';
@@ -447,6 +447,65 @@ describe('patch handling', () => {
         expect(result.warnings[0]).toContain('fake/a');
         expect(result.warnings[1]).toContain('[0, 99)');
     });
+
+    it('reports the earliest accepted rule when an unordered patch collides with multiple spans and zero-width points', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'first-span', range: [6, 8], text: 'A' },
+                { ruleId: 'second-zero', range: [3, 3], text: 'B' },
+                { ruleId: 'third-span', range: [0, 2], text: 'C' },
+                { ruleId: 'collide-all', range: [1, 7], text: 'X' },
+                { ruleId: 'collide-zero', range: [2, 5], text: 'Y' },
+                { ruleId: 'zero-inside-span', range: [7, 7], text: 'Z' },
+            ],
+            '0123456789',
+        );
+
+        expect(accepted.map(({ ruleId }) => ruleId)).toEqual([
+            'first-span',
+            'second-zero',
+            'third-span',
+        ]);
+        expect(warnings).toHaveLength(3);
+        expect(warnings[0]).toContain('first-span');
+        expect(warnings[1]).toContain('second-zero');
+        expect(warnings[2]).toContain('first-span');
+        expect(applyPatches('0123456789', accepted)).toBe('C2B345A89');
+    });
+
+    it('handles large batches of non-overlapping patches accurately', () => {
+        const count = 2000;
+        const source = 'ab'.repeat(count);
+        const patches = Array.from({ length: count }, (_, i) => ({
+            ruleId: 'bulk/test',
+            range: [i * 2, i * 2 + 1] as const,
+            text: 'X',
+        }));
+
+        const { accepted, warnings } = selectPatches(patches, source);
+        expect(accepted).toHaveLength(count);
+        expect(warnings).toEqual([]);
+        expect(applyPatches(source, accepted)).toBe('Xb'.repeat(count));
+    });
+
+    it('checks overlap against sorted non-overlapping spans including empty spans and zero-width points', () => {
+        const spans: Array<readonly [number, number]> = [
+            [2, 5],
+            [7, 7],
+            [10, 12],
+        ];
+        expect(overlapsSortedSpans(spans, 0, 2)).toBe(false);
+        expect(overlapsSortedSpans(spans, 2, 2)).toBe(true);
+        expect(overlapsSortedSpans(spans, 4, 4)).toBe(true);
+        expect(overlapsSortedSpans(spans, 5, 5)).toBe(false);
+        expect(overlapsSortedSpans(spans, 5, 7)).toBe(false);
+        expect(overlapsSortedSpans(spans, 7, 7)).toBe(false);
+        expect(overlapsSortedSpans(spans, 6, 8)).toBe(true);
+        expect(overlapsSortedSpans(spans, 7, 9)).toBe(false);
+        expect(overlapsSortedSpans(spans, 8, 10)).toBe(false);
+        expect(overlapsSortedSpans(spans, 9, 11)).toBe(true);
+        expect(overlapsSortedSpans(spans, 12, 15)).toBe(false);
+    });
 });
 
 describe('fail fast', () => {
@@ -490,12 +549,44 @@ describe('edge inputs', () => {
         expect(Parser.config).toEqual(beforeSnapshot);
     });
 
-    it('validates options eagerly in createTidier', () => {
+    it('validates options eagerly in createTidier including per-rule options', () => {
         expect(() =>
             createTidier({ rules: { 'nope/nope': 'on' } as unknown as TidyOptions['rules'] }),
         ).toThrow(RangeError);
         expect(() => createTidier({ allowUnsafe: 'yes' as unknown as boolean })).toThrow(
             RangeError,
         );
+        expect(() =>
+            createTidier({
+                rules: { 'style/heading-space': ['on', { spacing: 'bad' as never }] },
+            }),
+        ).toThrow(TypeError);
+        expect(() =>
+            createTidier({
+                rules: { 'style/heading-blank-lines': ['on', { before: 2 as never }] },
+            }),
+        ).toThrow(TypeError);
+        expect(() =>
+            createTidier({
+                rules: { 'style/template-layout': ['on', { minParams: 0 }] },
+            }),
+        ).toThrow(TypeError);
+        expect(() =>
+            createTidier({
+                rules: { 'style/trailing-categories': ['on', { categoryStyle: 'bad' as never }] },
+            }),
+        ).toThrow(TypeError);
+        expect(() =>
+            createTidier({
+                rules: { 'style/void-tag-style': ['on', { style: 'bad' as never }] },
+            }),
+        ).toThrow(TypeError);
+        expect(() =>
+            createTidier({
+                rules: {
+                    'style/list-marker-space': ['on', { includeDefinition: 'yes' as never }],
+                },
+            }),
+        ).toThrow(TypeError);
     });
 });

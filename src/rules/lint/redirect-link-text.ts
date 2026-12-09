@@ -28,7 +28,8 @@ export const redirectLinkText = defineRule({
             (error, fix) =>
                 error.rule === 'no-ignored' &&
                 fix.text === '' &&
-                source.slice(fix.range[0], fix.range[1]).startsWith('|') &&
+                fix.range[1] > fix.range[0] &&
+                source[fix.range[0]] === '|' &&
                 hasAncestorAtIndex(root, fix.range[0], REDIRECT_CONTEXT_TYPES),
         );
     },
