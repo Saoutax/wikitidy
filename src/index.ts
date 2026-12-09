@@ -1,5 +1,11 @@
 import { resolveRules } from './core/config.js';
-import { runTidy, runTidyAst } from './core/engine.js';
+import {
+    compilePlan,
+    runTidy,
+    runTidyAst,
+    runTidyAstWithPlan,
+    runTidyWithPlan,
+} from './core/engine.js';
 import type { TidyOptions as CoreTidyOptions, Tidier, TidyResult, Token } from './core/types.js';
 import type { RuleOptionsMap } from './rules/index.js';
 
@@ -15,12 +21,12 @@ export type TidyOptions = CoreTidyOptions<RuleOptionsMap>;
 export const tidy = (wikitext: string, options?: TidyOptions): TidyResult =>
     runTidy(resolveRules(options), wikitext);
 
-/** 预解析一次配置，返回可复用的 `tidy` / `tidyAst` 实例。 */
+/** 预解析并校验一次配置，返回可复用的 `tidy` / `tidyAst` 实例。 */
 export const createTidier = (options?: TidyOptions): Tidier => {
-    const enabled = resolveRules(options);
+    const plan = compilePlan(resolveRules(options));
     return {
-        tidy: (wikitext: string) => runTidy(enabled, wikitext),
-        tidyAst: (root: Token) => runTidyAst(enabled, root),
+        tidy: (wikitext: string) => runTidyWithPlan(plan, wikitext),
+        tidyAst: (root: Token) => runTidyAstWithPlan(plan, root),
     };
 };
 

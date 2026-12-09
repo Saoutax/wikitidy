@@ -121,7 +121,9 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
         }
 
         if (isEnabled) {
-            enabled.push({ rule, options: ruleOptions });
+            const parsedOptions =
+                rule.parseOptions === undefined ? undefined : rule.parseOptions(ruleOptions);
+            enabled.push({ rule, options: ruleOptions, parsedOptions });
         }
     }
 

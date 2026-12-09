@@ -13,20 +13,105 @@ export interface PatchSelection {
     warnings: string[];
 }
 
-const patchesCollide = (
-    [s1, e1]: readonly [number, number],
-    [s2, e2]: readonly [number, number],
+interface AcceptedSpan {
+    readonly start: number;
+    readonly end: number;
+    readonly ruleId: string;
+    readonly order: number;
+}
+
+interface AcceptedPoint {
+    readonly offset: number;
+    readonly ruleId: string;
+    readonly order: number;
+}
+
+/**
+ * 判断目标半开区间 `[rangeStart, rangeEnd)`（含零宽点）是否与有序、互不重叠的区间表相交。
+ */
+export const overlapsSortedSpans = (
+    spans: ReadonlyArray<readonly [number, number]>,
+    rangeStart: number,
+    rangeEnd: number,
 ): boolean => {
-    if (s1 === e1 && s2 === e2) {
+    if (spans.length === 0) {
         return false;
     }
-    if (s1 === e1) {
-        return s2 <= s1 && s1 < e2;
+
+    if (rangeStart === rangeEnd) {
+        let lo = 0;
+        let hi = spans.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            const span = spans[mid];
+            if (span !== undefined && span[0] <= rangeStart) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        const candidate = spans[lo - 1];
+        return candidate !== undefined && rangeStart < candidate[1];
     }
-    if (s2 === e2) {
-        return s1 <= s2 && s2 < e1;
+
+    let lo = 0;
+    let hi = spans.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const span = spans[mid];
+        if (span !== undefined && span[1] <= rangeStart) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
     }
-    return s1 < e2 && s2 < e1;
+    const candidate = spans[lo];
+    return candidate !== undefined && candidate[0] < rangeEnd;
+};
+
+const findFirstSpanEndingAfter = (spans: readonly AcceptedSpan[], offset: number): number => {
+    let lo = 0;
+    let hi = spans.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const span = spans[mid];
+        if (span !== undefined && span.end <= offset) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+};
+
+const findLastSpanStartingAtOrBefore = (spans: readonly AcceptedSpan[], offset: number): number => {
+    let lo = 0;
+    let hi = spans.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const span = spans[mid];
+        if (span !== undefined && span.start <= offset) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo - 1;
+};
+
+const findFirstPointAtOrAfter = (points: readonly AcceptedPoint[], offset: number): number => {
+    let lo = 0;
+    let hi = points.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const pt = points[mid];
+        if (pt !== undefined && pt.offset < offset) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
 };
 
 /**
@@ -39,6 +124,9 @@ const patchesCollide = (
 export const selectPatches = (patches: readonly RulePatch[], source: string): PatchSelection => {
     const accepted: RulePatch[] = [];
     const warnings: string[] = [];
+    const nonEmpty: AcceptedSpan[] = [];
+    const zeroPoints: AcceptedPoint[] = [];
+    const zeroPointOffsets = new Set<number>();
 
     for (const patch of patches) {
         const [start, end] = patch.range;
@@ -55,15 +143,76 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
             continue;
         }
 
-        const collision = accepted.find((other) => patchesCollide(patch.range, other.range));
-        if (collision) {
+        if (start === end) {
+            const idx = findLastSpanStartingAtOrBefore(nonEmpty, start);
+            const hit = nonEmpty[idx];
+            if (hit !== undefined && start < hit.end) {
+                warnings.push(
+                    `Skipped overlapping patch from "${patch.ruleId}" at [${start}, ${end}) because it collides with "${hit.ruleId}".`,
+                );
+                continue;
+            }
+            const order = accepted.length;
+            accepted.push(patch);
+            if (!zeroPointOffsets.has(start)) {
+                zeroPointOffsets.add(start);
+                const entry: AcceptedPoint = { offset: start, ruleId: patch.ruleId, order };
+                const lastPt = zeroPoints.at(-1);
+                if (lastPt === undefined || start > lastPt.offset) {
+                    zeroPoints.push(entry);
+                } else {
+                    zeroPoints.splice(findFirstPointAtOrAfter(zeroPoints, start), 0, entry);
+                }
+            }
+            continue;
+        }
+
+        let earliestCollision: { readonly ruleId: string; readonly order: number } | undefined;
+
+        const lastSpan = nonEmpty.at(-1);
+        const spanInsertIdx =
+            lastSpan === undefined || lastSpan.end <= start
+                ? nonEmpty.length
+                : findFirstSpanEndingAfter(nonEmpty, start);
+
+        for (let i = spanInsertIdx; i < nonEmpty.length; i++) {
+            const other = nonEmpty[i];
+            if (other === undefined || other.start >= end) {
+                break;
+            }
+            if (earliestCollision === undefined || other.order < earliestCollision.order) {
+                earliestCollision = other;
+            }
+        }
+
+        if (zeroPoints.length > 0) {
+            const ptStartIdx = findFirstPointAtOrAfter(zeroPoints, start);
+            for (let j = ptStartIdx; j < zeroPoints.length; j++) {
+                const pt = zeroPoints[j];
+                if (pt === undefined || pt.offset >= end) {
+                    break;
+                }
+                if (earliestCollision === undefined || pt.order < earliestCollision.order) {
+                    earliestCollision = pt;
+                }
+            }
+        }
+
+        if (earliestCollision !== undefined) {
             warnings.push(
-                `Skipped overlapping patch from "${patch.ruleId}" at [${start}, ${end}) because it collides with "${collision.ruleId}".`,
+                `Skipped overlapping patch from "${patch.ruleId}" at [${start}, ${end}) because it collides with "${earliestCollision.ruleId}".`,
             );
             continue;
         }
 
+        const order = accepted.length;
         accepted.push(patch);
+        const entry: AcceptedSpan = { start, end, ruleId: patch.ruleId, order };
+        if (spanInsertIdx === nonEmpty.length) {
+            nonEmpty.push(entry);
+        } else {
+            nonEmpty.splice(spanInsertIdx, 0, entry);
+        }
     }
 
     return { accepted, warnings };

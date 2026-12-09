@@ -73,6 +73,8 @@ export interface LintFixContext {
     readonly errors: readonly LintError[];
     /** 当前规则解析后的配置选项。 */
     readonly options: RuleOptions;
+    /** 若规则声明了 `parseOptions`，由配置解析阶段预解析并校验的选项结果。 */
+    readonly parsedOptions?: unknown;
 }
 
 /** 传给 AST 阶段规则的执行上下文。 */
@@ -81,6 +83,8 @@ export interface AstRuleContext {
     readonly root: Token;
     /** 当前规则解析后的配置选项。 */
     readonly options: RuleOptions;
+    /** 若规则声明了 `parseOptions`，由配置解析阶段预解析并校验的选项结果。 */
+    readonly parsedOptions?: unknown;
     /**
      * 本次 AST 阶段运行内局部共享的文末元数据节点集合（如分类与显式配置的跨语言链接），
      * 供块重排与空行整理规则协作，避免对同一缝隙来回改写。
@@ -91,12 +95,16 @@ export interface AstRuleContext {
 /** 将上游 `LintError.fix` 转换为文本补丁的 `lint-fix` 规则。 */
 export interface LintFixRule<TId extends string = string> {
     readonly meta: RuleMeta<TId> & { readonly phase: 'lint-fix' };
+    /** 可选的规则选项预解析与校验钩子，在配置解析阶段即执行。 */
+    parseOptions?(options: RuleOptions): unknown;
     fix(context: LintFixContext): TextPatch[];
 }
 
 /** 原地修改 AST 节点的 `ast-fix` 或 `ast-format` 规则。 */
 export interface AstRule<TId extends string = string> {
     readonly meta: RuleMeta<TId> & { readonly phase: 'ast-fix' | 'ast-format' };
+    /** 可选的规则选项预解析与校验钩子，在配置解析阶段即执行。 */
+    parseOptions?(options: RuleOptions): unknown;
     /** 原地执行 AST 改写，返回是否实际修改了 AST。 */
     run(context: AstRuleContext): boolean;
 }
@@ -108,6 +116,7 @@ export type Rule = LintFixRule | AstRule;
 export interface EnabledRule {
     readonly rule: Rule;
     readonly options: RuleOptions;
+    readonly parsedOptions?: unknown;
 }
 
 /** `lint-fix` 阶段已启用规则条目。 */
