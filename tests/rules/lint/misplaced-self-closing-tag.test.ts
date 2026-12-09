@@ -1,5 +1,6 @@
+import Parser from 'wikiparser-node';
 import { describe, expect, it } from 'vitest';
-import { tidy } from '../../../src/index.js';
+import { tidy, tidyAst } from '../../../src/index.js';
 import { misplacedSelfClosingTag } from '../../../src/rules/lint/misplaced-self-closing-tag.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
 
@@ -33,6 +34,8 @@ runRuleTests(misplacedSelfClosingTag, {
         '<poem><small>文本<small/></poem>',
         '<math><small>文本<small/></math>',
         '<!-- <small>文本<small/> -->',
+        // 嵌入控制标签容器内部跳过（非嵌入模式下 `<includeonly>` 形成 `include` 容器）。
+        '<includeonly><small>文本<small/></includeonly>',
     ],
     invalid: [
         {
@@ -85,5 +88,20 @@ describe('lint/misplaced-self-closing-tag default safety', () => {
         });
         expect(result.code).toBe('<small>文本</small>');
         expect(result.changed).toBe(true);
+    });
+
+    it('skips include/onlyinclude containers in include-mode tidyAst', () => {
+        for (const input of [
+            '<noinclude><small>文本<small/></noinclude>',
+            '<onlyinclude><small>文本<small/></onlyinclude>',
+        ]) {
+            const root = Parser.parse(input, true);
+            const result = tidyAst(root, {
+                rules: { 'lint/misplaced-self-closing-tag': 'on' },
+            });
+            expect(result.code).toBe(input);
+            expect(result.changed).toBe(false);
+            expect(result.appliedRules).toEqual([]);
+        }
     });
 });

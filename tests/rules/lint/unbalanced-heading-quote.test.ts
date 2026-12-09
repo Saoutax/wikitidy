@@ -11,6 +11,11 @@ runRuleTests(unbalancedHeadingQuote, {
         "== '' Title ==",
         // 受保护上下文保持原样。
         "<nowiki>== Title '' ==</nowiki>",
+        "<pre>== Title '' ==</pre>",
+        '<pre format="wikitext">\n== Title \'\' ==\n</pre>',
+        "<syntaxhighlight>== Title '' ==</syntaxhighlight>",
+        "<poem>\n== Title '' ==\n</poem>",
+        "<math>== Title '' ==</math>",
         "<!-- == Title '' == -->",
     ],
     invalid: [

@@ -56,6 +56,8 @@ export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
                 const second = tidy(result.code, config);
                 expect(second.code).toBe(testCase.input);
                 expect(second.changed).toBe(false);
+                expect(second.appliedRules).toEqual([]);
+                expect(second.warnings).toEqual([]);
             });
         }
 
@@ -65,12 +67,15 @@ export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
                 const config = optionsFor(rule, options);
                 const first = tidy(input, config);
                 expect(first.code).toBe(output);
+                expect(first.changed).toBe(true);
                 expect(first.appliedRules).toEqual([rule.meta.id]);
                 expect(first.warnings).toEqual(expectedWarnings);
 
                 const second = tidy(first.code, config);
                 expect(second.code).toBe(first.code);
                 expect(second.changed).toBe(false);
+                expect(second.appliedRules).toEqual([]);
+                expect(second.warnings).toEqual([]);
             });
         }
     });

@@ -11,11 +11,17 @@ runRuleTests(inlineTablePipe, {
         // 受保护上下文保持原样。
         '<nowiki>{|\n| a\nb || c\n|}</nowiki>',
         '<pre>{|\n| a\nb || c\n|}</pre>',
+        '<pre format="wikitext">{|\n| a\nb || c\n|}</pre>',
         '<syntaxhighlight>{|\n| a\nb || c\n|}</syntaxhighlight>',
+        '<poem>{|\n| a\nb || c\n|}</poem>',
         '<math>{|a || b|}</math>',
         '<!-- {|\n| a\nb || c\n|} -->',
     ],
-    invalid: [{ input: '{|\n| a\nb || c\n|}', output: '{|\n| a\nb \n| c\n|}' }],
+    invalid: [
+        { input: '{|\n| a\nb || c\n|}', output: '{|\n| a\nb \n| c\n|}' },
+        { input: '{|\n! a\nb || c\n|}', output: '{|\n! a\nb \n! c\n|}' },
+        { input: '{|\n|+ a\nb || c\n|}', output: '{|\n|+ a\nb \n|+ c\n|}' },
+    ],
 });
 
 describe('lint/inline-table-pipe default safety', () => {

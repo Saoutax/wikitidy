@@ -11,7 +11,9 @@ runRuleTests(unescapedQueryEqual, {
         // 受保护上下文保持原样。
         '<nowiki>{{cite web|https://example.com?a=1}}</nowiki>',
         '<pre>{{cite web|https://example.com?a=1}}</pre>',
+        '<pre format="wikitext">{{cite web|https://example.com?a=1}}</pre>',
         '<syntaxhighlight>{{cite web|https://example.com?a=1}}</syntaxhighlight>',
+        '<poem>{{cite web|https://example.com?a=1}}</poem>',
         '<math>{{cite web|https://example.com?a=1}}</math>',
         '<!-- {{cite web|https://example.com?a=1}} -->',
     ],

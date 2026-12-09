@@ -18,7 +18,9 @@ runRuleTests(wikilinkInExtlink, {
         '<nowiki>[https://example.com [[Foo]]]</nowiki>',
         '<!-- [https://example.com [[Foo]]] -->',
         '<pre>[https://example.com [[Foo|bar]]]</pre>',
+        '<pre format="wikitext">[https://example.com [[Foo|bar]]]</pre>',
         '<syntaxhighlight>[https://example.com [[Foo|bar]]]</syntaxhighlight>',
+        '<poem>[https://example.com [[Foo|bar]]]</poem>',
         '<math>[https://example.com [[Foo|bar]]]</math>',
     ],
     invalid: [

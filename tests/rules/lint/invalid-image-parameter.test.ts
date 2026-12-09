@@ -10,7 +10,9 @@ runRuleTests(invalidImageParameter, {
         // 受保护上下文保持原样。
         '<nowiki>[[File:Example.png|frame|100px]]</nowiki>',
         '<pre>[[File:Example.png|frame|100px]]</pre>',
+        '<pre format="wikitext">[[File:Example.png|frame|100px]]</pre>',
         '<syntaxhighlight>[[File:Example.png|frame|100px]]</syntaxhighlight>',
+        '<poem>[[File:Example.png|frame|100px]]</poem>',
         '<math>[[File:Example.png|frame|100px]]</math>',
         '<!-- [[File:Example.png|frame|100px]] -->',
     ],

@@ -18,7 +18,9 @@ runRuleTests(selfClosingEndTag, {
         // 受保护上下文保持原样。
         '<nowiki></b/></nowiki>',
         '<pre></b/></pre>',
+        '<pre format="wikitext"></b/></pre>',
         '<syntaxhighlight></b/></syntaxhighlight>',
+        '<poem></b/></poem>',
         '<math></b/></math>',
         '<!-- </b/> -->',
     ],

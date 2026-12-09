@@ -3,9 +3,9 @@ import Parser from 'wikiparser-node';
 import type { TidyOptions } from '../../src/index.js';
 import { createTidier, tidy, tidyAst } from '../../src/index.js';
 import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
-import { runAstPhase } from '../../src/core/engine.js';
+import { runAstPhase, runTidy } from '../../src/core/engine.js';
 import { applyPatches, selectPatches } from '../../src/core/patch.js';
-import type { AstRule } from '../../src/core/types.js';
+import type { AstRule, LintFixRule } from '../../src/core/types.js';
 
 const makeAstRule = (
     id: string,
@@ -411,6 +411,40 @@ describe('patch handling', () => {
                 { range: [3, 7], text: 'b' },
             ]),
         ).toThrow(RangeError);
+    });
+    it('surfaces overlapping and out-of-range lint-fix warnings end-to-end through runTidy', () => {
+        const makeLintRule = (id: string, fix: LintFixRule['fix']): LintFixRule => ({
+            meta: {
+                id,
+                category: 'lint',
+                safety: 'safe',
+                phase: 'lint-fix',
+                defaultEnabled: true,
+            },
+            fix,
+        });
+
+        const ruleA = makeLintRule('fake/a', () => [{ range: [0, 3], text: 'X' }]);
+        const ruleB = makeLintRule('fake/b', () => [
+            { range: [2, 5], text: 'Y' },
+            { range: [0, 99], text: 'Z' },
+        ]);
+
+        const result = runTidy(
+            [
+                { rule: ruleA, options: {} },
+                { rule: ruleB, options: {} },
+            ],
+            'abcdef',
+        );
+
+        expect(result.code).toBe('Xdef');
+        expect(result.changed).toBe(true);
+        expect(result.appliedRules).toEqual(['fake/a']);
+        expect(result.warnings).toHaveLength(2);
+        expect(result.warnings[0]).toContain('fake/b');
+        expect(result.warnings[0]).toContain('fake/a');
+        expect(result.warnings[1]).toContain('[0, 99)');
     });
 });
 

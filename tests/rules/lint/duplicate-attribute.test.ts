@@ -9,7 +9,9 @@ runRuleTests(duplicateAttribute, {
         // 受保护上下文保持原样。
         '<nowiki><span id="a" id="a">x</span></nowiki>',
         '<pre><span id="a" id="a">x</span></pre>',
+        '<pre format="wikitext"><span id="a" id="a">x</span></pre>',
         '<syntaxhighlight><span id="a" id="a">x</span></syntaxhighlight>',
+        '<poem><span id="a" id="a">x</span></poem>',
         '<math><span id="a" id="a">x</span></math>',
         '<!-- <span id="a" id="a">x</span> -->',
     ],

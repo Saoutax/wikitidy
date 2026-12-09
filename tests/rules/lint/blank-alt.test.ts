@@ -10,7 +10,9 @@ runRuleTests(blankAlt, {
         // 受保护上下文保持原样。
         '<nowiki>[[File:Example.png|alt=]]</nowiki>',
         '<pre>[[File:Example.png|alt=]]</pre>',
+        '<pre format="wikitext">[[File:Example.png|alt=]]</pre>',
         '<syntaxhighlight>[[File:Example.png|alt=]]</syntaxhighlight>',
+        '<poem>[[File:Example.png|alt=]]</poem>',
         '<math>[[File:Example.png|alt=]]</math>',
         '<!-- [[File:Example.png|alt=]] -->',
     ],

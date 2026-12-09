@@ -15,6 +15,7 @@ runRuleTests(listMarkerSpace, {
         '#\n# 下一项',
         '<nowiki>*无空格</nowiki>',
         '<pre>*无空格</pre>',
+        '<poem>\n*无空格\n</poem>',
         '<!-- *无空格 -->',
         '{{模板|*无空格}}',
         '{{模板|\n*无空格\n}}',
@@ -57,6 +58,11 @@ runRuleTests(listMarkerSpace, {
         {
             input: ';  术语 :   定义',
             output: '; 术语 : 定义',
+        },
+        // `dd` 后的 `list-range` 以非文本节点开头时通过 `insertAt(' ', 0)` 补单空格。
+        {
+            input: ';t:<b>d</b>',
+            output: '; t: <b>d</b>',
         },
         {
             input: '*项目\n;术语:定义',

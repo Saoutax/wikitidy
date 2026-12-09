@@ -160,6 +160,36 @@ describe('multi-rule interaction and conflict regression', () => {
         expect(tidyIdempotently('[[Category:A]]*item [[Category:B]]', opts)).toBe(
             '[[Category:A]]*item\n\n[[Category:B]]',
         );
+        // 混合行首移除分类后会露出模板等非文本节点时，同样在多规则下保守不动并满足幂等。
+        const dupAndTrail: TidyOptions = {
+            categories: { hygiene: 'on' },
+            rules: { 'style/trailing-categories': 'on' },
+        };
+        expect(tidyIdempotently('[[Category:A]] {{stub}}\n[[Category:A|X]]', dupAndTrail)).toBe(
+            '[[Category:A]] {{stub}}\n\n[[Category:A|X]]',
+        );
+    });
+
+    it('preserves <poem> and <pre format="wikitext"> across all safe style, lint and hygiene rules', () => {
+        const allSafe: TidyOptions = {
+            categories: { style: 'on', lint: 'on', hygiene: 'on' },
+            rules: {
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+                'style/void-tag-style': 'on',
+            },
+        };
+        const protectedInput = [
+            '<poem>',
+            'a [https://example.com   b] [[c|c]] [[Category:Foo#bar]] </b/>  ',
+            '</poem>',
+            '<pre format="wikitext">',
+            '==Title==',
+            '[[a|a]] [https://example.com   b] [[Category:Foo#bar]] </b/>  ',
+            '</pre>',
+        ].join('\n');
+
+        expect(tidyIdempotently(protectedInput, allSafe)).toBe(protectedInput);
     });
 
     it('applies lint/unnecessary-url-encoding and lint/useless-fragment together without false overlap', () => {

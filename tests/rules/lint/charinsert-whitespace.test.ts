@@ -9,6 +9,7 @@ runRuleTests(charinsertWhitespace, {
         '<nowiki><charinsert>\n  a  \n  b  \n</charinsert></nowiki>',
         '<pre><charinsert>\n  a  \n  b  \n</charinsert></pre>',
         '<syntaxhighlight><charinsert>\n  a  \n  b  \n</charinsert></syntaxhighlight>',
+        '<poem><charinsert>\n  a  \n  b  \n</charinsert></poem>',
         '<math><charinsert>\n  a  \n  b  \n</charinsert></math>',
         '<!-- <charinsert>\n  a  \n  b  \n</charinsert> -->',
     ],

@@ -11,7 +11,9 @@ runRuleTests(unnecessaryUrlEncoding, {
         // 受保护上下文保持原样。
         '<nowiki>[[Foo%20Bar]]</nowiki>',
         '<pre>[[Foo%20Bar]]</pre>',
+        '<pre format="wikitext">[[Foo%20Bar]]</pre>',
         '<syntaxhighlight>[[Foo%20Bar]]</syntaxhighlight>',
+        '<poem>[[Foo%20Bar]]</poem>',
         '<math>[[Foo%20Bar]]</math>',
         '<!-- [[Foo%20Bar]] -->',
     ],
