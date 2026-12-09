@@ -1,5 +1,6 @@
 import type { RuleIdOf, RuleOptionsOf } from '../core/define-rule.js';
 import { duplicateCategory } from './hygiene/duplicate-category.js';
+import { redundantHeadingBold } from './hygiene/redundant-heading-bold.js';
 import { redundantLinkPipe } from './hygiene/redundant-link-pipe.js';
 import { blankAlt } from './lint/blank-alt.js';
 import { charinsertWhitespace } from './lint/charinsert-whitespace.js';
@@ -45,6 +46,7 @@ export const rules = [
     uselessFragment,
     wikilinkInExtlink,
     duplicateCategory,
+    redundantHeadingBold,
     redundantLinkPipe,
     extlinkSpace,
     headingBlankLines,

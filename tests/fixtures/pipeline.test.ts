@@ -264,10 +264,93 @@ describe('multi-rule interaction and conflict regression', () => {
         });
     });
 
+    it('chains hygiene/redundant-heading-bold with hygiene/redundant-link-pipe, lint fixes and style/heading-space', () => {
+        const boldAndPipe: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'on' },
+            rules: { 'hygiene/redundant-heading-bold': 'on' },
+        };
+        const firstPipe = tidy("== [[示例|'''示例''']] ==", boldAndPipe);
+        expect(firstPipe).toEqual({
+            code: '== [[示例]] ==',
+            changed: true,
+            appliedRules: ['hygiene/redundant-heading-bold', 'hygiene/redundant-link-pipe'],
+            warnings: [],
+        });
+        expect(tidy(firstPipe.code, boldAndPipe)).toEqual({
+            code: '== [[示例]] ==',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // 紧邻等号与标题内部多余空白在 style/heading-space 的 always / never 模式下均单遍幂等
+        expect(
+            tidyIdempotently("=='''=标题='''==", {
+                rules: {
+                    'hygiene/redundant-heading-bold': 'on',
+                    'style/heading-space': ['on', { spacing: 'always' }],
+                },
+            }),
+        ).toBe('== =标题= ==');
+        expect(
+            tidyIdempotently("=='''=标题='''==", {
+                rules: {
+                    'hygiene/redundant-heading-bold': 'on',
+                    'style/heading-space': ['on', { spacing: 'never' }],
+                },
+            }),
+        ).toBe('== =标题= ==');
+        expect(
+            tidyIdempotently("== ''' 标题 ''' ==", {
+                rules: {
+                    'hygiene/redundant-heading-bold': 'on',
+                    'style/heading-space': 'on',
+                },
+            }),
+        ).toBe('== 标题 ==');
+
+        // 与 lint-fix 规则联动：先修复错误闭合标签或孤立引号，再移除冗余加粗并收口空格
+        expect(
+            tidyIdempotently('== <b>标题</b/> ==', {
+                categories: { lint: 'on' },
+                rules: { 'hygiene/redundant-heading-bold': 'on' },
+            }),
+        ).toBe('== 标题 ==');
+        expect(
+            tidyIdempotently("== <b>标题</b> '' ==", {
+                rules: {
+                    'lint/unbalanced-heading-quote': 'on',
+                    'hygiene/redundant-heading-bold': 'on',
+                    'style/heading-space': 'on',
+                },
+            }),
+        ).toBe('== 标题 ==');
+
+        // 标题内同时含 ''' 与末尾孤立 '' 时，两条 unsafe 规则在两遍内收敛至稳定结果
+        const quoteCombo: TidyOptions = {
+            rules: {
+                'lint/unbalanced-heading-quote': 'on',
+                'hygiene/redundant-heading-bold': 'on',
+                'style/heading-space': 'on',
+            },
+        };
+        const pass1 = tidy("== '''标题''' '' ==", quoteCombo);
+        expect(pass1.code).toBe("== 标题 '' ==");
+        const pass2 = tidy(pass1.code, quoteCombo);
+        expect(pass2.code).toBe('== 标题 ==');
+        expect(tidy(pass2.code, quoteCombo)).toEqual({
+            code: '== 标题 ==',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('produces identical idempotent output between tidy() and tidyAst() with all AST rules enabled', () => {
         const opts: TidyOptions = {
             categories: { style: 'on', hygiene: 'on' },
             rules: {
+                'hygiene/redundant-heading-bold': 'on',
                 'lint/misplaced-self-closing-tag': 'on',
                 'style/heading-blank-lines': 'on',
                 'style/trailing-categories': 'on',
@@ -275,12 +358,12 @@ describe('multi-rule interaction and conflict regression', () => {
             },
         };
         const input = [
-            '==标题==   ',
+            "=='''标题'''==   ",
             '段落 [[Foo|Foo]] 与 [https://example.com   <BR/>] 和 <small>x<small/>   ',
             '*项目1   ',
             ';术语:定义   ',
             '[[Category:A]]   ',
-            '==标题2==   ',
+            "==[[标题2|'''标题2''']]==   ",
             '\t',
             '第二段   ',
         ].join('\n');
@@ -291,7 +374,7 @@ describe('multi-rule interaction and conflict regression', () => {
             '* 项目1',
             '; 术语: 定义',
             '',
-            '== 标题2 ==',
+            '== [[标题2]] ==',
             '第二段',
             '',
             '[[Category:A]]',
