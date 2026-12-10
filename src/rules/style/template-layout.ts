@@ -5,11 +5,23 @@ import {
     isAsciiWhitespaceOnly,
     isHorizontalWhitespaceOnly,
     isProtectedContentNode,
-    TEMPLATE_NS,
     walkTokens,
 } from '../../utils/ast.js';
 import { countCodePoints, getEastAsianDisplayWidth } from '../../utils/display-width.js';
 import { readBooleanOption, readEnumOption, readIntOption } from '../../utils/options.js';
+import type {
+    CompiledTemplateFilter,
+    ParsedTemplateMatcherList,
+    TemplateMatcher,
+} from '../../utils/template.js';
+import {
+    compileTemplateFilter,
+    isTemplateAllowed,
+    normalizeTemplateTitle,
+    readTemplateMatcherList,
+} from '../../utils/template.js';
+
+export type { TemplateMatcher } from '../../utils/template.js';
 
 const RULE_ID = 'style/template-layout';
 const STYLE_VALUES = ['spaced', 'aligned', 'compact'] as const;
@@ -20,9 +32,6 @@ export type TemplateLayoutStyle = (typeof STYLE_VALUES)[number];
 
 /** 对齐模式下参数键名宽度的计算口径。 */
 export type TemplateKeyWidthMode = (typeof KEY_WIDTH_MODE_VALUES)[number];
-
-/** 模板名称匹配器：支持按当前站点规范化比对的字符串或正则表达式。 */
-export type TemplateMatcher = string | RegExp;
 
 /** `style/template-layout` 规则的配置选项。 */
 export interface TemplateLayoutOptions {
@@ -91,10 +100,8 @@ interface ResolvedOptions {
     readonly minParams: number;
     readonly style: TemplateLayoutStyle;
     readonly keyWidthMode: TemplateKeyWidthMode;
-    readonly includeStrings: readonly string[];
-    readonly includeRegexes: readonly RegExp[];
-    readonly excludeStrings: readonly string[];
-    readonly excludeRegexes: readonly RegExp[];
+    readonly include: ParsedTemplateMatcherList;
+    readonly exclude: ParsedTemplateMatcherList;
     readonly customSeparators: readonly string[];
     readonly templateCustomSeparators: ReadonlyArray<readonly [string, readonly string[]]>;
     readonly allowAnonymous: boolean;
@@ -163,44 +170,6 @@ const TRAILING_WS_OR_NL = /[ \t\n]+$/u;
 const LEADING_HORIZONTAL_WS = /^[ \t]+/u;
 const TRAILING_NL_AND_INDENT = /\n[ \t]*$/u;
 const HAS_WHITESPACE = /\s/u;
-
-const isRegExp = (value: unknown): value is RegExp =>
-    Object.prototype.toString.call(value) === '[object RegExp]';
-
-const toStatelessRegExp = (pattern: RegExp): RegExp =>
-    new RegExp(pattern.source, pattern.flags.replaceAll('g', '').replaceAll('y', ''));
-
-const readMatcherList = (
-    value: unknown,
-    field: 'include' | 'exclude',
-): { readonly strings: readonly string[]; readonly regexes: readonly RegExp[] } => {
-    if (value === undefined) {
-        return { strings: [], regexes: [] };
-    }
-    if (!Array.isArray(value)) {
-        throw new TypeError(`Invalid "${field}" option for ${RULE_ID}: ${JSON.stringify(value)}`);
-    }
-    const strings: string[] = [];
-    const regexes: RegExp[] = [];
-    for (const item of value) {
-        if (typeof item === 'string') {
-            const trimmed = item.trim();
-            if (trimmed.length === 0) {
-                throw new TypeError(
-                    `Invalid "${field}" entry for ${RULE_ID}: ${JSON.stringify(item)}`,
-                );
-            }
-            strings.push(trimmed);
-            continue;
-        }
-        if (isRegExp(item)) {
-            regexes.push(toStatelessRegExp(item));
-            continue;
-        }
-        throw new TypeError(`Invalid "${field}" entry for ${RULE_ID}: ${JSON.stringify(item)}`);
-    }
-    return { strings, regexes };
-};
 
 const validateCustomSeparator = (value: unknown, field: string): string => {
     if (typeof value !== 'string' || value.length === 0 || HAS_WHITESPACE.test(value)) {
@@ -271,8 +240,8 @@ const readTemplateCustomSeparators = (
 const parseOptions = (options: RuleOptions): ResolvedOptions => {
     const style = readEnumOption(options.style, 'style', RULE_ID, STYLE_VALUES, 'spaced');
     const defaultSpace = style === 'compact' ? 0 : 1;
-    const include = readMatcherList(options.include, 'include');
-    const exclude = readMatcherList(options.exclude, 'exclude');
+    const include = readTemplateMatcherList(options.include, 'include', RULE_ID);
+    const exclude = readTemplateMatcherList(options.exclude, 'exclude', RULE_ID);
 
     return {
         minParams: readIntOption(options.minParams, 'minParams', RULE_ID, 1, 6),
@@ -284,10 +253,8 @@ const parseOptions = (options: RuleOptions): ResolvedOptions => {
             KEY_WIDTH_MODE_VALUES,
             'east-asian',
         ),
-        includeStrings: include.strings,
-        includeRegexes: include.regexes,
-        excludeStrings: exclude.strings,
-        excludeRegexes: exclude.regexes,
+        include,
+        exclude,
         customSeparators: readCustomSeparators(options.customSeparators),
         templateCustomSeparators: readTemplateCustomSeparators(options.templateCustomSeparators),
         allowAnonymous: readBooleanOption(options.allowAnonymous, 'allowAnonymous', RULE_ID, false),
@@ -315,39 +282,6 @@ const parseOptions = (options: RuleOptions): ResolvedOptions => {
         ),
         closingNewline: readBooleanOption(options.closingNewline, 'closingNewline', RULE_ID, true),
     };
-};
-
-const normalizeTemplateTitle = (root: Token, rawName: string): string => {
-    const title = root.normalizeTitle(rawName, TEMPLATE_NS, { temporary: true });
-    return title.valid ? title.title : rawName;
-};
-
-const getRegexCandidates = (root: Token, templateName: string): readonly string[] => {
-    const title = root.normalizeTitle(templateName, TEMPLATE_NS, { temporary: true });
-    if (title.valid && title.ns === TEMPLATE_NS) {
-        const underscored = title.main.replaceAll(' ', '_');
-        return underscored === title.main
-            ? [title.main, templateName]
-            : [title.main, underscored, templateName];
-    }
-    const spaced = templateName.replaceAll('_', ' ');
-    return spaced === templateName ? [templateName] : [templateName, spaced];
-};
-
-const matchesAnyMatcher = (
-    root: Token,
-    templateName: string,
-    strings: ReadonlySet<string>,
-    regexes: readonly RegExp[],
-): boolean => {
-    if (strings.has(templateName)) {
-        return true;
-    }
-    if (regexes.length === 0) {
-        return false;
-    }
-    const candidates = getRegexCandidates(root, templateName);
-    return regexes.some((re) => candidates.some((candidate) => re.test(candidate)));
 };
 
 const measureKeyWidth = (keyTrimmed: string, mode: TemplateKeyWidthMode): number =>
@@ -776,23 +710,17 @@ const formatAnonymousParam = (param: ParamToken, expectedTail: string): boolean 
 };
 
 interface NormalizedTemplateFilters {
-    readonly includeStrings: ReadonlySet<string>;
-    readonly excludeStrings: ReadonlySet<string>;
+    readonly templateFilter: CompiledTemplateFilter;
     readonly templateCustomSepMap: ReadonlyMap<string, readonly string[]>;
 }
 
 const buildNormalizedFilters = (root: Token, opts: ResolvedOptions): NormalizedTemplateFilters => {
-    const includeStrings = new Set(
-        opts.includeStrings.map((name) => normalizeTemplateTitle(root, name)),
-    );
-    const excludeStrings = new Set(
-        opts.excludeStrings.map((name) => normalizeTemplateTitle(root, name)),
-    );
+    const templateFilter = compileTemplateFilter(root, opts.include, opts.exclude);
     const templateCustomSepMap = new Map<string, readonly string[]>();
     for (const [name, seps] of opts.templateCustomSeparators) {
         templateCustomSepMap.set(normalizeTemplateTitle(root, name), seps);
     }
-    return { includeStrings, excludeStrings, templateCustomSepMap };
+    return { templateFilter, templateCustomSepMap };
 };
 
 /**
@@ -823,8 +751,6 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
     parseOptions: (options): unknown => parseOptions(options),
     run({ root, options, parsedOptions }): boolean {
         const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
-        const hasIncludeFilter = opts.includeStrings.length > 0 || opts.includeRegexes.length > 0;
-        const hasExcludeFilter = opts.excludeStrings.length > 0 || opts.excludeRegexes.length > 0;
         let filters: NormalizedTemplateFilters | undefined;
 
         let changed = false;
@@ -852,19 +778,11 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
             }
 
             filters ??= buildNormalizedFilters(root, opts);
-            const { includeStrings, excludeStrings, templateCustomSepMap } = filters;
+            const { templateFilter, templateCustomSepMap } = filters;
 
             const templateName = token.name;
-            if (
-                hasIncludeFilter &&
-                !matchesAnyMatcher(root, templateName, includeStrings, opts.includeRegexes)
-            ) {
-                return true;
-            }
-            if (
-                hasExcludeFilter &&
-                matchesAnyMatcher(root, templateName, excludeStrings, opts.excludeRegexes)
-            ) {
+            if (!isTemplateAllowed(root, templateName, templateFilter)) {
+                // 跳过当前模板，但继续遍历其参数中的嵌套子模板。
                 return true;
             }
 

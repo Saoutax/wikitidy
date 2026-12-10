@@ -65,6 +65,11 @@ export type {
     TemplateMatcher,
 } from './rules/style/template-layout.js';
 export type {
+    TemplateNameFirstLetter,
+    TemplateNameOptions,
+    TemplateNameSeparator,
+} from './rules/style/template-name.js';
+export type {
     CategoryStyle,
     TrailingCategoriesOptions,
 } from './rules/style/trailing-categories.js';

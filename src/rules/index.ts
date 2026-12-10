@@ -22,6 +22,7 @@ import { headingBlankLines } from './style/heading-blank-lines.js';
 import { headingSpace } from './style/heading-space.js';
 import { listMarkerSpace } from './style/list-marker-space.js';
 import { templateLayout } from './style/template-layout.js';
+import { templateName } from './style/template-name.js';
 import { trailingCategories } from './style/trailing-categories.js';
 import { trailingWhitespace } from './style/trailing-whitespace.js';
 import { voidTagStyle } from './style/void-tag-style.js';
@@ -56,6 +57,7 @@ export const rules = [
     headingSpace,
     listMarkerSpace,
     templateLayout,
+    templateName,
     trailingCategories,
     trailingWhitespace,
     voidTagStyle,

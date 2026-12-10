@@ -547,4 +547,59 @@ describe('multi-rule interaction and conflict regression', () => {
         const customExpected = ['{{Infobox', '|a<br> :: 1', '|long  :: 2', '}}'].join('\n');
         expect(tidyIdempotently('{{Infobox|a<br/>::1|long::2}}', customOpts)).toBe(customExpected);
     });
+
+    it('chains lint/self-closing-end-tag, hygiene/redundant-template-prefix, style/template-name and style/template-layout in a single pass', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'on', lint: 'off', hygiene: 'on' },
+            rules: {
+                'lint/self-closing-end-tag': 'on',
+                'hygiene/redundant-template-prefix': 'on',
+                'style/template-name': 'on',
+                'style/template-layout': ['on', { minParams: 2, style: 'aligned', pipeIndent: 2 }],
+            },
+        };
+
+        const input = '{{ Template:infobox_person |name=<b>Alice</b/>|bio=Writer}}';
+        const expected = [
+            '{{Infobox person',
+            '  |name = <b>Alice</b>',
+            '  |bio  = Writer',
+            '}}',
+        ].join('\n');
+
+        const first = tidy(input, opts);
+        expect(first).toEqual({
+            code: expected,
+            changed: true,
+            appliedRules: [
+                'lint/self-closing-end-tag',
+                'hygiene/redundant-template-prefix',
+                'style/template-name',
+                'style/template-layout',
+            ],
+            warnings: [],
+        });
+
+        const second = tidy(first.code, opts);
+        expect(second).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('keeps style/template-name and style/template-layout idempotent with pipeIndent and multiline names', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'style/template-name': 'on',
+                'style/template-layout': ['on', { minParams: 2, pipeIndent: 2 }],
+            },
+        };
+
+        const input = '{{ foo_bar  \n  |a=1\n  |b=2\n}}';
+        const expected = ['{{Foo bar', '  |a = 1', '  |b = 2', '}}'].join('\n');
+        expect(tidyIdempotently(input, opts)).toBe(expected);
+    });
 });

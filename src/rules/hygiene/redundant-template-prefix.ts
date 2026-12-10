@@ -9,6 +9,7 @@ import {
     TEMPLATE_NS,
     walkTokens,
 } from '../../utils/ast.js';
+import { conflictsWithMagicWordOrModifier } from '../../utils/template.js';
 
 const RULE_ID = 'hygiene/redundant-template-prefix';
 
@@ -28,91 +29,7 @@ const ALIAS_CHECK_DEFAULT_NS = 1;
  */
 const PREFIX_PATTERN = /^([ \t\n]*)(?::[ \t\n]*)?([^:\n]+?)[ \t\n]*:([ \t]*)/u;
 
-/** 清理引用修饰符中夹杂的 HTML 注释。 */
-const HTML_COMMENT_PATTERN = /<!--[\s\S]*?(?:-->|$)/gu;
-
-/** 匹配可能触发解析器函数的首个半角或全角冒号。 */
-const MAGIC_WORD_COLON = /[:：]/u;
-
 type AstText = Extract<AstChild, { readonly type: 'text' }>;
-
-/**
- * 依据当前解析配置查找魔术字或解析器函数的规范名（canonical name）。
- */
-const getCanonicalMagicWord = (
-    name: string,
-    parserFunction: Config['parserFunction'],
-): string | undefined => {
-    const [insensitive, sensitive] = parserFunction;
-    if (Object.hasOwn(sensitive, name)) {
-        return sensitive[name];
-    }
-    const lower = name.toLowerCase();
-    if (Object.hasOwn(insensitive, lower)) {
-        return insensitive[lower];
-    }
-    return undefined;
-};
-
-/**
- * 判断模板原修饰符是否属于 `raw` 类别（如 `msg:`、`raw:` 及其站点本地化别名）。
- */
-const isRawTransclusionModifier = (modifier: string, rawModifiers: readonly string[]): boolean => {
-    if (modifier.length === 0) {
-        return false;
-    }
-    const cleaned = modifier.replaceAll(HTML_COMMENT_PATTERN, '').trim();
-    if (!cleaned.endsWith(':')) {
-        return false;
-    }
-    const keyword = cleaned.slice(0, -1).toLowerCase();
-    return rawModifiers.includes(keyword);
-};
-
-/**
- * 判断剥离前缀后的剩余模板名是否会触发引用修饰符、解析器函数或魔术字变量。
- */
-const conflictsWithMagicWordOrModifier = (
-    remainingEffective: string,
-    modifier: string,
-    config: Config,
-): boolean => {
-    const { parserFunction, variable, functionHook } = config;
-    const [, , rawModifiers, substModifiers] = parserFunction;
-
-    const asciiColonIndex = remainingEffective.indexOf(':');
-    if (asciiColonIndex !== -1) {
-        const modKeyword = remainingEffective.slice(0, asciiColonIndex).trim().toLowerCase();
-        if (rawModifiers.includes(modKeyword) || substModifiers.includes(modKeyword)) {
-            return true;
-        }
-    }
-
-    const colonIndex = remainingEffective.search(MAGIC_WORD_COLON);
-    if (colonIndex !== -1) {
-        const isFullWidth = remainingEffective[colonIndex] === '：';
-        const suffix = isFullWidth ? '：' : '';
-        const beforeColon = remainingEffective.slice(0, colonIndex);
-        const candidates = [beforeColon + suffix, beforeColon.trimEnd() + suffix];
-        for (const candidate of candidates) {
-            const canonical = getCanonicalMagicWord(candidate, parserFunction);
-            if (
-                canonical !== undefined &&
-                (!('functionHook' in config) || functionHook.includes(canonical))
-            ) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    if (isRawTransclusionModifier(modifier, rawModifiers)) {
-        return false;
-    }
-
-    const canonical = getCanonicalMagicWord(remainingEffective, parserFunction);
-    return canonical !== undefined && variable.includes(canonical);
-};
 
 /**
  * 校验给定候选词是否为当前 AST 站点配置下的模板命名空间（`ns === 10`）别名。
