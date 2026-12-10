@@ -49,7 +49,7 @@ export const runAstPhase = (
 const runLintFixPhase = (
     lintFixRules: readonly LintFixEntry[],
     source: string,
-): { root: Token; appliedRules: string[]; warnings: string[] } => {
+): { root: Token; code: string; appliedRules: string[]; warnings: string[] } => {
     const root = Parser.parse(source);
     const rawErrors = root.lint();
     const protectedSpans = rawErrors.length > 0 ? collectProtectedContentSpans(root) : [];
@@ -76,7 +76,7 @@ const runLintFixPhase = (
 
     const { accepted, warnings } = selectPatches(collected, source);
     if (accepted.length === 0) {
-        return { root, appliedRules: [], warnings };
+        return { root, code: source, appliedRules: [], warnings };
     }
 
     const nextSource = applyPatches(source, accepted);
@@ -84,6 +84,7 @@ const runLintFixPhase = (
 
     return {
         root: Parser.parse(nextSource),
+        code: nextSource,
         appliedRules: lintFixRules
             .map(({ rule }) => rule.meta.id)
             .filter((id) => acceptedIds.has(id)),
@@ -110,10 +111,10 @@ export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResul
     const lintFix =
         plan.lintFixRules.length > 0
             ? runLintFixPhase(plan.lintFixRules, cleanInput)
-            : { root: Parser.parse(cleanInput), appliedRules: [], warnings: [] };
+            : { root: Parser.parse(cleanInput), code: cleanInput, appliedRules: [], warnings: [] };
 
     const ast = runAstPhase(plan.astRules, lintFix.root);
-    const code = lintFix.root.toString();
+    const code = ast.appliedRules.length > 0 ? lintFix.root.toString() : lintFix.code;
 
     return {
         code,
@@ -132,9 +133,13 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
         );
     }
 
+    if (plan.astRules.length === 0) {
+        return { code: root.toString(), changed: false, appliedRules: [], warnings };
+    }
+
     const before = root.toString();
     const { appliedRules } = runAstPhase(plan.astRules, root);
-    const code = root.toString();
+    const code = appliedRules.length > 0 ? root.toString() : before;
 
     return { code, changed: code !== before, appliedRules, warnings };
 };

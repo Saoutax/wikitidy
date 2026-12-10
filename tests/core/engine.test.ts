@@ -157,7 +157,17 @@ describe('config resolution', () => {
     });
 
     it('rejects non-string, invalid rule overrides, invalid categories, and non-boolean allowUnsafe', () => {
-        for (const bad of [true, 42, 'yes', 'ON', {}, null, ['on', null], ['on', 123]]) {
+        for (const bad of [
+            true,
+            42,
+            'yes',
+            'ON',
+            {},
+            null,
+            ['on', null],
+            ['on', 123],
+            ['on', { spacing: 'never' }, 'extra'],
+        ]) {
             expect(() =>
                 tidy('== x ==', {
                     rules: { 'style/heading-space': bad } as unknown as TidyOptions['rules'],
@@ -297,6 +307,14 @@ describe('tidyAst', () => {
         expect(result.appliedRules).toEqual([]);
         expect(result.warnings).toHaveLength(1);
         expect(result.warnings[0]).toContain('lint/self-closing-end-tag');
+
+        const lintOnlyResult = tidyAst(Parser.parse('</b/>'), {
+            categories: { style: 'off', lint: 'on' },
+        });
+        expect(lintOnlyResult.code).toBe('</b/>');
+        expect(lintOnlyResult.changed).toBe(false);
+        expect(lintOnlyResult.appliedRules).toEqual([]);
+        expect(lintOnlyResult.warnings).toHaveLength(1);
     });
 });
 
@@ -447,6 +465,42 @@ describe('patch handling', () => {
         expect(result.warnings[0]).toContain('fake/b');
         expect(result.warnings[0]).toContain('fake/a');
         expect(result.warnings[1]).toContain('[0, 99)');
+    });
+
+    it('ignores no-op patches without warning, blocking real patches, or reporting appliedRules', () => {
+        const { accepted, warnings } = selectPatches(
+            [
+                { ruleId: 'noop/empty-insert', range: [2, 2], text: '' },
+                { ruleId: 'noop/identical-replace', range: [0, 3], text: 'abc' },
+                { ruleId: 'real/replace', range: [1, 4], text: 'XYZ' },
+            ],
+            'abcdef',
+        );
+
+        expect(accepted).toEqual([{ ruleId: 'real/replace', range: [1, 4], text: 'XYZ' }]);
+        expect(warnings).toEqual([]);
+        expect(applyPatches('abcdef', accepted)).toBe('aXYZef');
+
+        const noopRule: LintFixRule = {
+            meta: {
+                id: 'fake/noop',
+                category: 'lint',
+                safety: 'safe',
+                phase: 'lint-fix',
+                defaultEnabled: true,
+            },
+            fix: () => [
+                { range: [0, 2], text: 'ab' },
+                { range: [3, 3], text: '' },
+            ],
+        };
+        const result = runTidy([{ rule: noopRule, options: {} }], 'abcdef');
+        expect(result).toEqual({
+            code: 'abcdef',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
     });
 
     it('reports the earliest accepted rule when an unordered patch collides with multiple spans and zero-width points', () => {

@@ -115,7 +115,7 @@ const findFirstPointAtOrAfter = (points: readonly AcceptedPoint[], offset: numbe
 };
 
 /**
- * 校验补丁区间并过滤重叠冲突，被跳过的补丁会记录到 `warnings` 中。
+ * 校验补丁区间并过滤无改动补丁与重叠冲突，越界或冲突补丁会记录到 `warnings` 中。
  *
  * 非零宽区间按半开区间重叠判定；零宽插入 `[p, p)` 若落在非零宽替换 `[s, e)` 的
  * 起点或内部（`s <= p < e`）亦视为冲突。同一偏移上的多个零宽插入均可保留，
@@ -140,6 +140,10 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
             warnings.push(
                 `Ignored patch with out-of-range span [${start}, ${end}) from "${patch.ruleId}".`,
             );
+            continue;
+        }
+
+        if (source.slice(start, end) === patch.text) {
             continue;
         }
 

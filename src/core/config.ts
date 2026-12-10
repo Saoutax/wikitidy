@@ -1,5 +1,6 @@
 import type { RuleOptionsMap } from '../rules/index.js';
 import { rules as defaultRules } from '../rules/index.js';
+import { isPlainObject } from '../utils/options.js';
 import type {
     EnabledRule,
     Rule,
@@ -48,9 +49,6 @@ const readCategorySwitch = (category: RuleCategory, value: unknown): RuleSwitch 
     }
     throw new RangeError(`Invalid category switch for "${category}": ${JSON.stringify(value)}`);
 };
-
-const isPlainObject = (value: unknown): value is RuleOptions =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * 将用户传入的 `options` 解析为按执行顺序排列的已启用规则列表。
@@ -104,9 +102,9 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
         } else if (override === 'off') {
             isEnabled = false;
         } else if (Array.isArray(override)) {
-            if (override[0] !== 'on') {
+            if (override.length > 2 || override[0] !== 'on') {
                 throw new RangeError(
-                    `Invalid rule config for "${id}": array form must start with "on".`,
+                    `Invalid rule config for "${id}": array form must be ["on"] or ["on", options].`,
                 );
             }
             const rawOptions: unknown = override[1];
