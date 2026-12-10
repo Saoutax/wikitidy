@@ -654,4 +654,75 @@ describe('multi-rule interaction and conflict regression', () => {
         ].join('\n');
         expect(tidyIdempotently(pageInput, pageOpts)).toBe(pageExpected);
     });
+
+    it('chains lint/invalid-image-parameter, lint/blank-alt, lint/useless-fragment and hygiene/duplicate-image-option idempotently', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/invalid-image-parameter': 'on',
+                'lint/blank-alt': 'on',
+                'lint/useless-fragment': 'on',
+                'hygiene/duplicate-image-option': 'on',
+            },
+        };
+
+        // 综合场景：去锚点、移除 frame 下无效宽度与空白 alt=，再单遍清理重复选项。
+        const combinedInput = '[[File:Example.png#frag|frame|100px|frame|alt=|right|right|说明]]';
+        const combinedExpected = '[[File:Example.png|frame|right|说明]]';
+        const combinedFirst = tidy(combinedInput, opts);
+        expect(combinedFirst).toEqual({
+            code: combinedExpected,
+            changed: true,
+            appliedRules: [
+                'lint/blank-alt',
+                'lint/invalid-image-parameter',
+                'lint/useless-fragment',
+                'hygiene/duplicate-image-option',
+            ],
+            warnings: [],
+        });
+        expect(tidy(combinedFirst.code, opts)).toEqual({
+            code: combinedExpected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // 级联收敛：lint-fix 先将 200pxpx 修正为 200px，ast-fix 同遍完成重复宽度去重。
+        const cascadeFirst = tidy('[[File:Example.png|200pxpx|200px]]', opts);
+        expect(cascadeFirst).toEqual({
+            code: '[[File:Example.png|200px]]',
+            changed: true,
+            appliedRules: ['lint/invalid-image-parameter', 'hygiene/duplicate-image-option'],
+            warnings: [],
+        });
+        expect(tidy(cascadeFirst.code, opts)).toEqual({
+            code: '[[File:Example.png|200px]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // `<gallery>` 场景：移除无效图片选项与空白 alt=，并去重合法重复选项。
+        const galleryInput =
+            '<gallery>\nFile:Example.png|thumb|link=首页|link=首页|alt=|说明\n</gallery>';
+        const galleryExpected = '<gallery>\nFile:Example.png|link=首页|说明\n</gallery>';
+        const galleryFirst = tidy(galleryInput, opts);
+        expect(galleryFirst).toEqual({
+            code: galleryExpected,
+            changed: true,
+            appliedRules: [
+                'lint/blank-alt',
+                'lint/invalid-image-parameter',
+                'hygiene/duplicate-image-option',
+            ],
+            warnings: [],
+        });
+        expect(tidy(galleryFirst.code, opts)).toEqual({
+            code: galleryExpected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

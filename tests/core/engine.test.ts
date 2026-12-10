@@ -54,6 +54,7 @@ describe('default policy', () => {
             'lint/unnecessary-url-encoding',
             'lint/useless-fragment',
             'hygiene/duplicate-category',
+            'hygiene/duplicate-image-option',
             'hygiene/redundant-link-pipe',
             'hygiene/redundant-template-prefix',
             'style/extlink-space',
