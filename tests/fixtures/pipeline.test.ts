@@ -602,4 +602,56 @@ describe('multi-rule interaction and conflict regression', () => {
         const expected = ['{{Foo bar', '  |a = 1', '  |b = 2', '}}'].join('\n');
         expect(tidyIdempotently(input, opts)).toBe(expected);
     });
+
+    it('chains lint/redirect-link-text and style/behavior-switch on redirect and regular pages idempotently', () => {
+        const redirectOpts: TidyOptions = {
+            categories: { style: 'on', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/redirect-link-text': 'on',
+                'style/behavior-switch': 'on',
+            },
+        };
+        const redirectFirst = tidy('#REDIRECT [[目标|说明]]\n__静态重定向__  ', redirectOpts);
+        expect(redirectFirst).toEqual({
+            code: '#REDIRECT [[目标]]\n__STATICREDIRECT__',
+            changed: true,
+            appliedRules: [
+                'lint/redirect-link-text',
+                'style/behavior-switch',
+                'style/trailing-whitespace',
+            ],
+            warnings: [],
+        });
+        expect(tidy(redirectFirst.code, redirectOpts)).toEqual({
+            code: redirectFirst.code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        const pageOpts: TidyOptions = {
+            rules: {
+                'style/behavior-switch': 'on',
+                'style/heading-blank-lines': 'on',
+                'style/trailing-categories': 'on',
+            },
+        };
+        const pageInput = [
+            '__无目录__',
+            '[[Category:甲]]',
+            '==导语==',
+            '正文内容 ＿＿目次＿＿',
+            '__nocc__  ',
+        ].join('\n');
+        const pageExpected = [
+            '__NOTOC__',
+            '',
+            '== 导语 ==',
+            '正文内容 __TOC__',
+            '__NOCONTENTCONVERT__',
+            '',
+            '[[Category:甲]]',
+        ].join('\n');
+        expect(tidyIdempotently(pageInput, pageOpts)).toBe(pageExpected);
+    });
 });

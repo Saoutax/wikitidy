@@ -17,6 +17,7 @@ import { unescapedQueryEqual } from './lint/unescaped-query-equal.js';
 import { unnecessaryUrlEncoding } from './lint/unnecessary-url-encoding.js';
 import { uselessFragment } from './lint/useless-fragment.js';
 import { wikilinkInExtlink } from './lint/wikilink-in-extlink.js';
+import { behaviorSwitch } from './style/behavior-switch.js';
 import { extlinkSpace } from './style/extlink-space.js';
 import { headingBlankLines } from './style/heading-blank-lines.js';
 import { headingSpace } from './style/heading-space.js';
@@ -52,6 +53,7 @@ export const rules = [
     redundantHeadingBold,
     redundantLinkPipe,
     redundantTemplatePrefix,
+    behaviorSwitch,
     extlinkSpace,
     headingBlankLines,
     headingSpace,
