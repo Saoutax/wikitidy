@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vitepress';
+import { localeContainerTitlePlugin } from './plugins/locale-container-title.js';
 import { createRuleIdAutolinkPlugin } from './plugins/rule-id-autolink.js';
 import { ruleMetaInjectPlugin } from './plugins/rule-meta-inject.js';
 import { wikitextVPrePlugin } from './plugins/wikitext-v-pre.js';
@@ -15,131 +16,204 @@ const pkg = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'),
 ) as PackageJsonMeta;
 
-const ruleDocs = loadRuleDocs();
-const knownRuleIds = new Set(ruleDocs.map((entry) => entry.meta.id));
+const enRuleDocs = loadRuleDocs('en');
+const zhRuleDocs = loadRuleDocs('zh');
+const knownRuleIds = new Set([...enRuleDocs, ...zhRuleDocs].map((entry) => entry.meta.id));
 
 const REPO_URL = 'https://github.com/Saoutax/wikitidy';
 const NPM_URL = 'https://www.npmjs.com/package/wikitidy';
 
 export default defineConfig({
-    lang: 'zh-CN',
     title: 'wikitidy',
-    description: '基于 wikiparser-node 的站点无关 MediaWiki wikitext 整理库',
     base: '/wikitidy/',
     cleanUrls: true,
     lastUpdated: true,
 
     rewrites: {
         'rules/README.md': 'rules/index.md',
+        'zh/rules/README.md': 'zh/rules/index.md',
     },
 
     markdown: {
-        container: {
-            noteLabel: '说明',
-            tipLabel: '提示',
-            warningLabel: '注意',
-            dangerLabel: '警告',
-            infoLabel: '信息',
-            importantLabel: '重要',
-            cautionLabel: '警告',
-            detailsLabel: '详情',
-        },
         config: (md) => {
             md.use(wikitextVPrePlugin);
             md.use(createRuleIdAutolinkPlugin(knownRuleIds));
             md.use(ruleMetaInjectPlugin);
+            md.use(localeContainerTitlePlugin);
+        },
+    },
+
+    locales: {
+        root: {
+            label: 'English',
+            lang: 'en-US',
+            description:
+                'Format, safely fix, and clean up MediaWiki wikitext. Site-independent, idempotent, and zero-config safe by default.',
+            themeConfig: {
+                nav: [
+                    {
+                        text: 'Guide',
+                        link: '/getting-started',
+                        activeMatch: '^/(getting-started|configuration|api)',
+                    },
+                    {
+                        text: 'Rules',
+                        link: '/rules/',
+                        activeMatch: '^/rules/',
+                    },
+                    {
+                        text: `v${pkg.version}`,
+                        link: `${REPO_URL}/blob/main/CHANGELOG.md`,
+                    },
+                ],
+
+                sidebar: buildSidebar('en', enRuleDocs),
+
+                outline: {
+                    level: [2, 3],
+                    label: 'On this page',
+                },
+
+                editLink: {
+                    pattern: `${REPO_URL}/edit/main/docs/:path`,
+                    text: 'Edit this page on GitHub',
+                },
+
+                docFooter: {
+                    prev: 'Previous page',
+                    next: 'Next page',
+                },
+
+                lastUpdated: {
+                    text: 'Last updated',
+                    formatOptions: {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                    },
+                },
+
+                socialLinks: [
+                    { icon: 'github', link: REPO_URL, ariaLabel: 'GitHub Repository' },
+                    { icon: 'npm', link: NPM_URL, ariaLabel: 'npm Package' },
+                ],
+
+                notFound: {
+                    title: 'PAGE NOT FOUND',
+                    quote: 'The documentation page you requested does not exist, may have moved, or has not been created yet.',
+                    linkLabel: 'Back to Home',
+                    linkText: 'Take me home',
+                },
+
+                footer: {
+                    message: 'Released under the GPL-3.0-or-later License.',
+                    copyright: 'Copyright © Saoutax',
+                },
+            },
+        },
+
+        zh: {
+            label: '简体中文',
+            lang: 'zh-CN',
+            link: '/zh/',
+            description:
+                '格式化、安全修复并清理 MediaWiki wikitext。站点无关、幂等可靠、零配置安全默认。',
+            themeConfig: {
+                nav: [
+                    {
+                        text: '指南',
+                        link: '/zh/getting-started',
+                        activeMatch: '^/zh/(getting-started|configuration|api)',
+                    },
+                    {
+                        text: '规则参考',
+                        link: '/zh/rules/',
+                        activeMatch: '^/zh/rules/',
+                    },
+                    {
+                        text: `v${pkg.version}`,
+                        link: `${REPO_URL}/blob/main/CHANGELOG.md`,
+                    },
+                ],
+
+                sidebar: buildSidebar('zh', zhRuleDocs),
+
+                outline: {
+                    level: [2, 3],
+                    label: '页面导航',
+                },
+
+                editLink: {
+                    pattern: `${REPO_URL}/edit/main/docs/:path`,
+                    text: '在 GitHub 上编辑此页',
+                },
+
+                docFooter: {
+                    prev: '上一页',
+                    next: '下一页',
+                },
+
+                lastUpdated: {
+                    text: '最后更新于',
+                    formatOptions: {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                    },
+                },
+
+                socialLinks: [
+                    { icon: 'github', link: REPO_URL, ariaLabel: 'GitHub 仓库' },
+                    { icon: 'npm', link: NPM_URL, ariaLabel: 'npm 包页面' },
+                ],
+
+                darkModeSwitchLabel: '外观',
+                lightModeSwitchTitle: '切换到浅色模式',
+                darkModeSwitchTitle: '切换到深色模式',
+                sidebarMenuLabel: '菜单',
+                returnToTopLabel: '返回顶部',
+                langMenuLabel: '多语言',
+                skipToContentLabel: '跳转到正文',
+
+                notFound: {
+                    title: '页面未找到',
+                    quote: '你访问的文档路径不存在，可能已移动或尚未创建。',
+                    linkLabel: '返回首页',
+                    linkText: '返回首页',
+                },
+
+                footer: {
+                    message: '基于 GPL-3.0-or-later 许可发布',
+                    copyright: 'Copyright © Saoutax',
+                },
+            },
         },
     },
 
     themeConfig: {
-        nav: [
-            {
-                text: '指南',
-                link: '/getting-started',
-                activeMatch: '^/(getting-started|configuration|api)',
-            },
-            {
-                text: '规则参考',
-                link: '/rules/',
-                activeMatch: '^/rules/',
-            },
-            {
-                text: `v${pkg.version}`,
-                link: `${REPO_URL}/blob/main/CHANGELOG.md`,
-            },
-        ],
-
-        sidebar: buildSidebar(ruleDocs),
-
-        outline: {
-            level: [2, 3],
-            label: '页面导航',
-        },
-
-        socialLinks: [
-            { icon: 'github', link: REPO_URL, ariaLabel: 'GitHub 仓库' },
-            { icon: 'npm', link: NPM_URL, ariaLabel: 'npm 包页面' },
-        ],
-
-        editLink: {
-            pattern: `${REPO_URL}/edit/main/docs/:path`,
-            text: '在 GitHub 上编辑此页',
-        },
-
-        docFooter: {
-            prev: '上一页',
-            next: '下一页',
-        },
-
-        lastUpdated: {
-            text: '最后更新于',
-            formatOptions: {
-                dateStyle: 'short',
-                timeStyle: 'short',
-            },
-        },
-
-        darkModeSwitchLabel: '外观',
-        lightModeSwitchTitle: '切换到浅色模式',
-        darkModeSwitchTitle: '切换到深色模式',
-        sidebarMenuLabel: '菜单',
-        returnToTopLabel: '返回顶部',
-        langMenuLabel: '多语言',
-        skipToContentLabel: '跳转到正文',
-
-        notFound: {
-            title: '页面未找到',
-            quote: '你访问的文档路径不存在，可能已移动或尚未创建。',
-            linkLabel: '返回首页',
-            linkText: '返回首页',
-        },
-
-        footer: {
-            message: '基于 GPL-3.0-or-later 许可发布',
-            copyright: 'Copyright © Saoutax',
-        },
-
         search: {
             provider: 'local',
             options: {
-                translations: {
-                    button: {
-                        buttonText: '搜索文档',
-                        buttonAriaLabel: '搜索文档',
-                    },
-                    modal: {
-                        displayDetails: '显示详情列表',
-                        resetButtonTitle: '清除查询条件',
-                        backButtonTitle: '关闭搜索',
-                        noResultsText: '无法找到相关结果',
-                        footer: {
-                            selectText: '选择',
-                            selectKeyAriaLabel: '回车',
-                            navigateText: '切换',
-                            navigateUpKeyAriaLabel: '上箭头',
-                            navigateDownKeyAriaLabel: '下箭头',
-                            closeText: '关闭',
-                            closeKeyAriaLabel: '退出键',
+                locales: {
+                    zh: {
+                        translations: {
+                            button: {
+                                buttonText: '搜索文档',
+                                buttonAriaLabel: '搜索文档',
+                            },
+                            modal: {
+                                displayDetails: '显示详情列表',
+                                resetButtonTitle: '清除查询条件',
+                                backButtonTitle: '关闭搜索',
+                                noResultsText: '无法找到相关结果',
+                                footer: {
+                                    selectText: '选择',
+                                    selectKeyAriaLabel: '回车',
+                                    navigateText: '切换',
+                                    navigateUpKeyAriaLabel: '上箭头',
+                                    navigateDownKeyAriaLabel: '下箭头',
+                                    closeText: '关闭',
+                                    closeKeyAriaLabel: '退出键',
+                                },
+                            },
                         },
                     },
                 },

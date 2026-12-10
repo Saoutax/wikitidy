@@ -1,95 +1,95 @@
 ---
-规则 ID: hygiene/duplicate-image-option
-分类: hygiene
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: hygiene/duplicate-image-option
+category: hygiene
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `hygiene/duplicate-image-option`
 
-## 规则说明
+## Rule Details
 
-移除文件嵌入（`[[File:...]]`）、图库（`<gallery>`）与图像映射（`<imagemap>`）中重复出现且语义完全等价的内置图片选项，保留首次出现并移除后续重复项。
+Removes duplicate, semantically equivalent built-in image options in file embeds (`[[File:...]]`), galleries (`<gallery>`), and image maps (`<imagemap>`), keeping the first occurrence and removing subsequent duplicates.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 MediaWiki 文件嵌入、图库项与图像映射中，多次重复书写相同的内置选项（如 `|thumb|thumb`、`|right|right`、`|200px|200px` 或同一选项的不同本地化别名如 `|thumbnail|thumb`）不会改变最终渲染效果，但会增加维护噪音并触发重复图片选项类检查告警。
+In MediaWiki file embeds, gallery items, and image maps, repeating the same built-in option multiple times (such as `|thumb|thumb`, `|right|right`, `|200px|200px`, or localized aliases of the same option such as `|thumbnail|thumb`) does not change the rendered output, but adds maintenance noise and triggers duplicate-image-option lint warnings.
 
-本规则依据调用方为 `wikiparser-node` 提供的 `Parser.config` 动态识别所有内置图片选项及其本地化同义别名（例如 `thumbnail` 与 `thumb`、`200px` 与 `200像素`、`upright=1.5` 与 `upright 1.5`），在不改变渲染语义的前提下，对无冲突且完全等价的重复选项**保留首次出现（含原有写法与外侧空白）、移除后续重复项**。
+Using the `Parser.config` provided by the caller to `wikiparser-node`, this rule dynamically recognizes all built-in image options and their localized aliases (for example, `thumbnail` and `thumb`, `200px` and `200像素`, `upright=1.5` and `upright 1.5`). Without changing rendering semantics, for non-conflicting and strictly equivalent duplicates it **keeps the first occurrence (preserving its original spelling and outer whitespace) and removes subsequent duplicates**.
 
-以下情况会**自动跳过**：
+The following cases are **automatically skipped**:
 
-1. **图注与未知/无效选项**：跳过普通图注（即便多段图注文本相同）以及未识别或当前上下文不支持的选项（例如 `<gallery>` 中的 `thumb`、`200px` 等无效选项）。
-2. **同名不同值冲突**：同一选项出现多个不同取值时整组跳过，绝不擅自二选一（如 `|100px|200px`、`|200px|100px|200px`、`|alt=a|alt=b`、`|link=A|link=B`、`|upright|upright=0.75`）。
-3. **互斥选项组冲突**：框架组（`thumb`/`thumbnail`、`thumb=...`、`frame`/`framed`、`frameless`）、水平对齐组（`left`、`right`、`center`、`none`）或垂直对齐组（`baseline`、`sub`、`super`、`top`、`text-top`、`middle`、`bottom`、`text-bottom`）内出现多个不同选项时（如 `|left|right|left`、`|thumb|frame|thumb`），该互斥组整组跳过。
-4. **带值选项的严格等价校验**：带值选项仅在全部重复项均为纯文本且去除首尾空白后字面量完全一致时才去重（允许 `link=`、`alt=` 等空值完全相同时去重）；包含模板、魔术字、模板参数、HTML 注释、嵌入控制标签（`<noinclude>` / `<includeonly>` / `<onlyinclude>`）或其他行内语法/标签的带值选项会跳过，尾随多余 `px` 的畸形宽度（如 `200pxpx`）亦跳过。
-5. **重复区间内夹杂动态兄弟选项**：若某选项首次与末次重复出现之间夹杂含模板、魔术字、模板参数或嵌入控制标签的参数（如 `[[File:Example.png|200px|{{{size|}}}|200px]]`），为避免中间动态内容展开为覆盖性选项后改变生效顺序，保守跳过该选项去重；位于重复区间之外的动态内容（如末尾图注中的模板）不受影响。
-6. **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`（含 `<pre format="wikitext">`）、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释内部。
+1. **Captions and unknown/invalid options**: Skips regular captions (even when multiple captions have identical text) as well as unrecognized options or options unsupported in the current context (for example, `thumb` or `200px` inside `<gallery>`).
+2. **Same option with conflicting values**: When the same option appears with multiple different values, the entire group is skipped rather than arbitrarily choosing one (such as `|100px|200px`, `|200px|100px|200px`, `|alt=a|alt=b`, `|link=A|link=B`, `|upright|upright=0.75`).
+3. **Mutually exclusive option group conflicts**: When multiple distinct options appear within the framing group (`thumb`/`thumbnail`, `thumb=...`, `frame`/`framed`, `frameless`), horizontal alignment group (`left`, `right`, `center`, `none`), or vertical alignment group (`baseline`, `sub`, `super`, `top`, `text-top`, `middle`, `bottom`, `text-bottom`)—such as `|left|right|left` or `|thumb|frame|thumb`—that entire mutually exclusive group is skipped.
+4. **Strict equivalence check for valued options**: Options with values are deduplicated only when every duplicate is plain text and matches literally after trimming leading and trailing whitespace (identical empty values such as `link=` or `alt=` may also be deduplicated). Valued options containing templates, magic words, template parameters, HTML comments, transclusion control tags (`<noinclude>` / `<includeonly>` / `<onlyinclude>`), or other inline syntax/tags are skipped, as are malformed widths with trailing extra `px` (such as `200pxpx`).
+5. **Dynamic sibling options between duplicates**: If a parameter containing templates, magic words, template parameters, or transclusion control tags appears between the first and last occurrence of a duplicate option (such as `[[File:Example.png|200px|{{{size|}}}|200px]]`), deduplication of that option is conservatively skipped in case the intervening dynamic content expands to an overriding option and changes precedence. Dynamic content outside the duplicate span (such as a template in a trailing caption) is unaffected.
+6. **Protected contexts**: Automatically skips content inside `<nowiki>`, `<pre>` (including `<pre format="wikitext">`), `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
-## 启用方式
+## Usage
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 hygiene 分类
-tidy('[[File:Example.png|thumb|thumb|说明]]', {
+// Option 1: Enable the hygiene category
+tidy('[[File:Example.png|thumb|thumb|Caption]]', {
     categories: { hygiene: 'on' },
 });
 
-// 方式二：单独启用本规则
-tidy('[[File:Example.png|thumb|thumb|说明]]', {
+// Option 2: Enable this rule individually
+tidy('[[File:Example.png|thumb|thumb|Caption]]', {
     rules: { 'hygiene/duplicate-image-option': 'on' },
 });
 ```
 
 > [!NOTE]
-> 内置图片选项及其本地化同义别名读取自调用方配置给 `wikiparser-node` 的 `Parser.config`（调用 `tidyAst()` 时同步遵循已解析文档绑定的配置）。如需适配特定维基站点的本地化选项别名，请在解析前正确配置 `Parser.config`。
+> Built-in image options and their localized aliases are read from the `Parser.config` configured by the caller on `wikiparser-node` (when calling `tidyAst()`, the configuration bound to the parsed document is respected). To support site-specific localized option aliases, configure `Parser.config` properly before parsing.
 
-## 示例
+## Examples
 
-### 触发去重
+### Deduplicated
 
-改写前：
+Before:
 
 ```wikitext
 [[File:Example.png|thumb|thumb]]
-[[File:Example.png|right|right|说明]]
+[[File:Example.png|right|right|Caption]]
 [[File:Example.png|200px|200px]]
 [[File:Example.png|frameless|border|frameless]]
 [[File:Example.png|thumbnail|thumb|200px|200像素]]
 
 <gallery>
-File:Example.png|alt=示例|alt=示例|图注
+File:Example.png|alt=Example|alt=Example|Caption
 </gallery>
 
 <imagemap>
-File:Example.png|thumb|200px|thumb|200px|说明
-default [[首页]]
+File:Example.png|thumb|200px|thumb|200px|Caption
+default [[Main Page]]
 </imagemap>
 ```
 
-改写后：
+After:
 
 ```wikitext
 [[File:Example.png|thumb]]
-[[File:Example.png|right|说明]]
+[[File:Example.png|right|Caption]]
 [[File:Example.png|200px]]
 [[File:Example.png|frameless|border]]
 [[File:Example.png|thumbnail|200px]]
 
 <gallery>
-File:Example.png|alt=示例|图注
+File:Example.png|alt=Example|Caption
 </gallery>
 
 <imagemap>
-File:Example.png|thumb|200px|说明
-default [[首页]]
+File:Example.png|thumb|200px|Caption
+default [[Main Page]]
 </imagemap>
 ```
 
-### 不会触发的边界情况
+### Unchanged edge cases
 
 ```wikitext
 [[File:Example.png|left|right]]
@@ -100,7 +100,7 @@ default [[首页]]
 [[File:Example.png|alt=a|alt=b]]
 [[File:Example.png|link=A|link=B]]
 [[File:Example.png|upright|upright=0.75]]
-[[File:Example.png|说明1|说明2]]
+[[File:Example.png|Caption 1|Caption 2]]
 [[File:Example.png|alt={{T}}|alt={{T}}]]
 [[File:Example.png|200px|{{{size|}}}|200px]]
 <nowiki>[[File:Example.png|thumb|thumb]]</nowiki>

@@ -4,7 +4,8 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { parseRuleFrontmatter, type RuleDocMeta } from '../../shared/rule-meta.js';
 import RuleBadge from './RuleBadge.vue';
 
-const { frontmatter } = useData();
+const { frontmatter, lang } = useData();
+const isZh = computed<boolean>(() => lang.value.startsWith('zh'));
 
 const meta = computed<RuleDocMeta | undefined>(() =>
     parseRuleFrontmatter(frontmatter.value as Readonly<Record<string, unknown>>),
@@ -13,8 +14,50 @@ const meta = computed<RuleDocMeta | undefined>(() =>
 const copiedTarget = ref<'id' | 'snippet' | null>(null);
 let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
+const text = computed(() =>
+    isZh.value
+        ? {
+              sectionAria: '规则属性',
+              copyIdAria: (id: string) => `复制规则 ID ${id}`,
+              copiedId: '已复制 ID',
+              copyId: '复制规则 ID',
+              zeroConfigLabel: '零配置默认开启',
+              categoryDefaultLabel: '所属分类启用时默认开启',
+              supportsTidyAstPrefix: '支持 ',
+              yes: '是',
+              no: '否',
+              disableAction: '禁用此规则（零配置已默认开启）',
+              enableAction: '启用此规则',
+              copySnippetAria: (action: string) => `复制${action}配置片段`,
+              copiedSnippet: '已复制',
+              copySnippet: '复制配置',
+              unsafePrefix: '此规则标记为 ',
+              unsafeSuffix:
+                  '，可能影响边缘渲染语义或依赖启发式判断，启用前请先阅读下方的安全边界说明。',
+          }
+        : {
+              sectionAria: 'Rule metadata',
+              copyIdAria: (id: string) => `Copy rule ID ${id}`,
+              copiedId: 'Copied ID',
+              copyId: 'Copy rule ID',
+              zeroConfigLabel: 'Enabled by default',
+              categoryDefaultLabel: 'Enabled with category',
+              supportsTidyAstPrefix: 'Supports ',
+              yes: 'Yes',
+              no: 'No',
+              disableAction: 'Disable this rule (enabled by default)',
+              enableAction: 'Enable this rule',
+              copySnippetAria: (action: string) => `Copy config snippet: ${action}`,
+              copiedSnippet: 'Copied',
+              copySnippet: 'Copy snippet',
+              unsafePrefix: 'This rule is marked ',
+              unsafeSuffix:
+                  '. It may affect edge-case rendering semantics or rely on heuristics — review the safety boundaries below before enabling.',
+          },
+);
+
 const configActionLabel = computed<string>(() =>
-    meta.value?.zeroConfigEnabled ? '禁用此规则（零配置已默认开启）' : '启用此规则',
+    meta.value?.zeroConfigEnabled ? text.value.disableAction : text.value.enableAction,
 );
 
 const configSnippet = computed<string>(() => {
@@ -25,12 +68,12 @@ const configSnippet = computed<string>(() => {
     return `tidy(wikitext, {\n    rules: {\n        '${meta.value.id}': '${mode}',\n    },\n});`;
 });
 
-const copyText = async (text: string, target: 'id' | 'snippet'): Promise<void> => {
+const copyText = async (content: string, target: 'id' | 'snippet'): Promise<void> => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) {
         return;
     }
     try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(content);
         copiedTarget.value = target;
         if (resetTimer !== undefined) {
             clearTimeout(resetTimer);
@@ -52,7 +95,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <section v-if="meta" class="wt-rule-meta" aria-label="规则属性">
+    <section v-if="meta" class="wt-rule-meta" :aria-label="text.sectionAria">
         <div class="wt-rule-meta__header">
             <div class="wt-rule-meta__badges">
                 <RuleBadge kind="category" :value="meta.category" />
@@ -61,34 +104,34 @@ onBeforeUnmount(() => {
             <button
                 type="button"
                 class="wt-rule-meta__copy-btn"
-                :aria-label="`复制规则 ID ${meta.id}`"
+                :aria-label="text.copyIdAria(meta.id)"
                 @click="copyText(meta.id, 'id')"
             >
                 <span aria-hidden="true">{{ copiedTarget === 'id' ? '✓' : '⧉' }}</span>
-                <span>{{ copiedTarget === 'id' ? '已复制 ID' : '复制规则 ID' }}</span>
+                <span>{{ copiedTarget === 'id' ? text.copiedId : text.copyId }}</span>
             </button>
         </div>
 
         <dl class="wt-rule-meta__props">
             <div class="wt-rule-meta__prop">
-                <dt>零配置默认开启</dt>
+                <dt>{{ text.zeroConfigLabel }}</dt>
                 <dd :class="meta.zeroConfigEnabled ? 'is-yes' : 'is-no'">
                     <span aria-hidden="true">{{ meta.zeroConfigEnabled ? '✓' : '✗' }}</span>
-                    <span>{{ meta.zeroConfigEnabled ? '是' : '否' }}</span>
+                    <span>{{ meta.zeroConfigEnabled ? text.yes : text.no }}</span>
                 </dd>
             </div>
             <div class="wt-rule-meta__prop">
-                <dt>所属分类启用时默认开启</dt>
+                <dt>{{ text.categoryDefaultLabel }}</dt>
                 <dd :class="meta.defaultEnabled ? 'is-yes' : 'is-no'">
                     <span aria-hidden="true">{{ meta.defaultEnabled ? '✓' : '✗' }}</span>
-                    <span>{{ meta.defaultEnabled ? '是' : '否' }}</span>
+                    <span>{{ meta.defaultEnabled ? text.yes : text.no }}</span>
                 </dd>
             </div>
             <div class="wt-rule-meta__prop">
-                <dt>支持 <code>tidyAst</code></dt>
+                <dt>{{ text.supportsTidyAstPrefix }}<code>tidyAst</code></dt>
                 <dd :class="meta.supportsTidyAst ? 'is-yes' : 'is-no'">
                     <span aria-hidden="true">{{ meta.supportsTidyAst ? '✓' : '✗' }}</span>
-                    <span>{{ meta.supportsTidyAst ? '是' : '否' }}</span>
+                    <span>{{ meta.supportsTidyAst ? text.yes : text.no }}</span>
                 </dd>
             </div>
         </dl>
@@ -99,18 +142,18 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     class="wt-rule-meta__copy-btn is-compact"
-                    :aria-label="`复制${configActionLabel}配置片段`"
+                    :aria-label="text.copySnippetAria(configActionLabel)"
                     @click="copyText(configSnippet, 'snippet')"
                 >
                     <span aria-hidden="true">{{ copiedTarget === 'snippet' ? '✓' : '⧉' }}</span>
-                    <span>{{ copiedTarget === 'snippet' ? '已复制' : '复制配置' }}</span>
+                    <span>{{
+                        copiedTarget === 'snippet' ? text.copiedSnippet : text.copySnippet
+                    }}</span>
                 </button>
             </div>
             <pre class="wt-rule-meta__code"><code>{{ configSnippet }}</code></pre>
             <p v-if="meta.safety === 'unsafe'" class="wt-rule-meta__unsafe-note">
-                此规则标记为
-                <code>unsafe</code
-                >，可能影响边缘渲染语义或依赖启发式判断，启用前请先阅读下方的安全边界说明。
+                {{ text.unsafePrefix }}<code>unsafe</code>{{ text.unsafeSuffix }}
             </p>
         </div>
     </section>

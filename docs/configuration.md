@@ -1,8 +1,8 @@
-# 配置指南
+# Configuration
 
-`wikitidy` 的配置体系参考了现代 Linter 的分类与覆盖模型：通过 `categories` 控制大类开关，通过 `allowUnsafe` 控制语义边界，再通过 `rules` 对单条规则进行精细化覆盖。
+`wikitidy` follows a layered configuration model inspired by modern linters: toggle whole rule categories via `categories`, control semantic safety boundaries via `allowUnsafe`, and override individual rules and options via `rules`.
 
-所有入口函数（`tidy`、`createTidier`、`tidyAst`）均接受可选的 `TidyOptions` 对象：
+Every entry point (`tidy`, `createTidier`, `tidyAst`) accepts an optional `TidyOptions` object:
 
 ```ts
 export interface TidyOptions {
@@ -14,31 +14,31 @@ export interface TidyOptions {
 
 ---
 
-## 分类开关（`categories`）
+## Category Switches (`categories`)
 
-`wikitidy` 将所有规则划分为三个意图明确的分类。零配置调用 `tidy(wikitext)` 等价于仅开启 `style`：
+All built-in rules belong to one of three focused categories. Calling `tidy(wikitext)` with no options is equivalent to enabling only `style`:
 
-| 分类      | 默认状态 | 定位说明                                               |
-| --------- | -------- | ------------------------------------------------------ |
-| `style`   | `'on'`   | 纯空白、换行与排版整理，不改变语法节点结构             |
-| `lint`    | `'off'`  | 明确的语法错误修复（跳过存在歧义、需要人工判断的写法） |
-| `hygiene` | `'off'`  | 通用冗余语法化简与去重（如冗余链接管道符）             |
+| Category  | Default | Purpose                                                                           |
+| --------- | ------- | --------------------------------------------------------------------------------- |
+| `style`   | `'on'`  | Whitespace, blank-line, and layout formatting without changing syntax structure   |
+| `lint`    | `'off'` | Unambiguous syntax error fixes (skips ambiguous markup requiring human judgment)  |
+| `hygiene` | `'off'` | General redundant syntax simplification and deduplication (e.g., redundant pipes) |
 
-示例：开启所有安全分类：
+Example — enable all safe categories:
 
 ```ts
 import { tidy } from 'wikitidy';
 
 const result = tidy(wikitext, {
     categories: {
-        style: 'on', // 默认即为 'on'，可省略
+        style: 'on', // already 'on' by default; may be omitted
         lint: 'on',
         hygiene: 'on',
     },
 });
 ```
 
-示例：关闭默认开启的 `style` 分类，仅运行 `lint` 修复：
+Example — disable default `style` formatting and run only `lint` fixes:
 
 ```ts
 const result = tidy(wikitext, {
@@ -51,17 +51,17 @@ const result = tidy(wikitext, {
 
 ---
 
-## 安全级别（`allowUnsafe`）
+## Safety Levels (`allowUnsafe`)
 
-每条规则在定义时都会声明安全性级别（`safety`）：
+Each rule declares a `safety` level:
 
-- **`'safe'`**：保证不改变 wikitext 渲染语义，不依赖站点特定假设。
-- **`'unsafe'`**：可能影响边缘渲染语义或依赖启发式边界的规则。
+- **`'safe'`**: Preserves MediaWiki rendering semantics and makes no site-specific assumptions.
+- **`'unsafe'`**: May affect edge-case rendering semantics or rely on heuristic boundaries.
 
-默认情况下 `allowUnsafe` 为 `false`。即使某个分类设置为 `'on'`，该分类下的 `unsafe` 规则也不会被自动启用，除非满足以下任一条件：
+By default, `allowUnsafe` is `false`. Even when a category is `'on'`, its `unsafe` rules remain disabled unless one of the following holds:
 
-1. 全局设置 `allowUnsafe: true`；
-2. 在 `rules` 中显式将该规则设为 `'on'` 或 `['on', options]`。
+1. `allowUnsafe: true` is set globally;
+2. The rule is explicitly enabled in `rules` with `'on'` or `['on', options]`.
 
 ```ts
 const result = tidy(wikitext, {
@@ -71,40 +71,40 @@ const result = tidy(wikitext, {
 ```
 
 > [!NOTE]
-> `allowUnsafe: true` 仅会自动启用所属分类已开启且允许随分类默认开启的 `unsafe` 规则；当前内置的所有 `unsafe` 规则均默认关闭，仍需通过 `rules` 显式启用。
+> `allowUnsafe: true` only auto-enables `unsafe` rules whose category is active and whose metadata marks them as enabled with their category. All currently built-in `unsafe` rules are disabled by default and still need to be turned on explicitly via `rules`.
 
 ---
 
-## 细粒度规则覆盖（`rules`）
+## Per-Rule Overrides (`rules`)
 
-`rules` 字段以规则 ID（格式为 `<category>/<name>`）为键，支持三种配置形态：
+The `rules` object maps rule IDs (`<category>/<name>`) to one of three forms:
 
-| 取值              | 含义                                   |
-| ----------------- | -------------------------------------- |
-| `'on'`            | 强制启用该规则（使用规则默认选项）     |
-| `'off'`           | 强制禁用该规则                         |
-| `['on', options]` | 强制启用该规则并传入配置对象 `options` |
+| Value             | Meaning                                                  |
+| ----------------- | -------------------------------------------------------- |
+| `'on'`            | Force-enable the rule with its default options           |
+| `'off'`           | Force-disable the rule                                   |
+| `['on', options]` | Force-enable the rule and pass a custom `options` object |
 
-### 覆盖优先级与解析规则
+### Precedence & Resolution
 
-当一个分类开启时，单条规则自动启用的条件为：
+When a category is active, a rule is automatically enabled if all three conditions hold:
 
-1. 所属分类已设为 `'on'`；
-2. 规则安全性为 `'safe'`，或已设置 `allowUnsafe: true`；
-3. 该规则在规则文档中标明「所属分类启用时默认开启：是」。
+1. Its category is set to `'on'`;
+2. Its safety level is `'safe'`, or `allowUnsafe: true` is set;
+3. The rule is marked as **Enabled with category: Yes** in its documentation.
 
-随后应用 `rules` 覆盖表：
+The `rules` override map is applied afterward:
 
-- **`'on'` 或 `['on', options]`**：无视所属分类开关、`allowUnsafe` 与分类默认策略，**强制启用**该规则。
-- **`'off'`**：无论所属分类是否开启，**始终禁用**该规则。
+- **`'on'` or `['on', options]`**: **Force-enables** the rule regardless of its category switch, `allowUnsafe`, or category default.
+- **`'off'`**: **Always disables** the rule even if its category is `'on'`.
 
-### 示例：不开启整个分类，仅启用单条规则
+### Example: Enable a Single Rule Without Its Category
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('[[帮助|帮助]]', {
-    // 关闭默认的 style 格式化，仅运行单条 hygiene 规则
+const result = tidy('[[Help|Help]]', {
+    // Disable default style formatting and run only one hygiene rule
     categories: { style: 'off' },
     rules: {
         'hygiene/redundant-link-pipe': 'on',
@@ -112,42 +112,42 @@ const result = tidy('[[帮助|帮助]]', {
 });
 ```
 
-### 示例：为规则传递自定义选项
+### Example: Pass Custom Rule Options
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('== 标题 ==', {
+const result = tidy('== Heading ==', {
     rules: {
         'style/heading-space': ['on', { spacing: 'never' }],
     },
 });
-// result.code === '==标题=='
+// result.code === '==Heading=='
 ```
 
 ---
 
-## 配置校验与快速失败
+## Option Validation & Fail-Fast Behavior
 
-`wikitidy` 不会静默忽略错误配置。以下情况会在调用 `tidy`、`createTidier` 或 `tidyAst` 时立即抛出 `RangeError`（或由规则内部参数校验抛出 `TypeError`）：
+`wikitidy` never silently ignores invalid configuration. Calling `tidy`, `createTidier`, or `tidyAst` immediately throws a `RangeError` (or `TypeError` for invalid rule option types) when:
 
-- `categories` 中包含未知分类键或 `'on'` / `'off'` 以外的值；
-- `allowUnsafe` 不是布尔值或 `undefined`；
-- `rules` 中包含未注册的规则 ID（抛出 `RangeError: Unknown rule: <id>`）；
-- `rules[id]` 不是 `'on'`、`'off'` 或以 `'on'` 开头的 `[ 'on', object ]` 元组；
-- 规则选项字段不合法（例如 `style/heading-space` 的 `spacing` 不是 `'always'` 或 `'never'`）。
+- `categories` contains an unknown category key or a value other than `'on'` / `'off'`;
+- `allowUnsafe` is neither a boolean nor `undefined`;
+- `rules` references an unregistered rule ID (`RangeError: Unknown rule: <id>`);
+- `rules[id]` is not `'on'`, `'off'`, or an `['on', object]` tuple;
+- A rule option fails validation (e.g., `spacing` in `style/heading-space` is neither `'always'` nor `'never'`).
 
 ---
 
-## 常见配置预设参考
+## Common Configuration Presets
 
-### 1. 零配置：纯格式化（默认）
+### 1. Zero-Config: Formatting Only (Default)
 
 ```ts
 tidy(wikitext);
 ```
 
-### 2. 全量安全整理（推荐用于常规维基文本清理）
+### 2. Full Safe Tidying (Recommended for General Cleanup)
 
 ```ts
 tidy(wikitext, {
@@ -158,7 +158,7 @@ tidy(wikitext, {
 });
 ```
 
-### 3. 紧凑标题风格 + 安全整理
+### 3. Compact Headings + Full Safe Tidying
 
 ```ts
 tidy(wikitext, {

@@ -5,25 +5,33 @@ import { format } from 'oxfmt';
 import { createServer } from 'vite';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RULES_DOCS_DIR = path.join(ROOT_DIR, 'docs', 'rules');
-const RULES_INDEX_PATH = path.join(RULES_DOCS_DIR, 'README.md');
 const OXFMTRC_PATH = path.join(ROOT_DIR, '.oxfmtrc.json');
 
 const TABLE_START_MARKER = '<!-- rules-table:start -->';
 const TABLE_END_MARKER = '<!-- rules-table:end -->';
 
-const CATEGORY_LABELS = {
-    style: 'style',
-    lint: 'lint',
-    hygiene: 'hygiene',
-};
-
-const SAFETY_LABELS = {
-    safe: 'safe',
-    unsafe: 'unsafe',
-};
-
 const CATEGORY_ORDER = { style: 0, lint: 1, hygiene: 2 };
+
+const DOC_LOCALES = [
+    {
+        code: 'en',
+        rulesDir: path.join(ROOT_DIR, 'docs', 'rules'),
+        indexPath: path.join(ROOT_DIR, 'docs', 'rules', 'README.md'),
+        summaryHeading: '## Rule Details',
+        tableHeaders: ['Rule ID', 'Default', 'Description'],
+        enabledLabel: 'On',
+        disabledLabel: 'Off',
+    },
+    {
+        code: 'zh',
+        rulesDir: path.join(ROOT_DIR, 'docs', 'zh', 'rules'),
+        indexPath: path.join(ROOT_DIR, 'docs', 'zh', 'rules', 'README.md'),
+        summaryHeading: '## 规则说明',
+        tableHeaders: ['规则 ID', '默认行为', '说明'],
+        enabledLabel: '开启',
+        disabledLabel: '关闭',
+    },
+];
 
 const loadOxfmtOptions = async () => {
     const raw = JSON.parse(await fs.readFile(OXFMTRC_PATH, 'utf8'));
@@ -67,12 +75,12 @@ const buildFrontmatter = (meta, defaultCategories) => {
 
     return [
         '---',
-        `规则 ID: ${meta.id}`,
-        `分类: ${CATEGORY_LABELS[meta.category] ?? meta.category}`,
-        `安全性: ${SAFETY_LABELS[meta.safety] ?? meta.safety}`,
-        `零配置默认开启: ${zeroConfigEnabled ? '是' : '否'}`,
-        `所属分类启用时默认开启: ${meta.defaultEnabled ? '是' : '否'}`,
-        `支持 tidyAst: ${supportsTidyAst ? '是' : '否'}`,
+        `ruleId: ${meta.id}`,
+        `category: ${meta.category}`,
+        `safety: ${meta.safety}`,
+        `zeroConfigEnabled: ${zeroConfigEnabled}`,
+        `defaultEnabled: ${meta.defaultEnabled}`,
+        `supportsTidyAst: ${supportsTidyAst}`,
         '---',
     ].join('\n');
 };
@@ -86,13 +94,16 @@ const replaceFrontmatter = (content, frontmatter) => {
     return `${frontmatter}\n\n${body}`;
 };
 
-const extractSummary = (content) => {
+const escapeRegex = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+const extractSummary = (content, summaryHeading, relPath) => {
     const normalized = content.replaceAll('\r\n', '\n');
-    const match = /## 规则说明\n+([^\n]+)/u.exec(normalized);
+    const pattern = new RegExp(`^${escapeRegex(summaryHeading)}\\n+([^\\n]+)`, 'mu');
+    const match = pattern.exec(normalized);
     if (!match) {
-        throw new Error('Missing "## 规则说明" summary paragraph.');
+        throw new Error(`Missing "${summaryHeading}" summary paragraph in ${relPath}.`);
     }
-    return match[1].trim().replaceAll('|', '\\|');
+    return match[1].trim().replaceAll('|', String.raw`\|`);
 };
 
 const sortRules = (rules) =>
@@ -104,13 +115,13 @@ const sortRules = (rules) =>
         return a.meta.id < b.meta.id ? -1 : a.meta.id > b.meta.id ? 1 : 0;
     });
 
-const buildRulesTable = (entries) => {
-    const header = ['规则 ID', '默认行为', '说明'];
+const buildRulesTable = (entries, localeConfig) => {
+    const header = localeConfig.tableHeaders;
     const rows = entries.map(({ meta, zeroConfigEnabled, summary }) => {
         const [category, name] = meta.id.split('/');
         return [
             `[\`${meta.id}\`](${category}/${name}.md)`,
-            zeroConfigEnabled ? '开启' : '关闭',
+            zeroConfigEnabled ? localeConfig.enabledLabel : localeConfig.disabledLabel,
             summary,
         ];
     });
@@ -120,13 +131,13 @@ const buildRulesTable = (entries) => {
     return [formatRow(header), formatRow(separator), ...rows.map(formatRow)].join('\n');
 };
 
-const replaceRulesTable = (content, table) => {
+const replaceRulesTable = (content, table, indexRelPath) => {
     const normalized = content.replaceAll('\r\n', '\n');
     const startIdx = normalized.indexOf(TABLE_START_MARKER);
     const endIdx = normalized.indexOf(TABLE_END_MARKER);
     if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
         throw new Error(
-            `Missing valid ${TABLE_START_MARKER} / ${TABLE_END_MARKER} markers in docs/rules/README.md`,
+            `Missing valid ${TABLE_START_MARKER} / ${TABLE_END_MARKER} markers in ${indexRelPath}`,
         );
     }
     const before = normalized.slice(0, startIdx + TABLE_START_MARKER.length);
@@ -159,14 +170,14 @@ const syncFile = async (filePath, nextContent, oxfmtOptions, isCheck, staleFiles
     console.log(`Updated ${relPath}`);
 };
 
-/** 递归收集 `docs/rules` 下除 README 外的全部规则文档相对路径（`<category>/<name>.md`）。 */
-const collectRuleDocPaths = async () => {
+/** 递归收集指定语言规则目录下除 README 外的全部规则文档相对路径（`<category>/<name>.md`）。 */
+const collectRuleDocPaths = async (rulesDir) => {
     const docPaths = [];
-    for (const dirEntry of await fs.readdir(RULES_DOCS_DIR, { withFileTypes: true })) {
+    for (const dirEntry of await fs.readdir(rulesDir, { withFileTypes: true })) {
         if (!dirEntry.isDirectory()) {
             continue;
         }
-        const categoryDir = path.join(RULES_DOCS_DIR, dirEntry.name);
+        const categoryDir = path.join(rulesDir, dirEntry.name);
         for (const fileEntry of await fs.readdir(categoryDir, { withFileTypes: true })) {
             if (fileEntry.isFile() && fileEntry.name.endsWith('.md')) {
                 docPaths.push(`${dirEntry.name}/${fileEntry.name}`);
@@ -176,24 +187,25 @@ const collectRuleDocPaths = async () => {
     return docPaths;
 };
 
-const main = async () => {
-    const isCheck = process.argv.includes('--check');
-    const [{ rules, defaultCategories }, oxfmtOptions] = await Promise.all([
-        loadSourceRules(),
-        loadOxfmtOptions(),
-    ]);
-    const sortedRules = sortRules(rules);
-    const staleFiles = [];
+const syncLocaleDocs = async (
+    localeConfig,
+    sortedRules,
+    defaultCategories,
+    oxfmtOptions,
+    isCheck,
+    staleFiles,
+) => {
     const tableEntries = [];
 
     for (const { meta } of sortedRules) {
-        const docPath = path.join(RULES_DOCS_DIR, `${meta.id}.md`);
+        const docPath = path.join(localeConfig.rulesDir, `${meta.id}.md`);
+        const relPath = path.relative(ROOT_DIR, docPath);
         let raw;
         try {
             raw = await fs.readFile(docPath, 'utf8');
         } catch (error) {
             throw new Error(
-                `Missing rule doc for "${meta.id}": expected ${path.relative(ROOT_DIR, docPath)}.`,
+                `Missing ${localeConfig.code} rule doc for "${meta.id}": expected ${relPath}.`,
                 { cause: error },
             );
         }
@@ -204,29 +216,52 @@ const main = async () => {
         tableEntries.push({
             meta,
             zeroConfigEnabled: isZeroConfigEnabled(meta, defaultCategories),
-            summary: extractSummary(nextContent),
+            summary: extractSummary(nextContent, localeConfig.summaryHeading, relPath),
         });
     }
 
     // 孤儿文档检测：注册表中不存在的规则留下的文档不应被长期遗漏。
     const expectedDocPaths = new Set(sortedRules.map(({ meta }) => `${meta.id}.md`));
-    const orphanDocs = (await collectRuleDocPaths()).filter(
+    const orphanDocs = (await collectRuleDocPaths(localeConfig.rulesDir)).filter(
         (docPath) => !expectedDocPaths.has(docPath),
     );
     if (orphanDocs.length > 0) {
-        const message = `Orphan rule docs without a registered rule: ${orphanDocs.join(', ')}`;
+        const rulesRelDir = path.relative(ROOT_DIR, localeConfig.rulesDir).replaceAll('\\', '/');
+        const message = `Orphan ${localeConfig.code} rule docs without a registered rule: ${orphanDocs.join(', ')}`;
         if (isCheck) {
             console.error(message);
-            staleFiles.push(...orphanDocs.map((docPath) => `docs/rules/${docPath}`));
+            staleFiles.push(...orphanDocs.map((docPath) => `${rulesRelDir}/${docPath}`));
         } else {
             console.warn(`[warn] ${message}`);
         }
     }
 
-    const indexRaw = await fs.readFile(RULES_INDEX_PATH, 'utf8');
-    const table = buildRulesTable(tableEntries);
-    const nextIndex = replaceRulesTable(indexRaw, table);
-    await syncFile(RULES_INDEX_PATH, nextIndex, oxfmtOptions, isCheck, staleFiles);
+    const indexRelPath = path.relative(ROOT_DIR, localeConfig.indexPath);
+    const indexRaw = await fs.readFile(localeConfig.indexPath, 'utf8');
+    const table = buildRulesTable(tableEntries, localeConfig);
+    const nextIndex = replaceRulesTable(indexRaw, table, indexRelPath);
+    await syncFile(localeConfig.indexPath, nextIndex, oxfmtOptions, isCheck, staleFiles);
+};
+
+const main = async () => {
+    const isCheck = process.argv.includes('--check');
+    const [{ rules, defaultCategories }, oxfmtOptions] = await Promise.all([
+        loadSourceRules(),
+        loadOxfmtOptions(),
+    ]);
+    const sortedRules = sortRules(rules);
+    const staleFiles = [];
+
+    for (const localeConfig of DOC_LOCALES) {
+        await syncLocaleDocs(
+            localeConfig,
+            sortedRules,
+            defaultCategories,
+            oxfmtOptions,
+            isCheck,
+            staleFiles,
+        );
+    }
 
     if (isCheck && staleFiles.length > 0) {
         console.error(

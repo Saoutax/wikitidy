@@ -3,9 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     CATEGORY_ORDER,
+    getLocalePrefix,
     parseRuleFrontmatter,
     parseSimpleFrontmatter,
     RULE_CATEGORIES,
+    type DocLocale,
     type RuleDocMeta,
 } from './rule-meta.js';
 
@@ -20,8 +22,9 @@ export const REPO_ROOT: string = path.resolve(
 /** 文档根目录（`docs/`）绝对路径。 */
 export const DOCS_ROOT: string = path.join(REPO_ROOT, 'docs');
 
-/** 规则文档目录（`docs/rules/`）绝对路径。 */
-export const RULES_DOCS_DIR: string = path.join(DOCS_ROOT, 'rules');
+/** 获取指定语言的规则文档目录绝对路径。 */
+export const getRulesDocsDir = (locale: DocLocale = 'en'): string =>
+    locale === 'zh' ? path.join(DOCS_ROOT, 'zh', 'rules') : path.join(DOCS_ROOT, 'rules');
 
 /** 单条规则文档的磁盘路径与元数据。 */
 export interface RuleDocEntry {
@@ -31,12 +34,15 @@ export interface RuleDocEntry {
     readonly url: string;
 }
 
-/** 扫描 `docs/rules/<category>/*.md`，按分类与规则 ID 排序返回全部规则文档条目。 */
-export const loadRuleDocs = (): RuleDocEntry[] => {
+/** 扫描指定语言规则目录下 `<category>/*.md`，按分类与规则 ID 排序返回全部规则文档条目。 */
+export const loadRuleDocs = (locale: DocLocale = 'en'): RuleDocEntry[] => {
     const entries: RuleDocEntry[] = [];
+    const rulesDir = getRulesDocsDir(locale);
+    const prefix = getLocalePrefix(locale);
+    const relPrefix = locale === 'zh' ? 'zh/rules' : 'rules';
 
     for (const category of RULE_CATEGORIES) {
-        const categoryDir = path.join(RULES_DOCS_DIR, category);
+        const categoryDir = path.join(rulesDir, category);
         if (!fs.existsSync(categoryDir)) {
             continue;
         }
@@ -54,8 +60,8 @@ export const loadRuleDocs = (): RuleDocEntry[] => {
             entries.push({
                 meta,
                 filePath,
-                relativePath: `rules/${category}/${dirent.name}`,
-                url: `/rules/${meta.id}`,
+                relativePath: `${relPrefix}/${category}/${dirent.name}`,
+                url: `${prefix}/rules/${meta.id}`,
             });
         }
     }

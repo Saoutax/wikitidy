@@ -1,28 +1,28 @@
 ---
-规则 ID: style/template-name
-分类: style
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: style/template-name
+category: style
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `style/template-name`
 
-## 规则说明
+## Rule Details
 
-格式化普通模板调用的名称写法，支持首字母大小写、下划线与空格统一、连续分隔符折叠、外侧水平空白修剪以及黑白名单过滤。
+Formats the name of regular template transclusions, supporting first-letter casing, space/underscore unification, collapsing consecutive separators, trimming outer horizontal whitespace, and include/exclude filtering.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-- **作用范围**：仅处理普通模板（`{{...}}`），跳过解析器函数、魔术字与 `{{#invoke:...}}`。保留引用修饰符（如 `subst:`）、显式命名空间前缀（如 `Template:`、`:`、`User:`）与 `#fragment` 原样，仅格式化页面主体名（如需移除冗余的 `Template:` 前缀，请配合 `hygiene/redundant-template-prefix`）。
-- **大小写限制**：首字母大小写仅作用于 ASCII 字母（`A`–`Z` / `a`–`z`），非 ASCII 字符保持原样；若当前站点配置为首字母大小写敏感，会自动跳过大小写改写。
-- **空白修剪**：`trim` 仅移除多余水平空白与主体首尾冗余下划线，保留名称前后的换行与缩进。
-- **跳过场景**：动态模板名（外层跳过、内层静态模板仍可格式化）、名称中间夹杂 HTML 注释、改写后会触发魔术字/修饰符或路径冲突的写法，以及 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 与 HTML 注释内部。
+- **Scope**: Applies only to regular templates (`{{...}}`), skipping parser functions, magic words, and `{{#invoke:...}}`. Preserves transclusion modifiers (such as `subst:`), explicit namespace prefixes (such as `Template:`, `:`, and `User:`), and `#fragment` untouched, formatting only the main page title (to remove redundant `Template:` prefixes, pair with `hygiene/redundant-template-prefix`).
+- **Case sensitivity constraints**: First-letter casing applies only to ASCII letters (`A`–`Z` / `a`–`z`), leaving non-ASCII characters unchanged. If the current site configuration is case-sensitive on the first letter, case rewriting is automatically skipped.
+- **Whitespace trimming**: `trim` removes only redundant horizontal whitespace and leading/trailing underscores in the main title while preserving newlines and indentation around the name.
+- **Skipped cases**: Dynamic template names (the outer template is skipped, while inner static templates can still be formatted), names interspersed with HTML comments, forms whose rewriting would trigger magic words/modifiers or path conflicts, and content inside `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
-## 示例
+## Examples
 
-### 默认配置
+### Default Configuration
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -34,7 +34,7 @@ const result = tidy(wikitext, {
 });
 ```
 
-改写前：
+Before:
 
 ```wikitext
 {{ _cite__web_ |title=Example}}
@@ -45,7 +45,7 @@ const result = tidy(wikitext, {
 {{über_alles}}
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Cite web|title=Example}}
@@ -56,7 +56,7 @@ const result = tidy(wikitext, {
 {{über alles}}
 ```
 
-### 自定义选项与黑白名单
+### Custom Options and Include/Exclude Lists
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -75,7 +75,7 @@ const result = tidy('{{cite_web|title=A}} {{infobox_person|name=B}}', {
 // result.code === '{{cite_web|title=A}} {{Infobox_person|name=B}}'
 ```
 
-## 配置选项
+## Options
 
 ```ts
 export type TemplateNameFirstLetter = 'upper' | 'lower' | 'preserve';
@@ -85,17 +85,17 @@ export type TemplateNameSeparator = 'space' | 'underscore' | 'preserve';
 export type TemplateMatcher = string | RegExp;
 
 export interface TemplateNameOptions {
-    /** 首字母大小写风格，默认 `'upper'`（仅作用于 ASCII 字母）。 */
+    /** First-letter casing style. Defaults to `'upper'` (applies to ASCII letters only). */
     readonly firstLetter?: TemplateNameFirstLetter;
-    /** 空格与下划线风格，默认 `'space'`。 */
+    /** Space vs. underscore style. Defaults to `'space'`. */
     readonly separator?: TemplateNameSeparator;
-    /** 是否将名称内部连续空格/下划线折叠为单个分隔符，默认 `true`。 */
+    /** Whether to collapse consecutive spaces/underscores inside the name into a single separator. Defaults to `true`. */
     readonly collapseSpaces?: boolean;
-    /** 是否修剪外侧水平空白与主体首尾冗余下划线（保留换行与缩进），默认 `true`。 */
+    /** Whether to trim outer horizontal whitespace and redundant leading/trailing underscores in the title body (preserving newlines and indentation). Defaults to `true`. */
     readonly trim?: boolean;
-    /** 模板白名单，未指定时不限制。 */
+    /** Template allowlist; unrestricted when omitted. */
     readonly include?: readonly TemplateMatcher[];
-    /** 模板黑名单，优先于 `include` 生效。 */
+    /** Template denylist; takes precedence over `include`. */
     readonly exclude?: readonly TemplateMatcher[];
 }
 ```

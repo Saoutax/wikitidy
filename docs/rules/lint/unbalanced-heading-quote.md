@@ -1,29 +1,29 @@
 ---
-规则 ID: lint/unbalanced-heading-quote
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/unbalanced-heading-quote
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/unbalanced-heading-quote`
 
-## 规则说明
+## Rule Details
 
-移除章节标题末尾孤立的未闭合粗体或斜体引号（例如将 `== 标题 '' ==` 修复为 `== 标题 ==`；单独运行本规则而不启用 `style/heading-space` 时会保留引号原位置空格，产出 `== 标题  ==`）。
+Removes stray unclosed bold or italic quotes at the end of section headings (for example, fixing `== Title '' ==` to `== Title ==`; when run alone without `style/heading-space`, spaces adjacent to the removed quotes are preserved, producing `== Title  ==`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-移除标题末尾孤立的 `''` 或 `'''` 会改变标题最终渲染出的字面文本，因此本规则标记为 `unsafe` 且默认关闭。引号后仍有正文或存在多组引号的歧义情况会保持原样。
-
-> [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
-
-## 启用方式
+Removing a stray trailing `''` or `'''` alters the literal text rendered in the heading, so this rule is marked `unsafe` and disabled by default. Ambiguous cases where text follows the quotes or where multiple quote groups appear are left unchanged.
 
 > [!NOTE]
-> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
+
+## How to Enable
+
+> [!NOTE]
+> This rule is disabled by default and is not enabled automatically even when both the `lint` category and `allowUnsafe: true` are enabled; it must be enabled explicitly in `rules`.
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -31,21 +31,21 @@ import { tidy } from 'wikitidy';
 const result = tidy("== Title '' ==", {
     rules: { 'lint/unbalanced-heading-quote': 'on' },
 });
-// 默认同时开启 style/heading-space，最终输出为 '== Title =='
+// With style/heading-space enabled by default, the final output is '== Title =='
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
+Before:
 
 ```wikitext
 == Title '' ==
 == Title ''' ==
 ```
 
-改写后（默认同时启用 `style/heading-space`）：
+After (with `style/heading-space` enabled by default):
 
 ```wikitext
 == Title ==
@@ -53,9 +53,9 @@ const result = tidy("== Title '' ==", {
 ```
 
 > [!NOTE]
-> 若关闭 `style/heading-space` 并仅运行本规则，引号移除后会保留其原有的相邻空格（输出为 `== Title  ==`）。
+> If `style/heading-space` is disabled and only this rule runs, removing the quotes preserves their original adjacent spaces (producing `== Title  ==`).
 
-### 不会触发的边界情况
+### Edge Cases Not Triggered
 
 ```wikitext
 == ''Title'' ==

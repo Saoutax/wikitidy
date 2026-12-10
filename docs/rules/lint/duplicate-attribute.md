@@ -1,58 +1,58 @@
 ---
-规则 ID: lint/duplicate-attribute
-分类: lint
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 否
+ruleId: lint/duplicate-attribute
+category: lint
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: false
 ---
 
 # `lint/duplicate-attribute`
 
-## 规则说明
+## Rule Details
 
-移除 HTML 或扩展标签中空值或与前值相同的重复属性（例如 `<span id="a" id="a">`）。
+Removes duplicate attributes in HTML or extension tags that have an empty value or match an earlier value (for example, `<span id="a" id="a">`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-仅移除空值或与前值完全相同的重复属性；当同名属性存在不同取值时保持原样，避免擅自覆盖属性取值。
+Only duplicate attributes with an empty value or the exact same value as a preceding attribute are removed. When attributes with the same name have different values, they are left untouched to avoid silently overriding an attribute value.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 lint 分类
+// Option 1: Enable the lint category
 tidy('<span id="a" id="a">x</span>', {
     categories: { lint: 'on' },
 });
 
-// 方式二：单独启用本规则
+// Option 2: Enable this rule individually
 tidy('<span id="a" id="a">x</span>', {
     rules: { 'lint/duplicate-attribute': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
+Before:
 
 ```wikitext
 <span id="a" id="a">x</span>
 ```
 
-改写后：
+After:
 
 ```wikitext
 <span  id="a">x</span>
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```wikitext
 <span class="a" class="b">x</span>

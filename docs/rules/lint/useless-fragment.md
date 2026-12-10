@@ -1,60 +1,60 @@
 ---
-规则 ID: lint/useless-fragment
-分类: lint
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 否
+ruleId: lint/useless-fragment
+category: lint
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: false
 ---
 
 # `lint/useless-fragment`
 
-## 规则说明
+## Rule Details
 
-移除分类、文件等非页面链接目标中无效的 `#fragment` 锚点（例如将 `[[Category:Foo#bar]]` 修复为 `[[Category:Foo]]`）。
+Removes ineffective `#fragment` anchors from non-page link targets such as categories and files (for example, fixing `[[Category:Foo#bar]]` to `[[Category:Foo]]`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-MediaWiki 在解析分类与文件嵌入时完全忽略目标中的 `#fragment`，移除后不改变渲染与分类语义；普通内部链接的 `#fragment` 有效，不会被本规则修改。
+MediaWiki completely ignores `#fragment` anchors when parsing category links and file embeds, so removing them does not change rendering or categorization semantics. `#fragment` anchors on regular internal links are meaningful and are left untouched by this rule.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 lint 分类
+// Option 1: Enable the lint category
 tidy('[[Category:Foo#bar]]', {
     categories: { lint: 'on' },
 });
 
-// 方式二：单独启用本规则
+// Option 2: Enable this rule individually
 tidy('[[Category:Foo#bar]]', {
     rules: { 'lint/useless-fragment': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
+Before:
 
 ```wikitext
 [[Category:Foo#bar]]
 [[File:Example.png#bar]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 [[Category:Foo]]
 [[File:Example.png]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Triggered
 
 ```wikitext
 [[Foo#bar]]

@@ -1,29 +1,29 @@
 ---
-规则 ID: style/template-layout
-分类: style
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: style/template-layout
+category: style
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `style/template-layout`
 
-## 规则说明
+## Rule Details
 
-为参数数量达到阈值的普通模板执行多行换行与参数分隔符排版，支持固定空格、分隔符起始位置对齐、紧凑三种预设以及黑白名单、额外自定义分隔符（如 `::`）与细粒度空白选项。
+Formats regular templates that meet a parameter-count threshold into multi-line layouts with normalized parameter separators, supporting three presets (`spaced`, `aligned`, and `compact`), include/exclude filters, additional custom separators (such as `::`), and fine-grained whitespace options.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-1. **按参数数量阈值触发**：默认从 `6` 个参数起进行多行排版（可通过 `minParams` 调整为任意 `>= 1` 的正整数）；参数数量未达阈值的模板保持原样不动。
-2. **原生 `=` 始终有效，额外支持自定义分隔符**：MediaWiki 原生 `=` 命名参数始终会被识别与排版；对于部分受站点技术限制使用 `::` 等非标准分隔符的模板，可通过 `customSeparators` 或 `templateCustomSeparators` 额外补充识别，且同一模板内混用 `=` 与自定义分隔符时会统一参与排版与对齐。自定义分隔符不会误匹配嵌套在链接、文件、子模板、HTML 注释或 `<nowiki>` 内部的文本。
-3. **匿名参数与 `unsafe` 级别**：在 MediaWiki 中，普通匿名参数及使用自定义分隔符的参数其首尾空白和换行会原样传入模板，改写周边空白可能影响未自行裁剪空白的模板渲染结果，因此本规则标记为 `unsafe` 且默认关闭，须在 `rules` 中显式开启。默认（`allowAnonymous: false`）遇到含普通匿名参数的模板会跳过；开启 `allowAnonymous: true` 后，普通匿名参数独占一行且保留内部空白。
-4. **作用域与受保护上下文**：仅处理普通模板（`{{...}}`），排除解析器函数与 `{{#invoke:...}}` 等魔术字；递归排版允许上下文（如正文、`<ref>`、表格单元格、列表项、外层模板参数值、文件说明）中的嵌套模板。自动跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`、HTML 注释、逐行解析标签（`<gallery>`、`<imagemap>`、`<charinsert>`、`<inputbox>`）以及标题、链接目标、外部链接、HTML/表格属性与外层模板名/参数键名中的模板。
-5. **保护多行参数值与行首块级语法**：当参数值本身以换行开头（如列表 `*`、定义列表 `;`/`:`、转义表格或章节标题）时，保留该前导换行而不折叠至同行；模板名与参数中的 HTML 注释保持完整；含多行键名的模板保守跳过。
+1. **Triggered by parameter-count threshold**: Formats templates into multi-line layouts starting at `6` parameters by default (configurable via `minParams` to any integer `>= 1`). Templates with fewer parameters than the threshold are left untouched.
+2. **Native `=` always supported, plus custom separators**: MediaWiki's native `=` named parameters are always recognized and formatted. For templates that use non-standard separators such as `::` due to site constraints, additional separators can be configured via `customSeparators` or `templateCustomSeparators`; when native `=` and custom separators are mixed in the same template, they participate in formatting and alignment together. Custom separators never falsely match text nested inside links, files, sub-templates, HTML comments, or `<nowiki>`.
+3. **Anonymous parameters and `unsafe` classification**: In MediaWiki, leading and trailing whitespace and newlines in regular anonymous parameters—as well as in parameters using custom separators—are passed verbatim to the template. Modifying surrounding whitespace may alter the rendered output of templates that do not trim whitespace themselves, so this rule is marked `unsafe` and disabled by default; it must be explicitly enabled in `rules`. By default (`allowAnonymous: false`), templates containing regular anonymous parameters are skipped. When `allowAnonymous: true` is enabled, each regular anonymous parameter is placed on its own line while preserving its inner whitespace.
+4. **Scope and protected contexts**: Applies only to regular templates (`{{...}}`), excluding parser functions and magic words such as `{{#invoke:...}}`. Recursively formats nested templates in permitted contexts (such as body text, `<ref>`, table cells, list items, outer template parameter values, and file captions). Automatically skips `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, line-oriented tags (`<gallery>`, `<imagemap>`, `<charinsert>`, `<inputbox>`), as well as templates inside headings, link targets, external links, HTML/table attributes, and outer template names or parameter keys.
+5. **Preserves multi-line parameter values and line-start block syntax**: When a parameter value starts with a newline (such as a list `*`, definition list `;`/`:`, escaped table, or section heading), that leading newline is preserved instead of collapsed onto the same line. HTML comments inside template names and parameters remain intact, and templates with multi-line parameter keys are conservatively skipped.
 
-## 示例
+## Examples
 
-### 默认模式（`spaced`）
+### Default Mode (`spaced`)
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -35,7 +35,7 @@ const result = tidy('{{Example|a=1|bc=2}}', {
 });
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Example
@@ -44,9 +44,9 @@ const result = tidy('{{Example|a=1|bc=2}}', {
 }}
 ```
 
-### 对齐分隔符起始位置（`aligned`）
+### Aligned Separator Start Positions (`aligned`)
 
-默认按东亚视觉列宽对齐（全角与 CJK 字符计 2 列，半角计 1 列）：
+By default, alignment uses East Asian visual column widths (full-width and CJK characters count as 2 columns; half-width characters count as 1 column):
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -58,7 +58,7 @@ const result = tidy('{{Infobox|名称=测试|name=test|a=1}}', {
 });
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Infobox
@@ -68,9 +68,9 @@ const result = tidy('{{Infobox|名称=测试|name=test|a=1}}', {
 }}
 ```
 
-### 黑白名单与自定义分隔符（`::`）
+### Include/Exclude Lists and Custom Separators (`::`)
 
-同一模板内可同时混用原生 `=` 与自定义分隔符 `::` 并统一对齐：
+Native `=` and custom separators such as `::` can be mixed within the same template and aligned together:
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -93,7 +93,7 @@ const result = tidy('{{Infobox|a=1|long::2|中文=3}}', {
 });
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Infobox
@@ -103,7 +103,7 @@ const result = tidy('{{Infobox|a=1|long::2|中文=3}}', {
 }}
 ```
 
-### 细粒度空白与缩进控制
+### Fine-Grained Whitespace and Indentation Control
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -126,7 +126,7 @@ const result = tidy('{{Example|a=1|bc=2}}', {
 });
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Example
@@ -134,7 +134,7 @@ const result = tidy('{{Example|a=1|bc=2}}', {
   | bc  =  2}}
 ```
 
-## 配置选项
+## Options
 
 ```ts
 export type TemplateLayoutStyle = 'spaced' | 'aligned' | 'compact';
@@ -145,63 +145,64 @@ export type TemplateMatcher = string | RegExp;
 
 export interface TemplateLayoutOptions {
     /**
-     * 触发多行排版的最小参数总数（含匿名参数，须为 `>= 1` 的整数），默认为 `6`。
-     * 参数数少于该阈值的模板保持原样不动。
+     * Minimum total parameter count (including anonymous parameters, must be an integer `>= 1`)
+     * required to trigger multi-line formatting. Defaults to `6`.
+     * Templates with fewer parameters than this threshold are left untouched.
      */
     readonly minParams?: number;
     /**
-     * 排版格式预设，默认为 `'spaced'`：
-     * - `'spaced'`：分隔符前后默认各 1 个空格（`|a = 1`）；
-     * - `'aligned'`：按模板内最长键名对齐分隔符起始位置（`|a  = 1` / `|bc = 2`）；
-     * - `'compact'`：分隔符前后默认无空格（`|a=1`）。
+     * Formatting preset. Defaults to `'spaced'`:
+     * - `'spaced'`: 1 space before and after the separator by default (`|a = 1`);
+     * - `'aligned'`: aligns separator start positions to the longest key in the template (`|a  = 1` / `|bc = 2`);
+     * - `'compact'`: no spaces before or after the separator by default (`|a=1`).
      *
-     * 可通过 `spaceBeforeSeparator` / `spaceAfterSeparator` 覆写预设默认空格数。
+     * Preset spacing defaults can be overridden with `spaceBeforeSeparator` / `spaceAfterSeparator`.
      */
     readonly style?: TemplateLayoutStyle;
     /**
-     * 对齐模式下参数键名宽度的计算口径，默认为 `'east-asian'`
-     * （CJK 与全角字符计 2 列、半角计 1 列）；也可切换为 `'code-point'`。
+     * Width calculation method for parameter keys in `'aligned'` mode. Defaults to `'east-asian'`
+     * (CJK and full-width characters count as 2 columns, half-width as 1); can also be set to `'code-point'`.
      */
     readonly keyWidthMode?: TemplateKeyWidthMode;
     /**
-     * 允许参与排版的模板白名单；为空或未指定时不限制。
-     * 与 `exclude` 同时配置时，仅排版「命中 `include` 且未命中 `exclude`」的模板。
+     * Allowlist of templates eligible for formatting; unrestricted when empty or omitted.
+     * When combined with `exclude`, only templates matching `include` and not matching `exclude` are formatted.
      */
     readonly include?: readonly TemplateMatcher[];
-    /** 排除排版的模板黑名单；优先于 `include` 生效。 */
+    /** Denylist of templates excluded from formatting; takes precedence over `include`. */
     readonly exclude?: readonly TemplateMatcher[];
     /**
-     * 除原生 `=` 之外额外识别的全局键值分隔符列表（如 `['::']`），默认为空数组。
-     * 原生 `=` 参数始终生效，分隔符不得包含空白、`=` 或 `|`。
+     * Additional global key-value separators recognized alongside native `=` (such as `['::']`).
+     * Defaults to an empty array. Native `=` parameters always remain active; separators must not contain whitespace, `=`, or `|`.
      */
     readonly customSeparators?: readonly string[];
     /**
-     * 按模板名单独覆写额外自定义分隔符（键为模板名，按当前站点规则规范化；
-     * 值为单个分隔符或分隔符数组，传入空数组 `[]` 可为特定模板关闭全局 `customSeparators`）。
+     * Per-template overrides for custom separators (keys are template names normalized under the current site rules;
+     * values are a single separator or an array of separators; pass an empty array `[]` to disable global `customSeparators` for a specific template).
      */
     readonly templateCustomSeparators?: Readonly<Record<string, string | readonly string[]>>;
     /**
-     * 是否允许包含普通匿名参数的模板参与排版，默认为 `false`。
-     * 为 `false` 时跳过含普通匿名参数的模板；为 `true` 时普通匿名参数独占一行且保留内部空白。
+     * Whether templates containing regular anonymous parameters are eligible for formatting. Defaults to `false`.
+     * When `false`, templates with regular anonymous parameters are skipped; when `true`, each regular anonymous parameter occupies its own line with inner whitespace preserved.
      */
     readonly allowAnonymous?: boolean;
-    /** 每个参数管道符 `|` 前的缩进空格数（须为 `>= 0` 的整数），默认为 `0`。 */
+    /** Number of indentation spaces before each parameter pipe `|` (must be an integer `>= 0`). Defaults to `0`. */
     readonly pipeIndent?: number;
-    /** 管道符 `|` 后是否保留单个空格（对普通匿名参数不生效），默认为 `false`。 */
+    /** Whether to keep a single space after the pipe `|` (does not apply to regular anonymous parameters). Defaults to `false`. */
     readonly spaceAfterPipe?: boolean;
     /**
-     * 分隔符前的空格数（须为 `>= 0` 的整数）；在 `'aligned'` 模式下表示最长键名与分隔符之间的最小间隔。
-     * 未指定时随 `style` 取默认值：`'compact'` 为 `0`，`'spaced'` 与 `'aligned'` 为 `1`。
+     * Number of spaces before the separator (must be an integer `>= 0`); in `'aligned'` mode, this is the minimum gap between the longest key and the separator.
+     * Defaults based on `style`: `0` for `'compact'`, `1` for `'spaced'` and `'aligned'`.
      */
     readonly spaceBeforeSeparator?: number;
     /**
-     * 分隔符后的空格数（须为 `>= 0` 的整数）。
-     * 未指定时随 `style` 取默认值：`'compact'` 为 `0`，`'spaced'` 与 `'aligned'` 为 `1`。
+     * Number of spaces after the separator (must be an integer `>= 0`).
+     * Defaults based on `style`: `0` for `'compact'`, `1` for `'spaced'` and `'aligned'`.
      */
     readonly spaceAfterSeparator?: number;
-    /** 参数值为空时是否在分隔符后保留 `spaceAfterSeparator` 个尾随空格，默认为 `false`。 */
+    /** Whether to retain `spaceAfterSeparator` trailing spaces after the separator when a parameter value is empty. Defaults to `false`. */
     readonly trailingSpaceOnEmptyValue?: boolean;
-    /** 模板结束符 `}}` 是否独占一行，默认为 `true`（为 `false` 时紧贴最后一个参数末尾）。 */
+    /** Whether the closing `}}` is placed on its own line. Defaults to `true` (when `false`, it is placed directly after the last parameter). */
     readonly closingNewline?: boolean;
 }
 ```

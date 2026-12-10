@@ -1,66 +1,66 @@
 ---
-规则 ID: style/heading-blank-lines
-分类: style
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: style/heading-blank-lines
+category: style
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `style/heading-blank-lines`
 
-## 规则说明
+## Rule Details
 
-规范化顶层章节标题前后的空行数量，默认在标题前保留 1 个空行、标题后不留空行，并对连续相邻标题豁免空行插入。
+Normalizes the number of blank lines before and after top-level section headings, keeping 1 blank line before and 0 blank lines after by default, while exempting consecutive adjacent headings from blank-line insertion.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-统一的标题空行布局有助于在长篇 wikitext 中快速定位章节结构，同时避免破坏文档首尾或局部容器内的排版：
+Consistent blank-line spacing around headings makes long wikitext documents easier to scan while avoiding unintended changes at document boundaries or inside local containers:
 
-1. **默认关闭**：标题空行属于较主观的排版风格，需在配置中显式开启。
-2. **仅作用于顶层标题**：仅作用于页面顶层的章节标题，跳过模板参数、表格单元格或标签内部的标题。
-3. **首尾与相邻标题豁免**：文档开头（BOF）与末尾（EOF，含标题后直至文档末尾仅剩分类或文末跨语言链接块的情形）不强行调整空行，避免与分类区留白或 `style/trailing-categories` 冲突；默认模式下（`allowConsecutive: true`），紧邻的连续标题之间不强制插空行。`allowConsecutive: false` 时，连续标题间的空行数取 `max(before, after)`——两个标题的配置冲突时以较大值折中（如 `before: 0, after: 1` 时标题间仍有 1 个空行）。
-4. **受保护上下文与空白行保护**：`<nowiki>`、`<pre>` 等受保护标签内部及 HTML 注释不会被识别为标题；若标题前后紧邻含行首空格等受保护的水平空白行，会保守跳过调整，避免破坏预格式化上下文或凭空增加多余空行。
+1. **Disabled by default**: Blank lines around headings are an opinionated formatting preference and must be explicitly enabled in configuration.
+2. **Top-level headings only**: Applies only to top-level section headings on the page, skipping headings inside template parameters, table cells, or tags.
+3. **Boundary and consecutive-heading exemptions**: Does not force blank-line adjustments at the beginning of the document (BOF) or at the end of the document (EOF, including when only categories or trailing interlanguage links remain after a heading), preventing conflicts with category spacing or `style/trailing-categories`. In the default mode (`allowConsecutive: true`), blank lines are not forced between immediately consecutive headings. When `allowConsecutive: false`, the blank line count between consecutive headings uses `max(before, after)`—resolving asymmetric settings by choosing the larger value (for example, `before: 0, after: 1` still keeps 1 blank line between headings).
+4. **Protected contexts and whitespace-only lines**: Headings inside `<nowiki>`, `<pre>`, and other protected tags or HTML comments are ignored. If a heading is immediately adjacent to a protected horizontal-whitespace line (such as one with leading spaces), adjustment is conservatively skipped to avoid breaking preformatted blocks or introducing extra blank lines.
 
-## 示例
+## Examples
 
-### 默认模式（`before: 1, after: 0`）
+### Default Mode (`before: 1, after: 0`)
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('前文\n== 标题 ==\n\n正文', {
+const result = tidy('Intro\n== Heading ==\n\nBody', {
     rules: {
         'style/heading-blank-lines': 'on',
     },
 });
-// result.code === '前文\n\n== 标题 ==\n正文'
+// result.code === 'Intro\n\n== Heading ==\nBody'
 ```
 
-### 自定义前后空行
+### Custom Blank Lines Before and After
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('== 一级 ==\n=== 二级 ===\n正文', {
+const result = tidy('== Level 1 ==\n=== Level 2 ===\nBody', {
     rules: {
         'style/heading-blank-lines': ['on', { before: 1, after: 1, allowConsecutive: false }],
     },
 });
-// result.code === '== 一级 ==\n\n=== 二级 ===\n\n正文'
+// result.code === '== Level 1 ==\n\n=== Level 2 ===\n\nBody'
 ```
 
-## 配置选项
+## Options
 
 ```ts
 export type BlankLineCount = 0 | 1;
 
 export interface HeadingBlankLinesOptions {
-    /** 标题前期望保留的空行数，默认为 `1`。 */
+    /** Desired number of blank lines before a heading. Defaults to `1`. */
     readonly before?: BlankLineCount;
-    /** 标题后期望保留的空行数，默认为 `0`。 */
+    /** Desired number of blank lines after a heading. Defaults to `0`. */
     readonly after?: BlankLineCount;
-    /** 相邻两个标题之间是否豁免空行调整，默认为 `true`。 */
+    /** Whether to exempt consecutive adjacent headings from blank-line adjustment. Defaults to `true`. */
     readonly allowConsecutive?: boolean;
 }
 ```

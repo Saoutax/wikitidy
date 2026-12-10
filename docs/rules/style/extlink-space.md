@@ -1,36 +1,36 @@
 ---
-规则 ID: style/extlink-space
-分类: style
-安全性: safe
-零配置默认开启: 是
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: style/extlink-space
+category: style
+safety: safe
+zeroConfigEnabled: true
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `style/extlink-space`
 
-## 规则说明
+## Rule Details
 
-规范化外部链接 `[url text]` 中网址与显示文本之间的空白为单个 ASCII 空格，并移除无显示文本的外部链接中的多余尾随空白。
+Normalizes whitespace between the URL and display text in external links (`[url text]`) to a single ASCII space, and removes redundant trailing whitespace in external links without display text.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 MediaWiki 中，外部链接的网址与显示文本之间只需单个空格分隔；多余空格或制表符在渲染时通常被折叠，清理后可保持源码整洁且不改变链接目标与显示语义：
+In MediaWiki, only a single space is needed between an external link's URL and its display text. Extra spaces or tabs are typically collapsed during rendering, so cleaning them keeps wikitext tidy without altering the link target or rendered output:
 
-1. **带文本外部链接**：将 `[https://example.com   示例]` 或 `[https://example.com\t示例]` 规范化为 `[https://example.com 示例]`，同时保留链接文本内部嵌套的模板、注释等节点。
-2. **无文本外部链接**：将 `[https://example.com   ]` 中的尾随空白移除，化简为 `[https://example.com]`。
-3. **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`（含 `<pre format="wikitext">`）、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释内部。
+1. **External links with display text**: Normalizes `[https://example.com   Example]` or `[https://example.com\tExample]` to `[https://example.com Example]`, while preserving nested templates, comments, and other nodes inside the display text.
+2. **External links without display text**: Removes trailing whitespace from `[https://example.com   ]`, simplifying it to `[https://example.com]`.
+3. **Protected contexts**: Automatically skips `<nowiki>`, `<pre>` (including `<pre format="wikitext">`), `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
-## 示例
+## Examples
 
-改写前：
+Before:
 
 ```wikitext
-参见 [https://example.com   此处] 与 [https://example.org  ]。
+See [https://example.com   here] and [https://example.org  ].
 ```
 
-改写后：
+After:
 
 ```wikitext
-参见 [https://example.com 此处] 与 [https://example.org]。
+See [https://example.com here] and [https://example.org].
 ```

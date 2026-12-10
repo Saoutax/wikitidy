@@ -1,48 +1,48 @@
 ---
-规则 ID: style/redirect-syntax
-分类: style
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: style/redirect-syntax
+category: style
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `style/redirect-syntax`
 
-## 规则说明
+## Rule Details
 
-将 MediaWiki 重定向页中本地化、非全大写或含可选冒号及非标准空白的重定向前缀（如 `#重定向 [[目标]]`、`#重新導向:[[目標]]`、`#redirect  [[Target]]`、`＃リダイレクト\n[[目標]]`）统一规范化为标准的 `#REDIRECT `（全大写、无冒号、与目标链接间保留单个空格）。
+Normalizes localized, non-uppercase, optional-colon, or non-standard-whitespace MediaWiki redirect prefixes (such as `#重定向 [[目标]]`, `#重新導向:[[目標]]`, `#redirect  [[Target]]`, and `＃リダイレクト\n[[目標]]`) to the standard `#REDIRECT ` prefix (uppercase, no colon, and a single space before the target link).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-MediaWiki 在多语言维基中允许使用本地化重定向关键词、大小写变体、可选半角冒号以及任意空白分隔符；统一为标准 `#REDIRECT ` 可提升跨语言与多人协作场景下的源码一致性与可读性：
+MediaWiki allows localized redirect keywords, case variants, an optional half-width colon, and arbitrary whitespace separators on multilingual wikis. Standardizing them to `#REDIRECT ` improves source consistency and readability in multilingual and collaborative workflows:
 
-1. **统一标准前缀**：
-    - 将本地化重定向关键词与全角写法转为标准英文全大写 `#REDIRECT`（如 `#重定向 [[目标]]` → `#REDIRECT [[目标]]`、`#重新導向 [[目標]]` → `#REDIRECT [[目標]]`、`＃リダイレクト [[目標]]` → `#REDIRECT [[目標]]`）；
-    - 将英文大小写变体统一为全大写（如 `#redirect [[Target]]`、`#Redirect [[Target]]` → `#REDIRECT [[Target]]`）；
-    - 移除重定向关键词后的可选半角冒号 `:`，并将关键词与 `[[` 之间的空白统一为单个 ASCII 空格（如 `#重定向:[[目标]]`、`#REDIRECT[[Target]]`、`#REDIRECT\n[[Target]]` → `#REDIRECT [[目标]]`）。
-2. **尊重当前站点配置**：仅改写当前站点配置识别为合法重定向的内容；若自定义站点未启用英文 `#redirect` 魔术字，则保守跳过，避免破坏重定向功能。
-3. **最小作用范围**：仅改写重定向关键词至目标链接 `[[` 之间的前缀，保留重定向标记前的原有前导空白/空行，以及目标链接和其后的分类、状态开关等原有内容；如需一并移除重定向链接中无效的显示文本，可配合启用 [`lint/redirect-link-text`](../lint/redirect-link-text.md)。
-4. **受保护与非重定向语境**：不会改写位于正文非首行、`<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`、HTML 注释、`<includeonly>` 或模板参数中的重定向字样，也不会改写使用全角冒号或目标无效的非法写法。
-5. **默认关闭**：不同维基社区对 `#重定向`、`#転送` 或 `#Redirect` 等写法可能存在既有习惯，本规则在零配置下默认关闭，须在 `rules` 中显式开启。本规则无额外配置选项。
+1. **Standardized prefix**:
+    - Converts localized redirect keywords and full-width variants to uppercase English `#REDIRECT` (for example, `#重定向 [[目标]]` → `#REDIRECT [[目标]]`, `#重新導向 [[目標]]` → `#REDIRECT [[目標]]`, and `＃リダイレクト [[目標]]` → `#REDIRECT [[目標]]`);
+    - Converts English case variants to uppercase (for example, `#redirect [[Target]]` and `#Redirect [[Target]]` → `#REDIRECT [[Target]]`);
+    - Removes the optional half-width colon `:` after the redirect keyword and normalizes whitespace between the keyword and `[[` to a single ASCII space (for example, `#重定向:[[目标]]`, `#REDIRECT[[Target]]`, and `#REDIRECT\n[[Target]]` → `#REDIRECT [[目标]]`).
+2. **Respects the current site configuration**: Rewrites only redirects recognized as valid under the current site configuration. If a custom site does not enable the English `#redirect` magic word, the rule conservatively skips rewriting to avoid breaking redirects.
+3. **Minimal scope**: Modifies only the prefix between the redirect keyword and the target link `[[`, preserving any leading whitespace/blank lines before the redirect marker as well as the target link and any following categories, behavior switches, or other content. To also remove ineffective display text from redirect links, pair this rule with [`lint/redirect-link-text`](../lint/redirect-link-text.md).
+4. **Protected and non-redirect contexts**: Does not modify redirect-like text on non-initial body lines, inside `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, `<includeonly>`, or template parameters, nor invalid forms using a full-width colon or an invalid target.
+5. **Disabled by default**: Different wiki communities may have established conventions such as `#重定向`, `#転送`, or `#Redirect`. This rule is disabled by default under zero configuration and must be explicitly enabled in `rules`. It has no additional options.
 
-## 示例
+## Examples
 
-### 触发规范化
+### Normalized Prefixes
 
-改写前：
+Before:
 
 ```wikitext
 #重定向 [[目标页面]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 #REDIRECT [[目标页面]]
 ```
 
-带可选冒号、大小写或非标准空白的前缀：
+Prefixes with an optional colon, mixed casing, or non-standard whitespace:
 
 ```wikitext
 #重新導向:[[目標頁面]]
@@ -51,7 +51,7 @@ MediaWiki 在多语言维基中允许使用本地化重定向关键词、大小�
 [[目標ページ]]
 ```
 
-分别改写为：
+Are respectively normalized to:
 
 ```wikitext
 #REDIRECT [[目標頁面]]
@@ -59,18 +59,18 @@ MediaWiki 在多语言维基中允许使用本地化重定向关键词、大小�
 #REDIRECT [[目標ページ]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Modified
 
 ```wikitext
-#REDIRECT [[目标页面]]
+#REDIRECT [[Target page]]
 #重定向：[[目标页面]]
-正文段落
+Body paragraph
 #重定向 [[目标页面]]
 <nowiki>#重定向 [[目标页面]]</nowiki>
 <!-- #重定向 [[目标页面]] -->
 ```
 
-### 启用方式
+### Enabling the Rule
 
 ```ts
 import { tidy } from 'wikitidy';

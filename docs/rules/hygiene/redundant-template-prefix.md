@@ -1,58 +1,58 @@
 ---
-规则 ID: hygiene/redundant-template-prefix
-分类: hygiene
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: hygiene/redundant-template-prefix
+category: hygiene
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `hygiene/redundant-template-prefix`
 
-## 规则说明
+## Rule Details
 
-移除模板调用中冗余的模板命名空间前缀（例如将 `{{Template:Example}}` 化简为 `{{Example}}`），依据当前站点配置动态识别所有模板命名空间别名。
+Removes redundant template namespace prefixes from template transclusions (for example, simplifying `{{Template:Example}}` to `{{Example}}`), dynamically recognizing all template namespace aliases from the active site configuration.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 MediaWiki 中，`{{...}}` 默认指向模板命名空间，显式写出 `Template:` 或对应的本地化别名通常是多余的。本规则会依据调用方在 `wikiparser-node` 的 `Parser.config` 中配置的模板命名空间别名（包含大小写、下划线/空格变体、多语言及自定义站点别名），以最小改动剥离冗余前缀、冒号及冒号后紧邻的水平空白，并保留原模板名的大小写、下划线、外侧空白、换行与 HTML 注释。
+In MediaWiki, `{{...}}` defaults to the Template namespace, so explicitly writing `Template:` or a localized alias is usually unnecessary. Using the template namespace aliases configured by the caller in `wikiparser-node`'s `Parser.config` (including case variants, underscore/space variants, multilingual aliases, and custom site aliases), this rule minimally strips the redundant prefix, its colon, and any horizontal whitespace immediately following the colon, while preserving the original template name's casing, underscores, outer whitespace, line breaks, and HTML comments.
 
-对于带引用修饰符（如 `subst:`、`safesubst:`、`msg:`、`raw:` 及其本地化别名）或带冗余前导冒号（如 `{{:Template:Example}}`）的模板调用，本规则会在保留修饰符本身的前提下同样剥离冗余的模板命名空间前缀。
+For template transclusions with transclusion modifiers (such as `subst:`, `safesubst:`, `msg:`, `raw:`, and their localized aliases) or a redundant leading colon (such as `{{:Template:Example}}`), this rule similarly strips the redundant template namespace prefix while preserving the modifier itself.
 
-以下情况会**自动跳过**：
+The following cases are **automatically skipped**:
 
-1. **普通调用与其他命名空间**：已省略模板前缀的调用（如 `{{Example}}`）、主命名空间嵌入（如 `{{:Example}}`）、其他命名空间嵌入（如 `{{User:Example}}`、`{{Template talk:Example}}`）以及解析器函数与魔术字（如 `{{#if:...}}`、`{{msgnw:Template:Example}}`、`{{int:Template:Example}}`）。
-2. **双前缀与其他命名空间冲突**：剥离前缀后会改变目标命名空间或页面的写法（如 `{{Template:Template:Example}}`、`{{Template:User:Example}}`、`{{Template:Talk:Example}}`）。
-3. **主命名空间与子页面路径冲突**：剥离前缀后以 `:`、`/` 或 `../` 开头的写法（如 `{{Template:/sub}}`、`{{Template:&#47;sub}}`）。
-4. **魔术字、解析器函数与引用修饰符冲突**：剥离前缀后会触发引用修饰符、解析器函数或魔术字变量的写法（如 `{{Template:PAGENAME}}`、`{{subst:Template:PAGENAME}}`、`{{Template:!}}`、`{{Template:lc:abc}}`、`{{msg:Template:lc:abc}}`、`{{Template:subst:Foo}}`）。已带 `msg:` / `raw:` 修饰符且仅与无冒号魔术字变量同名的调用（如 `{{msg:Template:PAGENAME}}`）仍可安全化简为 `{{msg:PAGENAME}}`。
-5. **动态模板名与包含控制标签**：模板名中包含嵌套模板、模板参数或 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 等动态内容（如 `{{Template:{{name}}}}`、`{{Template:{{{1}}}}}`）。
-6. **注释截断前缀**：HTML 注释夹在前缀与冒号之间的写法（如 `{{Template<!-- 注释 -->:Example}}`）。
-7. **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`（含 `<pre format="wikitext">`）、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释内部。
+1. **Normal transclusions and other namespaces**: Transclusions that already omit the template prefix (such as `{{Example}}`), main-namespace transclusions (such as `{{:Example}}`), transclusions from other namespaces (such as `{{User:Example}}`, `{{Template talk:Example}}`), and parser functions or magic words (such as `{{#if:...}}`, `{{msgnw:Template:Example}}`, `{{int:Template:Example}}`).
+2. **Double prefixes and namespace collisions**: Cases where stripping the prefix would change the target namespace or page (such as `{{Template:Template:Example}}`, `{{Template:User:Example}}`, `{{Template:Talk:Example}}`).
+3. **Main-namespace and subpage path collisions**: Cases where the name after stripping would start with `:`, `/`, or `../` (such as `{{Template:/sub}}`, `{{Template:&#47;sub}}`).
+4. **Magic word, parser function, and modifier collisions**: Cases where stripping the prefix would invoke a transclusion modifier, parser function, or magic word variable (such as `{{Template:PAGENAME}}`, `{{subst:Template:PAGENAME}}`, `{{Template:!}}`, `{{Template:lc:abc}}`, `{{msg:Template:lc:abc}}`, `{{Template:subst:Foo}}`). Transclusions that already have a `msg:` / `raw:` modifier and only collide with a colon-less magic word variable (such as `{{msg:Template:PAGENAME}}`) can still be safely simplified to `{{msg:PAGENAME}}`.
+5. **Dynamic template names and transclusion control tags**: Template names containing nested templates, template parameters, or `<noinclude>` / `<includeonly>` / `<onlyinclude>` tags (such as `{{Template:{{name}}}}`, `{{Template:{{{1}}}}}`).
+6. **Comment interrupting the prefix**: Cases where an HTML comment separates the prefix from the colon (such as `{{Template<!-- comment -->:Example}}`).
+7. **Protected contexts**: Automatically skips content inside `<nowiki>`, `<pre>` (including `<pre format="wikitext">`), `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
-## 启用方式
+## Usage
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 hygiene 分类
+// Option 1: Enable the hygiene category
 tidy('{{Template:Example|a=1}}', {
     categories: { hygiene: 'on' },
 });
 
-// 方式二：单独启用本规则
+// Option 2: Enable this rule individually
 tidy('{{Template:Example|a=1}}', {
     rules: { 'hygiene/redundant-template-prefix': 'on' },
 });
 ```
 
 > [!NOTE]
-> 模板命名空间别名以及魔术字、解析器函数冲突校验均读取自调用方配置给 `wikiparser-node` 的 `Parser.config`（调用 `tidyAst()` 时同步遵循已解析文档自身绑定的配置）。如需适配特定维基站点的自定义配置，请在解析前正确配置 `Parser.config`。
+> Template namespace aliases as well as magic word and parser function collision checks are read from the `Parser.config` configured by the caller on `wikiparser-node` (when calling `tidyAst()`, the configuration bound to the parsed document is respected). To support custom site configurations, configure `Parser.config` properly before parsing.
 
-## 示例
+## Examples
 
-### 触发化简
+### Simplified
 
-改写前：
+Before:
 
 ```wikitext
 {{Template:Example}}
@@ -64,7 +64,7 @@ tidy('{{Template:Example|a=1}}', {
 {{Template:Outer|a={{模板:Inner}}}}
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{Example}}
@@ -76,7 +76,7 @@ tidy('{{Template:Example|a=1}}', {
 {{Outer|a={{Inner}}}}
 ```
 
-### 不会触发的边界情况
+### Unchanged edge cases
 
 ```wikitext
 {{Example}}
@@ -89,6 +89,6 @@ tidy('{{Template:Example|a=1}}', {
 {{Template:lc:abc}}
 {{Template:subst:Foo}}
 {{Template:{{name}}}}
-{{Template<!-- 注释 -->:Example}}
+{{Template<!-- comment -->:Example}}
 <nowiki>{{Template:Example}}</nowiki>
 ```

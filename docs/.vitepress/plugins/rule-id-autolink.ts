@@ -1,11 +1,15 @@
 import type { MarkdownRenderer } from 'vitepress';
-import { extractRuleIdFromEnv } from '../shared/rule-meta.js';
+import {
+    extractLocaleFromEnv,
+    extractRuleIdFromEnv,
+    getLocalePrefix,
+} from '../shared/rule-meta.js';
 
 const HTML_LINK_OPEN_RE = /^<a\b[^>]*>$/iu;
 const HTML_LINK_CLOSE_RE = /^<\/a\s*>$/iu;
 
 /**
- * markdown-it 插件：将正文中精确匹配已注册规则 ID 的行内代码自动包裹为对应规则页链接。
+ * markdown-it 插件：将正文中精确匹配已注册规则 ID 的行内代码自动包裹为对应语言的规则页链接。
  *
  * 自动跳过标题内、已在链接内及指向当前规则页自身的片段，不改动 Markdown 源文件。
  */
@@ -13,6 +17,8 @@ export const createRuleIdAutolinkPlugin =
     (knownRuleIds: ReadonlySet<string>): ((md: MarkdownRenderer) => void) =>
     (md) => {
         md.core.ruler.push('wikitidy-rule-id-autolink', (state) => {
+            const locale = extractLocaleFromEnv(state.env);
+            const localePrefix = getLocalePrefix(locale);
             const currentRuleId = extractRuleIdFromEnv(state.env);
             let headingDepth = 0;
 
@@ -64,7 +70,7 @@ export const createRuleIdAutolinkPlugin =
                         child.content !== currentRuleId
                     ) {
                         const linkOpen = new state.Token('link_open', 'a', 1);
-                        linkOpen.attrSet('href', `/rules/${child.content}`);
+                        linkOpen.attrSet('href', `${localePrefix}/rules/${child.content}`);
                         linkOpen.attrSet('class', 'wt-rule-autolink');
 
                         const linkClose = new state.Token('link_close', 'a', -1);

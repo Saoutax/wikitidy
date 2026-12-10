@@ -1,47 +1,47 @@
 ---
-规则 ID: style/trailing-whitespace
-分类: style
-安全性: safe
-零配置默认开启: 是
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: style/trailing-whitespace
+category: style
+safety: safe
+zeroConfigEnabled: true
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `style/trailing-whitespace`
 
-## 规则说明
+## Rule Details
 
-移除 MediaWiki wikitext 行尾、纯空白行以及文档末尾中不影响渲染的 ASCII 空格（` `）与制表符（`\t`）。
+Removes ASCII spaces (` `) and tabs (`\t`) at the end of lines, on whitespace-only lines, and at the end of the document when they do not affect rendering.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-行尾多余空格与制表符通常不可见，容易污染源码 diff 且在常规 MediaWiki 渲染中会被忽略。为确保不改变 wikitext 渲染语义或破坏受保护语法，本规则严格遵守以下边界：
+Trailing spaces and tabs are usually invisible, clutter source diffs, and are ignored in normal MediaWiki rendering. To avoid changing rendering semantics or corrupting protected syntax, this rule strictly observes the following boundaries:
 
-1. **仅移除 ASCII 水平空白**：仅移除空格（` `）与制表符（`\t`）；保留 `\u00A0`（不换行空格）、`\u3000`（全角空格）等在 MediaWiki 与 HTML 中不会被折叠的 Unicode 空白字符。
-2. **保护缩进 `<pre>` 行**：以 ASCII 空格开头的行（含全空白行）一律跳过并保留其行尾空白——缩进 `<pre>` 块打开后，仅含空格的行会延续 pre 块，清空行首空格会将其拆成两个 pre；仅含制表符的纯空白行不触发 pre，随行尾空白一并清空。
-3. **受保护上下文与内部语法**：自动跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 等扩展标签、HTML 注释、模板调用/解析器函数/参数以及各类标签属性内部，仅处理普通 wikitext 与外层结构（如标题、列表、表格单元格）行尾。
+1. **ASCII horizontal whitespace only**: Removes only spaces (` `) and tabs (`\t`), preserving Unicode whitespace characters such as `\u00A0` (non-breaking space) and `\u3000` (ideographic full-width space) that are not collapsed by MediaWiki or HTML.
+2. **Protects indented `<pre>` lines**: Lines starting with an ASCII space (including space-only lines) are skipped with their trailing whitespace intact—once an indented `<pre>` block is open, a space-only line continues the preformatted block, whereas stripping its leading spaces would split it into two `<pre>` blocks. Tab-only blank lines do not trigger `<pre>` and are cleared along with trailing whitespace.
+3. **Protected contexts and inner syntax**: Automatically skips `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, and other extension tags, HTML comments, template calls, parser functions, parameters, and tag attributes, trimming only plain wikitext and outer structural line endings (such as headings, lists, and table cells).
 
-## 示例
+## Examples
 
-### 常规清理
+### Standard Cleanup
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const input = '== 标题 ==  \n第一段正文\t \n\t\n* 列表项  ';
+const input = '== Heading ==  \nFirst paragraph\t \n\t\n* List item  ';
 const result = tidy(input);
-// result.code === '== 标题 ==\n第一段正文\n\n* 列表项'
+// result.code === '== Heading ==\nFirst paragraph\n\n* List item'
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Modified
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 缩进预格式化行、Unicode 空白与受保护上下文均保持原样
-tidy(' 缩进预格式化行  \n'); // ' 缩进预格式化行  \n'
-tidy('正文\u00A0\n正文\u3000\n'); // '正文\u00A0\n正文\u3000\n'
-tidy('<nowiki>保留行尾空格  </nowiki>'); // '<nowiki>保留行尾空格  </nowiki>'
-tidy('<!-- 注释内行尾  -->'); // '<!-- 注释内行尾  -->'
-tidy('{{模板|参数值  \n}}'); // '{{模板|参数值  \n}}'
+// Indented preformatted lines, Unicode whitespace, and protected contexts remain untouched
+tidy(' Indented preformatted line  \n'); // ' Indented preformatted line  \n'
+tidy('Text\u00A0\nText\u3000\n'); // 'Text\u00A0\nText\u3000\n'
+tidy('<nowiki>Keep trailing spaces  </nowiki>'); // '<nowiki>Keep trailing spaces  </nowiki>'
+tidy('<!-- Trailing spaces in comment  -->'); // '<!-- Trailing spaces in comment  -->'
+tidy('{{Template|param value  \n}}'); // '{{Template|param value  \n}}'
 ```

@@ -1,12 +1,12 @@
-# API 参考
+# API Reference
 
-`wikitidy` 的全部公开函数与 TypeScript 类型均从包入口 `wikitidy` 导出。
+All public functions and TypeScript types are exported from the package entry point `wikitidy`.
 
-## 函数
+## Functions
 
 ### `tidy(wikitext, options?)`
 
-使用内置规则对纯文本 `wikitext` 执行完整整理，`options` 详见 [配置指南](configuration.md)。
+Runs the full tidying pipeline on a plain `wikitext` string. See [Configuration](configuration.md) for `options`.
 
 ```ts
 function tidy(wikitext: string, options?: TidyOptions): TidyResult;
@@ -15,7 +15,7 @@ function tidy(wikitext: string, options?: TidyOptions): TidyResult;
 ```ts
 import { tidy } from 'wikitidy';
 
-const res = tidy('==标题==\n[[示例|示例]]', {
+const res = tidy('==Heading==\n[[Example|Example]]', {
     categories: { hygiene: 'on' },
 });
 ```
@@ -24,7 +24,7 @@ const res = tidy('==标题==\n[[示例|示例]]', {
 
 ### `createTidier(options?)`
 
-预解析并校验一次 `options`（非法配置会立即抛出异常），返回可复用的 `Tidier` 实例，适合批量处理多篇文档。
+Validates and resolves `options` once (throwing immediately on invalid configuration) and returns a reusable `Tidier` instance — ideal for batch-processing multiple documents.
 
 ```ts
 function createTidier(options?: TidyOptions): Tidier;
@@ -38,40 +38,40 @@ const tidier = createTidier({
     categories: { lint: 'on', hygiene: 'on' },
 });
 
-const r1 = tidier.tidy('==一==');
-const r2 = tidier.tidyAst(Parser.parse('==二=='));
+const r1 = tidier.tidy('==One==');
+const r2 = tidier.tidyAst(Parser.parse('==Two=='));
 ```
 
 ---
 
 ### `tidyAst(root, options?)`
 
-原地整理已解析的 AST 根节点 `root`（直接修改 `root` 的子节点）。
+Tidies an already-parsed AST root node in place (mutating the child nodes of `root`).
 
 ```ts
 function tidyAst(root: Token, options?: TidyOptions): TidyResult;
 ```
 
 > [!WARNING]
-> `tidyAst()` 仅支持基于 AST 的整理规则。如果配置中启用了依赖原始文本的规则（例如开启了 `categories: { lint: 'on' }`），这些规则会被跳过，并在 `result.warnings` 中返回一条提示信息：
+> `tidyAst()` only supports AST-based rules. If your configuration enables rules that depend on raw source text (for example via `categories: { lint: 'on' }`), those rules are skipped and a warning is added to `result.warnings`:
 >
 > `tidyAst() skipped the lint-fix phase; use tidy() or disable: lint/self-closing-end-tag`
 
 ---
 
-## 返回结果与核心类型
+## Return Value & Core Types
 
 ### `TidyResult`
 
 ```ts
 export interface TidyResult {
-    /** 处理后的 wikitext 文本。 */
+    /** The tidied wikitext output. */
     readonly code: string;
-    /** 输出 `code` 是否与输入存在差异。 */
+    /** Whether `code` differs from the input. */
     readonly changed: boolean;
-    /** 实际修改了文档的规则 ID 列表，按实际执行顺序排列。 */
+    /** IDs of rules that actually modified the document, in execution order. */
     readonly appliedRules: readonly string[];
-    /** 非致命的可读提示信息（如 `tidyAst` 跳过不适用规则或跳过冲突补丁时的说明）。 */
+    /** Non-fatal human-readable notices (e.g., rules skipped by `tidyAst` or overlapping patches). */
     readonly warnings: readonly string[];
 }
 ```
@@ -80,16 +80,16 @@ export interface TidyResult {
 
 ```ts
 export interface Tidier {
-    /** 对纯文本 wikitext 执行完整整理。 */
+    /** Runs full tidying on a plain wikitext string. */
     tidy(wikitext: string): TidyResult;
-    /** 对已解析的 AST 根节点原地执行 AST 整理。 */
+    /** Runs AST tidying in place on an already-parsed AST root. */
     tidyAst(root: Token): TidyResult;
 }
 ```
 
 ### `Token`
 
-表示 `wikiparser-node` 解析产出的 AST 节点类型，由 `Parser.parse()` 返回值推导得出：
+Represents the AST node type produced by `wikiparser-node`, inferred from the return type of `Parser.parse()`:
 
 ```ts
 export type Token = ReturnType<Parser['parse']>;
@@ -97,23 +97,23 @@ export type Token = ReturnType<Parser['parse']>;
 
 ---
 
-## 全部导出类型清单
+## Exported Type Reference
 
-除上述 `tidy`、`createTidier`、`tidyAst` 与 `TidyResult`、`Tidier`、`Token` 外，`wikitidy` 还导出以下 TypeScript 类型以便外部精确约束配置：
+In addition to `tidy`, `createTidier`, `tidyAst`, `TidyResult`, `Tidier`, and `Token`, `wikitidy` exports the following TypeScript types for strict configuration typing:
 
-- `TidyOptions` — 顶层配置类型（已绑定内置 `RuleOptionsMap`）。
+- `TidyOptions` — Top-level options type bound to the built-in `RuleOptionsMap`.
 - `RuleCategory` — `'style' | 'lint' | 'hygiene'`
 - `RuleSafety` — `'safe' | 'unsafe'`
-- `RulePhase` — 规则执行阶段类型（`'lint-fix' | 'ast-fix' | 'ast-format'`）
+- `RulePhase` — Execution phase type (`'lint-fix' | 'ast-fix' | 'ast-format'`)
 - `RuleSwitch` — `'on' | 'off'`
 - `RuleConfig<TOptions>` — `RuleSwitch | readonly ['on', TOptions]`
 - `RuleOptions` — `Readonly<Record<string, unknown>>`
-- `RulesConfig<TRules>` — 按规则 ID 映射的配置覆盖表类型
-- `RuleOptionsMap` — 所有内置规则 ID 与其对应选项类型的映射表
-- `BlankLineCount`、`HeadingBlankLinesOptions` — `style/heading-blank-lines` 规则选项类型
-- `HeadingSpaceOptions`、`HeadingSpaceSpacing` — `style/heading-space` 规则选项类型
-- `ListMarkerSpaceOptions` — `style/list-marker-space` 规则选项类型
-- `TemplateKeyWidthMode`、`TemplateLayoutOptions`、`TemplateLayoutStyle`、`TemplateMatcher` — `style/template-layout` 规则选项类型（`TemplateMatcher` 同时用于 `style/template-name`）
-- `TemplateNameFirstLetter`、`TemplateNameOptions`、`TemplateNameSeparator` — `style/template-name` 规则选项类型
-- `CategoryStyle`、`TrailingCategoriesOptions` — `style/trailing-categories` 规则选项类型
-- `VoidTagStyle`、`VoidTagStyleOptions` — `style/void-tag-style` 规则选项类型
+- `RulesConfig<TRules>` — Rule override map keyed by rule ID
+- `RuleOptionsMap` — Map from every built-in rule ID to its option interface
+- `BlankLineCount`, `HeadingBlankLinesOptions` — Option types for `style/heading-blank-lines`
+- `HeadingSpaceOptions`, `HeadingSpaceSpacing` — Option types for `style/heading-space`
+- `ListMarkerSpaceOptions` — Option type for `style/list-marker-space`
+- `TemplateKeyWidthMode`, `TemplateLayoutOptions`, `TemplateLayoutStyle`, `TemplateMatcher` — Option types for `style/template-layout` (`TemplateMatcher` is also used by `style/template-name`)
+- `TemplateNameFirstLetter`, `TemplateNameOptions`, `TemplateNameSeparator` — Option types for `style/template-name`
+- `CategoryStyle`, `TrailingCategoriesOptions` — Option types for `style/trailing-categories`
+- `VoidTagStyle`, `VoidTagStyleOptions` — Option types for `style/void-tag-style`

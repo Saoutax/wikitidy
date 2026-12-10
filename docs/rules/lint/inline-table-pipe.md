@@ -1,29 +1,29 @@
 ---
-规则 ID: lint/inline-table-pipe
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/inline-table-pipe
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/inline-table-pipe`
 
-## 规则说明
+## Rule Details
 
-将表格跨行单元格文本中出现的 `||` 替换为换行后的新单元格分隔符（td 为 `\n|`，th 为 `\n!`，caption 为 `\n|+`）。
+Replaces `||` inside multiline table cell text with a newline followed by a new cell delimiter (`\n|` for `td`, `\n!` for `th`, and `\n|+` for `caption`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-将文本中的 `||` 改写为新单元格分隔符会直接改变表格结构与渲染输出，若单元格内容原本有意包含 `||` 文本则会产生误改，因此本规则标记为 `unsafe` 且默认关闭。跨行单元格文本中出现的单个 `|` 会保持原样。
-
-> [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
-
-## 启用方式
+Rewriting `||` in cell text as a new cell delimiter directly changes table structure and rendered output. If the cell content intentionally contains literal `||` text, this rule will alter it unexpectedly; therefore, it is marked as `unsafe` and disabled by default. A single `|` appearing in multiline cell text is left unchanged.
 
 > [!NOTE]
-> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
+
+## How to Enable
+
+> [!NOTE]
+> This rule is disabled by default and will not be enabled automatically even when both the `lint` category and `allowUnsafe: true` are set. Enable it explicitly under `rules`.
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -33,11 +33,11 @@ tidy('{|\n| a\nb || c\n|}', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
+Before:
 
 ```wikitext
 {|
@@ -46,7 +46,7 @@ b || c
 |}
 ```
 
-改写后：
+After:
 
 ```wikitext
 {|
@@ -56,7 +56,7 @@ b
 |}
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```wikitext
 {|

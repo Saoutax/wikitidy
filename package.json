@@ -1,7 +1,7 @@
 {
   "name": "wikitidy",
   "version": "0.2.1",
-  "description": "Site-independent MediaWiki wikitext tidier: formatting, safe lint fixes and redundant syntax cleanup, built on wikiparser-node.",
+  "description": "Format, safely fix, and clean up MediaWiki wikitext. Site-independent, idempotent, and zero-config safe by default — powered by wikiparser-node.",
   "keywords": [
     "ast",
     "formatter",

@@ -1,31 +1,31 @@
 ---
-规则 ID: lint/unescaped-query-equal
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/unescaped-query-equal
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/unescaped-query-equal`
 
-## 规则说明
+## Rule Details
 
-将匿名模板参数中 URL 查询字符串内未转义的 `=` 替换为 `{{=}}`（例如将 `{{cite web|https://example.com?a=1}}` 修复为 `{{cite web|https://example.com?a{{=}}1}}`）。
+Replaces unescaped `=` characters inside URL query strings in unnamed template parameters with `{{=}}` (for example, fixing `{{cite web|https://example.com?a=1}}` to `{{cite web|https://example.com?a{{=}}1}}`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-该修复会改变模板参数的键值解析语义（从错误解析为命名参数变为匿名位置参数），且依赖目标 MediaWiki 站点支持 `{{=}}` 魔术字或模板，因此本规则标记为 `unsafe` 且默认关闭。
+This fix changes how the template parameter is parsed (from being mistakenly parsed as a named parameter to an unnamed positional parameter) and relies on the target MediaWiki wiki supporting the `{{=}}` magic word or template. Therefore, this rule is marked `unsafe` and disabled by default.
 
-**收敛性**：同一模板参数中含多个未转义 `=` 时（例如 `{{cite web|https://example.com?a=1&b=2}}`），单次 `tidy()` 仅修复当前参数分隔处的一个 `=`，需多次执行直至输出收敛。
-
-> [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
-
-## 启用方式
+**Convergence**: When a single template parameter contains multiple unescaped `=` characters (for example, `{{cite web|https://example.com?a=1&b=2}}`), a single `tidy()` call only fixes the first `=` currently acting as the parameter separator; repeated runs are required until the output converges.
 
 > [!NOTE]
-> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
+
+## How to Enable
+
+> [!NOTE]
+> This rule is disabled by default and is not enabled automatically even when both the `lint` category and `allowUnsafe: true` are enabled; it must be enabled explicitly in `rules`.
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -35,23 +35,23 @@ tidy('{{cite web|https://example.com?a=1}}', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
+Before:
 
 ```wikitext
 {{cite web|https://example.com?a=1}}
 ```
 
-改写后：
+After:
 
 ```wikitext
 {{cite web|https://example.com?a{{=}}1}}
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Triggered
 
 ```wikitext
 {{cite web|url=https://example.com?a=1}}

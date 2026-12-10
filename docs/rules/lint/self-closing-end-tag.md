@@ -1,67 +1,67 @@
 ---
-规则 ID: lint/self-closing-end-tag
-分类: lint
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 否
+ruleId: lint/self-closing-end-tag
+category: lint
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: false
 ---
 
 # `lint/self-closing-end-tag`
 
-## 规则说明
+## Rule Details
 
-修复 wikitext 中“既是闭合标签又带有自闭合斜杠”的明显语法错误（例如将 `</b/>` 修复为 `</b>`）。
+Fixes obvious syntax errors in wikitext where a closing tag also has a self-closing slash (for example, fixing `</b/>` to `</b>`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-类似 `</b/>` 的写法同时带有闭合前导斜杠 `/` 与自闭合尾随斜杠 `/>`，语义明确属于误写的闭合标签，可以直接修复为 `</b>`。
+Tags like `</b/>` contain both a leading closing slash (`/`) and a trailing self-closing slash (`/>`), making it unambiguously a mistyped closing tag that can be safely fixed to `</b>`.
 
-而对于 `<b/>`、`<span/>` 等无前导斜杠的自闭合非空元素标签，在不同上下文中可能本意是打开标签、闭合标签或删除标签，存在多种可能解释。本规则会**刻意保持原样**，避免在缺乏上下文时擅自改变渲染语义。
+By contrast, self-closing non-void tags without a leading slash—such as `<b/>` or `<span/>`—can have multiple possible intended meanings depending on context (opening a tag, closing a tag, or removing it altogether). This rule **intentionally leaves them unchanged** to avoid altering rendering semantics without sufficient context.
 
-`</hr/>`、`</br/>` 等空元素标签的写法同样保持原样，避免将其误转为开始标签而在渲染中凭空插入元素。
+Void element tags written as `</hr/>` or `</br/>` are also left unchanged so they are not mistakenly turned into opening tags that insert extra elements when rendered.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 lint 分类
-tidy('<b>粗体</b/>', {
+// Option 1: Enable the lint category
+tidy('<b>bold</b/>', {
     categories: { lint: 'on' },
 });
 
-// 方式二：单独启用本规则
-tidy('<b>粗体</b/>', {
+// Option 2: Enable this rule individually
+tidy('<b>bold</b/>', {
     rules: { 'lint/self-closing-end-tag': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
-
-```wikitext
-<b>粗体</b/>
-```
-
-改写后：
+Before:
 
 ```wikitext
-<b>粗体</b>
+<b>bold</b/>
 ```
 
-### 不会触发的边界情况
+After:
+
+```wikitext
+<b>bold</b>
+```
+
+### Edge Cases Not Triggered
 
 ```wikitext
 <b/>
 <span/>
 </hr/>
 </br/>
-<nowiki><b>粗体</b/></nowiki>
+<nowiki><b>bold</b/></nowiki>
 ```
