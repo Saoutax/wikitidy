@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.3.0](https://github.com/Saoutax/wikitidy/compare/v0.2.1...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* **rules:** add hygiene/duplicate-image-option rule ([beb8ae3](https://github.com/Saoutax/wikitidy/commit/beb8ae37a86e8b879b58a73ae1d1700246f839ec))
+* **rules:** add hygiene/redundant-heading-bold rule ([993164a](https://github.com/Saoutax/wikitidy/commit/993164aea6fc2e2cf7bbea20cba41c6b873807e8))
+* **rules:** add hygiene/redundant-template-prefix rule ([bda4eb5](https://github.com/Saoutax/wikitidy/commit/bda4eb55dc3f80c478041003ee43a04428c576ec))
+* **rules:** add lint/invalid-self-closing-tag rule ([d2b5bf4](https://github.com/Saoutax/wikitidy/commit/d2b5bf4337e7c97edeaf0942f86ac3af02a702a9))
+* **rules:** add style/behavior-switch rule ([39fec7d](https://github.com/Saoutax/wikitidy/commit/39fec7d3e8f606c4900b3324a55ed9cb130cd567))
+* **rules:** add style/redirect-syntax rule ([ca782f8](https://github.com/Saoutax/wikitidy/commit/ca782f8b0c57607fd06f05e698ef5db6d2f946e1))
+* **rules:** add style/template-layout rule ([d726ae1](https://github.com/Saoutax/wikitidy/commit/d726ae188aa940670da5870e2fb70764b23c9eaf))
+* **rules:** add style/template-name rule ([ab8e44d](https://github.com/Saoutax/wikitidy/commit/ab8e44deef9178a4c90dd8d4d82669d6fd8cdbb0))
+
+
+### Bug Fixes
+
+* **core:** reject oversize array rule configs, ignore no-op patches, and avoid redundant serialization ([f370774](https://github.com/Saoutax/wikitidy/commit/f37077476427bee6eb0b538a7be9093301924c87))
+* **rules:** respect per-AST configs, guard blank lines and unnormalized ASTs, and reuse shared utils ([3ac238f](https://github.com/Saoutax/wikitidy/commit/3ac238f72b3a75b4d901ccd9f42fa72c4ca4219a))
+
+
+### Performance Improvements
+
+* **core:** pre-compile tidier plans and optimize patch/span filtering ([7691da9](https://github.com/Saoutax/wikitidy/commit/7691da922e93b53223f92e12644a30c62c467802))
+
+
+### Code Refactoring
+
+* **rules:** reuse shared utils, optimize traversals, and fix cross-rule order conflicts ([1893716](https://github.com/Saoutax/wikitidy/commit/1893716862232451958a8fbea3dc6386a07024ad))
+* **utils:** extract shared AST config, attr, and template helpers and prune dead code ([28478b3](https://github.com/Saoutax/wikitidy/commit/28478b3f789e4bcad6d476b567362cd3484e01b1))
+* **utils:** extract shared option validators, AST newline checks, and logical-line pruning ([bea2605](https://github.com/Saoutax/wikitidy/commit/bea2605fcc0b2f1bf3f28210c37734ac9eae01f4))
+
 ## [0.2.1](https://github.com/Saoutax/wikitidy/compare/v0.2.0...v0.2.1) (2026-12-09)
 
 
