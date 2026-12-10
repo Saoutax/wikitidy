@@ -70,6 +70,15 @@ runRuleTests(misplacedSelfClosingTag, {
             input: '<small>第一行未闭合\n<b>第二行<b/>',
             output: '<small>第一行未闭合\n<b>第二行</b>',
         },
+        // 无属性但带空格的自闭合笔误同样修正并清理多余空白。
+        {
+            input: '<small>文本<small />',
+            output: '<small>文本</small>',
+        },
+        {
+            input: '<B>粗体<B  />',
+            output: '<B>粗体</B>',
+        },
     ],
 });
 

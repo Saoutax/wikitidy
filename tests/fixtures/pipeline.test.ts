@@ -817,5 +817,35 @@ describe('multi-rule interaction and conflict regression', () => {
             appliedRules: [],
             warnings: [],
         });
+
+        // 无属性带空格的闭合笔误与无效自闭合/冗余标题加粗联动，单遍收敛且不落空。
+        expect(
+            tidyIdempotently('== <small>副标题<small /> ==\n== <b>粗体<b /> ==', {
+                categories: { style: 'on', lint: 'off', hygiene: 'off' },
+                rules: {
+                    'lint/misplaced-self-closing-tag': 'on',
+                    'lint/invalid-self-closing-tag': 'on',
+                    'hygiene/redundant-heading-bold': 'on',
+                },
+            }),
+        ).toBe('== <small>副标题</small> ==\n== 粗体 ==');
+    });
+
+    it('preserves space-indented blank lines around headings when combining style/trailing-whitespace and style/heading-blank-lines', () => {
+        const opts: TidyOptions = {
+            rules: {
+                'style/heading-blank-lines': [
+                    'on',
+                    { before: 1, after: 1, allowConsecutive: false },
+                ],
+            },
+        };
+
+        expect(tidyIdempotently('== 一级 ==\n   \n=== 二级 ===\n   \n正文', opts)).toBe(
+            '== 一级 ==\n   \n=== 二级 ===\n   \n正文',
+        );
+        expect(tidyIdempotently(' pre\n   \n== 标题 ==\n正文', opts)).toBe(
+            ' pre\n   \n== 标题 ==\n\n正文',
+        );
     });
 });

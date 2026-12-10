@@ -1,17 +1,15 @@
 import type { AST } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
+import type { AstChild, AstText } from '../../utils/ast.js';
 import { PROTECTED_CONTAINER_TYPES } from '../../utils/ast.js';
 
 const RULE_ID = 'style/trailing-whitespace';
 
 const TRAILING_ASCII_WHITESPACE = /[ \t]+$/u;
 
-type AstNodes = Token['childNodes'][number];
-type AstTextNode = Extract<AstNodes, { readonly type: 'text' }>;
-
 interface EditableTextSpan {
-    readonly node: AstTextNode;
+    readonly node: AstText;
     readonly start: number;
     readonly end: number;
     readonly cuts: Array<[number, number]>;
@@ -22,7 +20,7 @@ const collectEditableTextSpans = (root: Token): EditableTextSpan[] => {
     const jsonRoot = root.json();
     const [baseOffset] = jsonRoot.range;
     const spans: EditableTextSpan[] = [];
-    const stack: Array<readonly [AstNodes, AST]> = [[root, jsonRoot]];
+    const stack: Array<readonly [AstChild, AST]> = [[root, jsonRoot]];
 
     for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
         const [current, jsonNode] = pair;

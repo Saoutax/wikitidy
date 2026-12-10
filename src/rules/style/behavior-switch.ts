@@ -2,7 +2,7 @@ import Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/behavior-switch';
 
@@ -245,7 +245,7 @@ export const behaviorSwitch = defineRule({
         defaultEnabled: false,
     },
     run({ root }): boolean {
-        const config = Parser.getConfig();
+        const config = readNodeConfig(root);
         let lookup: TargetLookup | undefined;
         let changed = false;
 

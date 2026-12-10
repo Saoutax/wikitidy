@@ -226,4 +226,46 @@ describe('hygiene/redundant-template-prefix Parser.config integration', () => {
             warnings: [],
         });
     });
+
+    it('respects per-AST custom magic words in tidyAst when checking prefix-removal conflicts', () => {
+        const baseConfig = Parser.getConfig();
+        const [insensitive, sensitive, rawMods, substMods] = baseConfig.parserFunction;
+        const customConfig = {
+            ...baseConfig,
+            parserFunction: [
+                insensitive,
+                { ...sensitive, MYCUSTOMVAR: 'mycustomvar' },
+                rawMods,
+                substMods,
+            ] as typeof baseConfig.parserFunction,
+            variable: [...baseConfig.variable, 'mycustomvar'],
+        };
+
+        const options = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
+            rules: { 'hygiene/redundant-template-prefix': 'on' } as const,
+        };
+
+        const root = Parser.parse(
+            '{{Template:MYCUSTOMVAR}} {{Template:Normal}}',
+            false,
+            undefined,
+            customConfig,
+        );
+        const first = tidyAst(root, options);
+        expect(first).toEqual({
+            code: '{{Template:MYCUSTOMVAR}} {{Normal}}',
+            changed: true,
+            appliedRules: ['hygiene/redundant-template-prefix'],
+            warnings: [],
+        });
+
+        const second = tidyAst(root, options);
+        expect(second).toEqual({
+            code: first.code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

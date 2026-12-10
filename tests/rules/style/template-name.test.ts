@@ -382,6 +382,48 @@ describe('style/template-name defaults, site config and APIs', () => {
         });
     });
 
+    it('respects per-AST custom magic words and skips unnormalized multi-text + comment names in tidyAst', () => {
+        const baseConfig = Parser.getConfig();
+        const [insensitive, sensitive, rawMods, substMods] = baseConfig.parserFunction;
+        const customConfig = {
+            ...baseConfig,
+            parserFunction: [
+                insensitive,
+                { ...sensitive, Customvar: 'customvar' },
+                rawMods,
+                substMods,
+            ] as typeof baseConfig.parserFunction,
+            variable: [...baseConfig.variable, 'customvar'],
+        };
+
+        const options: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: { 'style/template-name': 'on' },
+        };
+
+        const root = Parser.parse('{{customvar}} {{other_tpl}}', false, undefined, customConfig);
+        expect(tidyAst(root, options)).toEqual({
+            code: '{{customvar}} {{Other tpl}}',
+            changed: true,
+            appliedRules: ['style/template-name'],
+            warnings: [],
+        });
+
+        // 构造未 normalize 的 `[text, text, comment]` 模板名，确保保守跳过不发生局部截断。
+        const unnormalizedRoot = Parser.parse('{{foo<!-- c -->}}');
+        const tpl = unnormalizedRoot.firstChild;
+        if (tpl !== undefined && tpl.type !== 'text' && tpl.is('template')) {
+            tpl.firstChild.insertAt('bar_', 1);
+        }
+        const before = unnormalizedRoot.toString();
+        expect(tidyAst(unnormalizedRoot, options)).toEqual({
+            code: before,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('supports createTidier reuse and rejects invalid options eagerly', () => {
         const tidier = createTidier({
             categories: { style: 'off' },

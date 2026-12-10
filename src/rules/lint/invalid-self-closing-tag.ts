@@ -1,11 +1,12 @@
-import Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
     INCLUDE_CONTROL_TYPES,
     isProtectedContentNode,
+    isWhitespaceOnlyHtmlAttrs,
     nodeContainsNewline,
+    readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
 
@@ -20,19 +21,11 @@ const TRAILING_HORIZONTAL_SPACE = /[ \t]+$/u;
 /** 历史 wikitext 中常被误作换行/分段占位符、展开语义存在歧义的 HTML 标签名（小写）。 */
 const AMBIGUOUS_TAGS: ReadonlySet<string> = new Set(['p']);
 
-interface ConfigBearer {
-    getAttribute?(key: 'config'): Config | undefined;
-}
-
 interface HtmlTagSets {
     readonly normalTags: ReadonlySet<string>;
     readonly flexibleTags: ReadonlySet<string>;
     readonly voidTags: ReadonlySet<string>;
 }
-
-/** 优先读取当前节点绑定的解析配置，缺失时回退至全局 `Parser.getConfig()`。 */
-const readNodeConfig = (token: Token): Config =>
-    (token as ConfigBearer).getAttribute?.('config') ?? Parser.getConfig();
 
 /** 根据 `Config.html` 构造普通标签、灵活标签与 void 标签集合（均归一化为小写）。 */
 const buildHtmlTagSets = (config: Config): HtmlTagSets => {
@@ -43,19 +36,6 @@ const buildHtmlTagSets = (config: Config): HtmlTagSets => {
         voidTags: new Set(voids.map((tag) => tag.toLowerCase())),
     };
 };
-
-/**
- * 判断 `AttributesToken` 是否不包含任何属性、注释或模板等非空白内容。
- *
- * 在 `wikiparser-node` 中，标签名后的空白与注释均包裹在 `html-attr-dirty` 子节点内；
- * 仅当所有子节点均为 `html-attr-dirty` 且其内部只含纯空白文本节点时，才视为无属性。
- */
-const isWhitespaceOnlyAttrs = (attrs: Token): boolean =>
-    attrs.childNodes.every(
-        (child) =>
-            child.type === 'html-attr-dirty' &&
-            child.childNodes.every((node) => node.type === 'text' && /^\s*$/u.test(node.data)),
-    );
 
 /**
  * 剥离属性区末尾用于分隔 `/>` 的纯水平空白（`[ \t]+`），
@@ -119,9 +99,7 @@ const expandSelfClosingTag = (token: Token): boolean => {
  * - 展开时保留原属性与原开始标签大小写（例如 `<SPAN class="x" />` -> `<SPAN class="x"></SPAN>`），
  *   并剥离 `/>` 前的尾随水平空白，保留标签内原有换行、注释与模板参数；
  * - 严格站点无关：基于当前节点的解析配置动态判定普通标签、灵活标签（`li`/`dt`/`dd`）与 void 标签
- *   （`br`/`hr`/`wbr`/`meta`/`link`），不硬编码站点特例；
- * - `order: -15` 晚于 `lint/misplaced-self-closing-tag`（`-20`）并早于 `hygiene/redundant-heading-bold`（`-10`），
- *   确保组合使用时先修正同行闭合笔误，再展开其余空自闭合标签。
+ *   （`br`/`hr`/`wbr`/`meta`/`link`），不硬编码站点特例。
  *
  * **安全边界（`unsafe`）**：
  * - 在 HTML5 / RemexHtml 语义下，非法自闭合标签（如 `<div />`）会被解析为未闭合的开始标签；
@@ -157,12 +135,12 @@ export const invalidSelfClosingTag = defineRule({
         };
 
         const fixContainer = (container: Token): boolean => {
-            // 快照子节点列表，避免向后插入闭合标签时影响遍历下标。
-            const children = [...container.childNodes];
+            // `wikiparser-node` 在变更子节点时会替换 `childNodes` 引用，此处持有的数组可安全迭代。
+            const { childNodes } = container;
             const openCounts = new Map<string, number>();
             let containerChanged = false;
 
-            for (const child of children) {
+            for (const child of childNodes) {
                 const isHtml = child.type !== 'text' && child.is('html');
                 if (!isHtml) {
                     if (openCounts.size > 0 && nodeContainsNewline(child)) {
@@ -184,7 +162,9 @@ export const invalidSelfClosingTag = defineRule({
 
                 if (child.closing && !child.selfClosing) {
                     const count = openCounts.get(tagName) ?? 0;
-                    if (count > 0) {
+                    if (count <= 1) {
+                        openCounts.delete(tagName);
+                    } else {
                         openCounts.set(tagName, count - 1);
                     }
                     if (hasNewline) {
@@ -211,7 +191,7 @@ export const invalidSelfClosingTag = defineRule({
                 if (isExpandableTag) {
                     const hasOpenSameLine = (openCounts.get(tagName) ?? 0) > 0;
                     const suspectedClosingTypo =
-                        hasOpenSameLine && isWhitespaceOnlyAttrs(child.firstChild);
+                        hasOpenSameLine && isWhitespaceOnlyHtmlAttrs(child.firstChild);
 
                     if (!suspectedClosingTypo && expandSelfClosingTag(child)) {
                         containerChanged = true;

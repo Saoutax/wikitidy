@@ -1,7 +1,12 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import type { AstChild } from '../../utils/ast.js';
-import { INCLUDE_CONTROL_TYPES, isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import {
+    INCLUDE_CONTROL_TYPES,
+    isProtectedContentNode,
+    isWhitespaceOnlyHtmlAttrs,
+    walkTokens,
+} from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/redundant-heading-bold';
 
@@ -38,14 +43,11 @@ interface Segment {
 }
 
 /**
- * 判断 HTML 开始/闭合标签是否完全不含属性（仅允许纯空白，不含属性、注释或脏内容）。
+ * 判断 HTML 开始/闭合标签是否完全不含属性（仅允许纯空白，不含属性、注释或模板）。
  */
 const isEmptyHtmlAttrs = (tag: Token): boolean => {
     const attrs = tag.firstChild;
-    if (attrs === undefined || !attrs.is('html-attrs')) {
-        return false;
-    }
-    return attrs.toString().trim() === '' && attrs.getAttrNames().size === 0;
+    return attrs !== undefined && attrs.is('html-attrs') && isWhitespaceOnlyHtmlAttrs(attrs);
 };
 
 /**
@@ -370,8 +372,7 @@ const cleanContainer = (container: Token): boolean => {
  *
  * - 将成对的 `'''...'''` 与无属性 `<b>...</b>`、`<strong>...</strong>`（大小写不敏感）直接移除；
  * - 将成对粗斜体中的 `'''''` 降级为 `''`，保留斜体样式；
- * - 递归清理标题内直接渲染的内部/外部链接显示文本与无全局副作用的可见语言转换器输出段；
- * - `order: -10` 确保先于 `hygiene/redundant-link-pipe` 执行，使 `== [[页面|'''页面''']] ==` 可单遍收敛。
+ * - 递归清理标题内直接渲染的内部/外部链接显示文本与无全局副作用的可见语言转换器输出段。
  *
  * **安全边界（`unsafe`）**：
  * - 在部分皮肤（如 Vector 2022 的 `h2`）中标题默认并非粗体，且移除加粗可能改变目录（TOC）样式、
@@ -388,6 +389,7 @@ export const redundantHeadingBold = defineRule({
         category: 'hygiene',
         safety: 'unsafe',
         phase: 'ast-fix',
+        // 先于 `hygiene/redundant-link-pipe`（0）执行，使 `== [[页面|'''页面''']] ==` 可单遍收敛。
         order: -10,
         defaultEnabled: false,
     },

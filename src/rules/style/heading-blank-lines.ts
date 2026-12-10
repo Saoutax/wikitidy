@@ -38,6 +38,22 @@ const parseOptions = (options: RuleOptions): ResolvedOptions => ({
 
 const isNewlinesOnly = (text: string): boolean => /^\n+$/u.test(text);
 
+/** 匹配剥离末尾连续换行后，以独立水平空白行结尾的文本（如受保护的空格行）。 */
+const TRAILING_HORIZONTAL_BLANK_LINE = /(?:^|\n)[ \t]+$/u;
+
+/**
+ * 判断 `heading-trail` 中是否包含换行后的非换行内容（如以空格开头的受保护空白行）。
+ */
+const hasProtectedBlankLineInTrail = (heading: Token): boolean => {
+    const trail = heading.lastChild;
+    if (trail === undefined || trail.type === 'text' || trail.childNodes.length === 0) {
+        return false;
+    }
+    const trailText = trail.toString();
+    const nlIndex = trailText.indexOf('\n');
+    return nlIndex !== -1 && !isNewlinesOnly(trailText.slice(nlIndex));
+};
+
 /**
  * 统计 `heading-trail` 节点末尾的纯换行个数。
  *
@@ -81,7 +97,7 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
     const prevSibling = prev.previousSibling;
     const isBetweenHeadings = prevSibling?.is('heading') === true && isNewlinesOnly(prev.data);
     if (isBetweenHeadings) {
-        if (opts.allowConsecutive) {
+        if (opts.allowConsecutive || hasProtectedBlankLineInTrail(prevSibling)) {
             return false;
         }
         // 相邻标题间同时受前标题的 after 与本标题的 before 约束，空行数取 max(before, after)（对应换行数加 1）。
@@ -101,13 +117,17 @@ const adjustBefore = (heading: Token, opts: ResolvedOptions): boolean => {
         return false;
     }
 
+    const prefix = prev.data.slice(0, prev.data.length - existingNewlines);
+    if (TRAILING_HORIZONTAL_BLANK_LINE.test(prefix)) {
+        return false;
+    }
+
     const targetNewlines = opts.before + 1;
     if (existingNewlines === targetNewlines) {
         return false;
     }
 
-    const next =
-        prev.data.slice(0, prev.data.length - existingNewlines) + '\n'.repeat(targetNewlines);
+    const next = prefix + '\n'.repeat(targetNewlines);
     prev.replaceData(next);
     return true;
 };
@@ -153,6 +173,9 @@ const adjustAfter = (
 
     // 紧邻下一个标题的纯换行节点统一由下一个标题的 `adjustBefore` 处理，避免重复或冲突改写。
     if (nextNode.nextSibling?.is('heading') === true && isNewlinesOnly(nextNode.data)) {
+        return false;
+    }
+    if (hasProtectedBlankLineInTrail(heading)) {
         return false;
     }
 

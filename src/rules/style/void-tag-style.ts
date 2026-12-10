@@ -1,7 +1,7 @@
 import Parser from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
-import type { RuleOptions, Token } from '../../core/types.js';
-import { walkTokens } from '../../utils/ast.js';
+import type { RuleOptions } from '../../core/types.js';
+import { isWhitespaceOnlyHtmlAttrs, readNodeConfig, walkTokens } from '../../utils/ast.js';
 import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/void-tag-style';
@@ -30,19 +30,6 @@ const parseOptions = (options: RuleOptions): VoidTagStyle =>
     readEnumOption(options.style, 'style', RULE_ID, STYLE_VALUES, 'html5');
 
 /**
- * 判断 `AttributesToken` 是否不包含任何属性、注释或模板等非空白内容。
- *
- * 在 `wikiparser-node` 中，标签名后的空白与注释均包裹在 `html-attr-dirty` 子节点内；
- * 仅当所有子节点均为 `html-attr-dirty` 且其内部只含纯空白文本节点时，才视为无属性。
- */
-const isWhitespaceOnlyAttrs = (attrs: Token): boolean =>
-    attrs.childNodes.every(
-        (child) =>
-            child.type === 'html-attr-dirty' &&
-            child.childNodes.every((node) => node.type === 'text' && /^\s*$/u.test(node.data)),
-    );
-
-/**
  * 规范化无属性 HTML 空元素（`br`、`hr`、`wbr`）的书写风格与标签名大小写。
  *
  * - 支持 `"html5"`（`<br>`，默认）与 `"xhtml"`（`<br />`）两种风格。
@@ -65,6 +52,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
     parseOptions,
     run({ root, options, parsedOptions }): boolean {
         const style = (parsedOptions as VoidTagStyle | undefined) ?? parseOptions(options);
+        const config = style === 'xhtml' ? readNodeConfig(root) : undefined;
         let changed = false;
 
         walkTokens(root, (token) => {
@@ -77,7 +65,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
             if (token.closing || !VOID_TAGS.has(token.name)) {
                 return false;
             }
-            if (!isWhitespaceOnlyAttrs(token.firstChild)) {
+            if (!isWhitespaceOnlyHtmlAttrs(token.firstChild)) {
                 return false;
             }
 
@@ -93,7 +81,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
                     token.replaceTag(token.name);
                 }
             } else {
-                const replacement = Parser.parse(target).firstChild;
+                const replacement = Parser.parse(target, false, undefined, config).firstChild;
                 if (replacement !== undefined) {
                     token.replaceWith(replacement);
                 }

@@ -1,6 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
+import type { AstText } from '../../utils/ast.js';
 import {
     isAsciiWhitespaceOnly,
     isHorizontalWhitespaceOnly,
@@ -8,7 +8,12 @@ import {
     walkTokens,
 } from '../../utils/ast.js';
 import { countCodePoints, getEastAsianDisplayWidth } from '../../utils/display-width.js';
-import { readBooleanOption, readEnumOption, readIntOption } from '../../utils/options.js';
+import {
+    isPlainObject,
+    readBooleanOption,
+    readEnumOption,
+    readIntOption,
+} from '../../utils/options.js';
 import type {
     CompiledTemplateFilter,
     ParsedTemplateMatcherList,
@@ -113,8 +118,6 @@ interface ResolvedOptions {
     readonly closingNewline: boolean;
 }
 
-type AstText = Extract<AstChild, { readonly type: 'text' }>;
-
 interface ParamToken extends Token {
     readonly anon: boolean;
     readonly firstChild: Token;
@@ -212,7 +215,7 @@ const readTemplateCustomSeparators = (
     if (value === undefined) {
         return [];
     }
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    if (!isPlainObject(value)) {
         throw new TypeError(
             `Invalid "templateCustomSeparators" option for ${RULE_ID}: ${JSON.stringify(value)}`,
         );
@@ -603,21 +606,26 @@ const formatCustomParam = (
         return false;
     }
 
-    const leftText = sepNode.data.slice(0, sepOffset);
-    const rightText = sepNode.data.slice(sepOffset + sep.length);
+    let currentSepIndex = sepIndex;
+    let currentSepOffset = sepOffset;
 
-    let nextLeft: string;
-    if (sepIndex === 0) {
-        nextLeft = leadingPipeSpace + trimAsciiWsAndNl(leftText) + beforeSpaces;
-    } else {
+    if (currentSepIndex > 0) {
+        const beforeLen = sepNode.data.length;
         if (setContainerLeadingWhitespace(valContainer, leadingPipeSpace)) {
             changed = true;
+            currentSepOffset += sepNode.data.length - beforeLen;
         }
-        nextLeft = leftText.replace(TRAILING_WS_OR_NL, '') + beforeSpaces;
+        currentSepIndex = valContainer.childNodes.indexOf(sepNode);
     }
 
-    // 规范化开头可能移除了前面的冗余空白节点，重新获取 sepNode 当前下标。
-    const currentSepIndex = valContainer.childNodes.indexOf(sepNode);
+    const leftText = sepNode.data.slice(0, currentSepOffset);
+    const rightText = sepNode.data.slice(currentSepOffset + sep.length);
+
+    const nextLeft =
+        currentSepIndex === 0
+            ? leadingPipeSpace + trimAsciiWsAndNl(leftText) + beforeSpaces
+            : leftText.replace(TRAILING_WS_OR_NL, '') + beforeSpaces;
+
     const trailingSiblings = valContainer.childNodes.slice(currentSepIndex + 1);
     const rightIsEmpty =
         isAsciiWhitespaceOnly(rightText) &&

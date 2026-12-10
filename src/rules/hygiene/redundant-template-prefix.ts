@@ -1,15 +1,18 @@
-import Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
+import type { AstText } from '../../utils/ast.js';
 import {
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
+    readNodeConfig,
     TEMPLATE_NS,
     walkTokens,
 } from '../../utils/ast.js';
-import { conflictsWithMagicWordOrModifier } from '../../utils/template.js';
+import {
+    conflictsWithMagicWordOrModifier,
+    isEquivalentTemplateTitle,
+} from '../../utils/template.js';
 
 const RULE_ID = 'hygiene/redundant-template-prefix';
 
@@ -28,8 +31,6 @@ const ALIAS_CHECK_DEFAULT_NS = 1;
  * - 冒号及冒号后紧邻的水平空白 `[ \t]*`（随前缀一并剥离，保留换行）。
  */
 const PREFIX_PATTERN = /^([ \t\n]*)(?::[ \t\n]*)?([^:\n]+?)[ \t\n]*:([ \t]*)/u;
-
-type AstText = Extract<AstChild, { readonly type: 'text' }>;
 
 /**
  * 校验给定候选词是否为当前 AST 站点配置下的模板命名空间（`ns === 10`）别名。
@@ -113,30 +114,10 @@ const stripRedundantPrefix = (token: Token, config: Config): boolean => {
         return false;
     }
 
-    const beforeTitle = token.normalizeTitle(originalEffective, TEMPLATE_NS, {
-        temporary: true,
-        page: 'A/B',
-    });
-    const afterTitle = token.normalizeTitle(remainingEffective, TEMPLATE_NS, {
-        temporary: true,
-        page: 'A/B',
-    });
     if (
-        !beforeTitle.valid ||
-        !afterTitle.valid ||
-        beforeTitle.ns !== TEMPLATE_NS ||
-        afterTitle.ns !== TEMPLATE_NS ||
-        afterTitle.main !== beforeTitle.main ||
-        afterTitle.title !== beforeTitle.title ||
-        afterTitle.interwiki !== beforeTitle.interwiki ||
-        afterTitle.fragment !== beforeTitle.fragment ||
-        afterTitle.main.startsWith('/') ||
-        afterTitle.main.startsWith('../')
+        !isEquivalentTemplateTitle(token, originalEffective, remainingEffective, true) ||
+        conflictsWithMagicWordOrModifier(remainingEffective, token.modifier, config)
     ) {
-        return false;
-    }
-
-    if (conflictsWithMagicWordOrModifier(remainingEffective, token.modifier, config)) {
         return false;
     }
 
@@ -170,7 +151,7 @@ export const redundantTemplatePrefix = defineRule({
         defaultEnabled: true,
     },
     run({ root }): boolean {
-        const config = Parser.getConfig();
+        const config = readNodeConfig(root);
         let changed = false;
 
         walkTokens(root, (token) => {

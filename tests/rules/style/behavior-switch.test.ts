@@ -230,4 +230,51 @@ describe('style/behavior-switch 额外行为', () => {
             Parser.config = prevConfig;
         }
     });
+
+    it('respects per-AST custom doubleUnderscore config in tidyAst without mutating global Parser.config', () => {
+        const base = Parser.getConfig();
+        const customConfig: ConfigData = {
+            ...base,
+            doubleUnderscore: [
+                [...base.doubleUnderscore[0], '自定义开关', '＿＿自定义开关＿＿'],
+                [...base.doubleUnderscore[1], 'CustomCase', '自定义敏感'],
+                {
+                    ...base.doubleUnderscore[2],
+                    自定义开关: 'custom_local',
+                    '＿＿自定义开关＿＿': 'custom_local',
+                },
+                {
+                    ...base.doubleUnderscore[3],
+                    CustomCase: 'CUSTOMCASE',
+                    自定义敏感: 'CUSTOMCASE',
+                },
+            ],
+        };
+
+        const options = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
+            rules: { 'style/behavior-switch': 'on' } as const,
+        };
+        const root = Parser.parse(
+            '＿＿自定义开关＿＿ __自定义敏感__',
+            false,
+            undefined,
+            customConfig,
+        );
+        const first = tidyAst(root, options);
+        expect(first).toEqual({
+            code: '__自定义开关__ __CustomCase__',
+            changed: true,
+            appliedRules: ['style/behavior-switch'],
+            warnings: [],
+        });
+
+        const second = tidyAst(root, options);
+        expect(second).toEqual({
+            code: first.code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

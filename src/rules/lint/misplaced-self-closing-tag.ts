@@ -1,7 +1,12 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import type { AstChild } from '../../utils/ast.js';
-import { INCLUDE_CONTROL_TYPES, nodeContainsNewline, walkTokens } from '../../utils/ast.js';
+import {
+    INCLUDE_CONTROL_TYPES,
+    isWhitespaceOnlyHtmlAttrs,
+    nodeContainsNewline,
+    walkTokens,
+} from '../../utils/ast.js';
 
 const RULE_ID = 'lint/misplaced-self-closing-tag';
 
@@ -103,23 +108,28 @@ const fixContainer = (container: Token): boolean => {
 
         if (child.closing && !child.selfClosing) {
             const count = openCounts.get(tagName) ?? 0;
-            if (count > 0) {
+            if (count <= 1) {
+                openCounts.delete(tagName);
+            } else {
                 openCounts.set(tagName, count - 1);
             }
             continue;
         }
 
-        // 仅在无属性、同一行前面恰好有 1 个未闭合同名开始标签，且后续同行无合法闭合标签时修正。
+        // 仅在无属性（含仅空白）、同一行前面恰好有 1 个未闭合同名开始标签，且后续同行无合法闭合标签时修正。
         if (
             !child.closing &&
             child.selfClosing &&
-            child.firstChild.childNodes.length === 0 &&
+            isWhitespaceOnlyHtmlAttrs(child.firstChild) &&
             openCounts.get(tagName) === 1 &&
             !hasSameLineClosingLater(children, i, tagName)
         ) {
+            if (child.firstChild.childNodes.length > 0) {
+                child.firstChild.replaceChildren();
+            }
             child.selfClosing = false;
             child.closing = true;
-            openCounts.set(tagName, 0);
+            openCounts.delete(tagName);
             changed = true;
         }
     }

@@ -1,3 +1,6 @@
+import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
+import { tidyAst } from '../../../src/index.js';
 import { extlinkSpace } from '../../../src/rules/style/extlink-space.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
 
@@ -50,4 +53,40 @@ runRuleTests(extlinkSpace, {
             output: '{{t|[https://example.com 文本]}}',
         },
     ],
+});
+
+describe('style/extlink-space per-AST custom protocol config', () => {
+    it('respects custom protocol config bound to the AST in tidyAst', () => {
+        const baseConfig = Parser.getConfig();
+        const customConfig = {
+            ...baseConfig,
+            protocol: `${baseConfig.protocol}|customproto://`,
+        };
+        const options = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
+            rules: { 'style/extlink-space': 'on' } as const,
+        };
+
+        const root = Parser.parse(
+            '[customproto://example.com   示例]',
+            false,
+            undefined,
+            customConfig,
+        );
+        const first = tidyAst(root, options);
+        expect(first).toEqual({
+            code: '[customproto://example.com 示例]',
+            changed: true,
+            appliedRules: ['style/extlink-space'],
+            warnings: [],
+        });
+
+        const second = tidyAst(root, options);
+        expect(second).toEqual({
+            code: first.code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

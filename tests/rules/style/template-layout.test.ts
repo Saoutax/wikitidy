@@ -621,6 +621,39 @@ describe('style/template-layout: matchers, templateCustomSeparators and site ind
         expect(second.appliedRules).toEqual([]);
     });
 
+    it('handles unnormalized leading whitespace text nodes before custom separators idempotently', () => {
+        const root = Parser.parse('{{Infobox|  a::1|b::2}}');
+        const tpl = root.firstChild;
+        if (tpl !== undefined && tpl.type !== 'text' && tpl.is('template')) {
+            const [firstParam] = tpl.getAllArgs();
+            firstParam?.lastChild.insertAt(' ', 0);
+        }
+
+        const options: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'style/template-layout': ['on', { minParams: 2, customSeparators: ['::'] }],
+            },
+        };
+        const expected = '{{Infobox\n|a :: 1\n|b :: 2\n}}';
+
+        const first = tidyAst(root, options);
+        expect(first).toEqual({
+            code: expected,
+            changed: true,
+            appliedRules: ['style/template-layout'],
+            warnings: [],
+        });
+
+        const second = tidyAst(root, options);
+        expect(second).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('is disabled by default under zero-config and allowUnsafe without explicit rule opt-in', () => {
         const input = '{{Example|a=1|b=2|c=3|d=4|e=5|f=6}}';
         expect(tidy(input).changed).toBe(false);

@@ -215,8 +215,8 @@ export const duplicateCategory = defineRule({
             return false;
         }
 
-        const originalCode = root.toString();
-        const hasTrailingNewline = originalCode.endsWith('\n');
+        const hasTrailingNewline =
+            root.lastChild !== undefined && nodeEndsWithNewline(root.lastChild);
         const { keptLines, removedTrailingLine } = pruneLogicalLines(
             lines,
             (item) => item.kind === 'category' && tokensToRemove.has(item.token),
@@ -242,13 +242,6 @@ export const duplicateCategory = defineRule({
         }
 
         const finalParts = compactParts(rawParts);
-        const nextCode = finalParts
-            .map((part) => (typeof part === 'string' ? part : part.toString()))
-            .join('');
-        if (nextCode === originalCode) {
-            return false;
-        }
-
         replaceChildrenInPlace(root, finalParts);
         return true;
     },

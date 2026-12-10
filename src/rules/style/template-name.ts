@@ -1,12 +1,11 @@
-import Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
+import type { AstText } from '../../utils/ast.js';
 import {
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
-    TEMPLATE_NS,
+    readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
 import { readBooleanOption, readEnumOption } from '../../utils/options.js';
@@ -19,6 +18,7 @@ import {
     compileTemplateFilter,
     conflictsWithMagicWordOrModifier,
     hasTemplateMatchers,
+    isEquivalentTemplateTitle,
     isTemplateAllowed,
     readTemplateMatcherList,
 } from '../../utils/template.js';
@@ -38,8 +38,6 @@ const TRAILING_GAP = /[ \t\n_]*$/u;
 const LEADING_HORIZONTAL_WS = /^[ \t]*/u;
 const ASCII_LETTER = /^[A-Za-z]$/u;
 const SEPARATOR_RUN = /[ _]+/gu;
-
-type AstText = Extract<AstChild, { readonly type: 'text' }>;
 
 /** 模板名称首字母大小写风格。 */
 export type TemplateNameFirstLetter = (typeof FIRST_LETTER_VALUES)[number];
@@ -268,31 +266,9 @@ const isSafeTemplateNameRewrite = (
     originalEffective: string,
     nextEffective: string,
     config: Config,
-): boolean => {
-    if (nextEffective.length === 0) {
-        return false;
-    }
-    const beforeTitle = token.normalizeTitle(originalEffective, TEMPLATE_NS, {
-        temporary: true,
-        page: 'A/B',
-    });
-    const afterTitle = token.normalizeTitle(nextEffective, TEMPLATE_NS, {
-        temporary: true,
-        page: 'A/B',
-    });
-    if (
-        !beforeTitle.valid ||
-        !afterTitle.valid ||
-        afterTitle.ns !== beforeTitle.ns ||
-        afterTitle.main !== beforeTitle.main ||
-        afterTitle.title !== beforeTitle.title ||
-        afterTitle.interwiki !== beforeTitle.interwiki ||
-        afterTitle.fragment !== beforeTitle.fragment
-    ) {
-        return false;
-    }
-    return !conflictsWithMagicWordOrModifier(nextEffective, modifier, config);
-};
+): boolean =>
+    isEquivalentTemplateTitle(token, originalEffective, nextEffective) &&
+    !conflictsWithMagicWordOrModifier(nextEffective, modifier, config);
 
 /**
  * 尝试格式化单个普通模板的名称节点，实际修改时返回 `true`。
@@ -311,6 +287,7 @@ const formatTemplateName = (token: Token, opts: ResolvedOptions, config: Config)
     let allText = true;
     let targetNode: AstText | undefined;
     let targetIndex = -1;
+    let nonWhitespaceTextCount = 0;
 
     for (let i = 0; i < childNodes.length; i++) {
         const child = childNodes[i];
@@ -325,10 +302,7 @@ const formatTemplateName = (token: Token, opts: ResolvedOptions, config: Config)
             continue;
         }
         if (!isAsciiWhitespaceOnly(child.data)) {
-            if (targetNode !== undefined && !allText) {
-                // 注释穿插在有效名称文本之间，保守跳过。
-                return false;
-            }
+            nonWhitespaceTextCount++;
             if (targetNode === undefined) {
                 targetNode = child;
                 targetIndex = i;
@@ -336,7 +310,7 @@ const formatTemplateName = (token: Token, opts: ResolvedOptions, config: Config)
         }
     }
 
-    if (targetNode === undefined) {
+    if (targetNode === undefined || (!allText && nonWhitespaceTextCount > 1)) {
         return false;
     }
 
@@ -480,7 +454,7 @@ export const templateName = defineRule<TemplateNameOptions>()({
     parseOptions: (options): unknown => parseOptions(options),
     run({ root, options, parsedOptions }): boolean {
         const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
-        const config = Parser.getConfig();
+        const config = readNodeConfig(root);
         const hasFilters = hasTemplateMatchers(opts.include) || hasTemplateMatchers(opts.exclude);
         let templateFilter: CompiledTemplateFilter | undefined;
         let changed = false;
