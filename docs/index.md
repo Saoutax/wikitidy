@@ -3,30 +3,61 @@ layout: home
 
 hero:
     name: wikitidy
-    text: 站点无关的 MediaWiki Wikitext 整理库
-    tagline: 基于 wikiparser-node，提供格式规范化、安全语法错误修复与冗余语法清理能力。
+    text: Format, safely fix, and clean up MediaWiki wikitext.
+    tagline: Site-independent, idempotent, and zero-config safe by default — powered by wikiparser-node.
     actions:
         - theme: brand
-          text: 快速入门
+          text: Get Started
           link: /getting-started
         - theme: alt
-          text: 规则参考
+          text: Browse Rules
           link: /rules/
         - theme: alt
-          text: API 参考
+          text: API Reference
           link: /api
 
 features:
-    - title: 站点无关
-      details: 不修改全局 Parser.config，不硬编码特定维基站点的魔术字、命名空间 ID 或模板假设，完全尊重调用方配置。
-    - title: 分层规则体系
-      details: 提供格式整理（style）、明确语法错误修复（lint）与冗余语法清理（hygiene）三类规则，支持按分类或单条规则精细组合。
-    - title: 安全与零配置默认
-      details: 零配置下仅启用安全且非主观的 style 规则；lint、hygiene、unsafe 及主观排版规则均需显式开启。
-    - title: 幂等且保护上下文
-      details: '所有 safe 规则满足单遍幂等，自动跳过 &lt;nowiki&gt;、&lt;pre&gt;、&lt;syntaxhighlight&gt;、&lt;poem&gt;、&lt;math&gt; 与 HTML 注释等受保护上下文。'
-    - title: 纯同步与零运行时依赖
-      details: '所有公开 API 均为纯同步调用，保持 sideEffects: false，wikiparser-node 作为 peerDependencies 由调用方统一管理。'
-    - title: 原地 AST 整理
-      details: 除纯文本入口 tidy() 与可复用实例 createTidier() 外，亦提供 tidyAst() 直接原地整理已解析的 AST 根节点。
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 0 0 18 13.5 13.5 0 0 0 0-18"/></svg>'
+      title: Site-Independent
+      details: Never mutates global Parser.config and makes zero hardcoded assumptions about namespaces, magic words, or templates.
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>'
+      title: Tiered Rule System
+      details: Cleanly separates style formatting, unambiguous lint fixes, and syntax hygiene — toggle by category or rule.
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/><path d="m9.5 12 1.8 1.8 3.5-3.8"/></svg>'
+      title: Safe Zero-Config Defaults
+      details: Only safe, non-opinionated style rules run out of the box. Lint, hygiene, opinionated, and unsafe rules are opt-in.
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'
+      title: Idempotent & Context-Aware
+      details: 'Safe rules are single-pass idempotent and preserve &lt;nowiki&gt;, &lt;pre&gt;, &lt;syntaxhighlight&gt;, &lt;poem&gt;, &lt;math&gt;, and comments.'
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>'
+      title: Sync & Zero Runtime Deps
+      details: 'Pure synchronous APIs with sideEffects: false and wikiparser-node as a peer dependency for clean bundling.'
+    - icon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5v4m0 0-4.5 4.3M12 11.5l4.5 4.3"/></svg>'
+      title: In-Place AST Tidying
+      details: Use tidy() for plain text, createTidier() for batches, or tidyAst() to transform an existing AST root in place.
 ---
+
+<HomeOverview>
+<template #install>
+
+```sh
+pnpm add wikitidy
+```
+
+</template>
+<template #usage>
+
+```ts
+import { tidy } from 'wikitidy';
+
+const result = tidy('==Overview==\n*Item   ', {
+    categories: { lint: 'on', hygiene: 'on' },
+});
+
+console.log(result.code);
+// == Overview ==
+// * Item
+```
+
+</template>
+</HomeOverview>

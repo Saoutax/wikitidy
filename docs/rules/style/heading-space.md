@@ -1,86 +1,86 @@
 ---
-规则 ID: style/heading-space
-分类: style
-安全性: safe
-零配置默认开启: 是
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: style/heading-space
+category: style
+safety: safe
+zeroConfigEnabled: true
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `style/heading-space`
 
-## 规则说明
+## Rule Details
 
-规范化 MediaWiki wikitext 标题等号（`=`）内侧的 ASCII 空格，在默认模式下统一为单空格（`== 标题 ==`），或在 `"never"` 模式下移除内侧多余空格（`==标题==`）。
+Normalizes ASCII spaces inside MediaWiki wikitext heading equals signs (`=`), using a single space in the default mode (`== Heading ==`) or removing inner spaces in `"never"` mode (`==Heading==`).
 
-仅修改标题文本最外层的首尾空白，不会改写标题内部嵌套的注释、`<span>` 或 `<nowiki>` 等内容。
+Only the outermost leading and trailing whitespace of the heading text is modified; nested comments, `<span>`, `<nowiki>`, or other inner content remain untouched.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-统一的标题空格风格有助于提升源码可读性与 diff 整洁度，且在常规情况下不影响 MediaWiki 的渲染结果。为避免破坏语义，本规则对以下边界情况采取保守策略：
+Consistent spacing inside headings improves source readability and keeps diffs clean without changing MediaWiki rendering in normal cases. To preserve semantics, this rule handles the following edge cases conservatively:
 
-1. **纯空白标题**：若标题内仅包含空白字符而无其他内容（例如 `== ==`），移除空格会导致等号粘连（`====`）并破坏标题语法，因此保持原样；仅含注释的标题（如 `==<!--c-->==`）则会按配置正常格式化。
-2. **`"never"` 模式下的等号边界**：若标题文本自身以 `=` 开头或结尾（例如 `== =标题= ==`），在 `"never"` 模式下会保留单个空格（必要时新增），防止文本中的 `=` 与外侧标题等号粘连并改变标题层级。
-3. **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`（含 `<pre format="wikitext">`）、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释内部。
+1. **Whitespace-only headings**: If a heading contains only whitespace and no other content (such as `== ==`), removing spaces would merge the equals signs (`====`) and break heading syntax, so it is left unchanged. Headings containing only comments (such as `==<!--c-->==`) are formatted normally according to the configuration.
+2. **Boundary equals signs in `"never"` mode**: If the heading text itself starts or ends with `=` (such as `== =Heading= ==`), `"never"` mode preserves (or inserts, if needed) a single space so the inner `=` does not merge with the outer heading delimiters and change the heading level.
+3. **Protected contexts**: Automatically skips `<nowiki>`, `<pre>` (including `<pre format="wikitext">`), `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
 > [!NOTE]
-> 按 MediaWiki 标题语法，左右两侧连续等号取较小值作为标题层级。因此形如 `=== = =`（左 3 个、右 1 个 `=`）属于 1 级标题且标题正文为 `== = `；在 `"never"` 模式下外侧紧邻正文 `=` 仍会保留防粘连单空格（规范化为 `= == = =`）。
+> Under MediaWiki heading syntax, the heading level is determined by the smaller number of consecutive equals signs on either side. Accordingly, `=== = =` (three `=` on the left and one `=` on the right) is a level-1 heading whose title text is `== = `. In `"never"` mode, a single anti-merging space is still retained adjacent to the text's `=` (normalizing to `= == = =`).
 
-## 示例
+## Examples
 
-### 默认模式（`spacing: 'always'`）
+### Default Mode (`spacing: 'always'`)
 
-改写前：
-
-```wikitext
-==标题==
-===   三级标题   ===
-====导语<!--keep-->====
-```
-
-改写后：
+Before:
 
 ```wikitext
-== 标题 ==
-=== 三级标题 ===
-==== 导语<!--keep--> ====
+==Heading==
+===   Level 3 Heading   ===
+====Lead<!--keep-->====
 ```
 
-### 紧凑模式（`spacing: 'never'`）
+After:
+
+```wikitext
+== Heading ==
+=== Level 3 Heading ===
+==== Lead<!--keep--> ====
+```
+
+### Compact Mode (`spacing: 'never'`)
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('== 标题 ==', {
+const result = tidy('== Heading ==', {
     rules: {
         'style/heading-space': ['on', { spacing: 'never' }],
     },
 });
-// result.code === '==标题=='
+// result.code === '==Heading=='
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Modified
 
 ```wikitext
 == ==
-<nowiki>==保留==</nowiki>
+<nowiki>==keep==</nowiki>
 ```
 
-在 `"never"` 模式下，带边界等号的标题会保留防粘连单空格：
+In `"never"` mode, headings with boundary equals signs keep a single anti-merging space:
 
 ```wikitext
-== =标题= ==
+== =Heading= ==
 ```
 
-## 配置选项
+## Options
 
 ```ts
 export type HeadingSpaceSpacing = 'always' | 'never';
 
 export interface HeadingSpaceOptions {
-    /** 空格策略，默认为 `"always"`。 */
+    /** Spacing strategy. Defaults to `"always"`. */
     readonly spacing?: HeadingSpaceSpacing;
 }
 ```
 
-- `spacing`: `'always' | 'never'`（默认 `'always'`）。传入其他值将抛出 `TypeError`。
+- `spacing`: `'always' | 'never'` (default `'always'`). Passing any other value throws a `TypeError`.

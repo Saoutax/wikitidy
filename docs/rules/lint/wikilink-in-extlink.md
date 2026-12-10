@@ -1,33 +1,33 @@
 ---
-规则 ID: lint/wikilink-in-extlink
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/wikilink-in-extlink
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/wikilink-in-extlink`
 
-## 规则说明
+## Rule Details
 
-修复外部链接显示文字中嵌套内部链接（`[[...]]`）或带链接文件嵌入（`[[File:...]]`）的语法错误（对应 MediaWiki Linter 的 `wikilink-in-extlink`）。
+Fixes syntax errors where an internal link (`[[...]]`) or a linked file embed (`[[File:...]]`) is nested inside the display text of an external link (corresponding to MediaWiki Linter's `wikilink-in-extlink`).
 
-- 将外部链接中的内部链接拆解为纯显示文本（例如 `[https://example.com [[Foo|bar]]]` -> `[https://example.com bar]`）；
-- 为外部链接中未显式取消链接的文件嵌入补充或改写为空 `link=` 参数（例如 `[https://example.com [[File:Example.png]]]` -> `[https://example.com [[File:Example.png|link=]]]`）。
+- Unwraps internal links inside external links into plain display text (for example, `[https://example.com [[Foo|bar]]]` -> `[https://example.com bar]`);
+- Adds or rewrites an empty `link=` parameter on file embeds inside external links that do not already disable linking (for example, `[https://example.com [[File:Example.png]]]` -> `[https://example.com [[File:Example.png|link=]]]`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 HTML 中 `<a>` 标签不允许互相嵌套。当外部链接的显示文字里出现内部链接或默认带链接的图片时，浏览器会强行拆分标签结构，导致外部链接截断或内部链接失效。
+HTML does not allow nested `<a>` tags. When an internal link or a clickable image appears inside the display text of an external link, browsers forcibly split the markup, causing the external link to be truncated or the internal link to break.
 
-由于拆解内部链接会移除原有的内部链接跳转语义，为文件嵌入补充 `|link=` 也会取消图片本身的点击跳转，均会改变最终链接交互行为，因此本规则标记为 **`unsafe`** 且默认关闭（即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用）。
+Because unwrapping an internal link removes its original navigation target and adding `|link=` disables clicking through to the file description page, both changes alter link interaction behavior. This rule is therefore marked **`unsafe`** and disabled by default (it is not enabled automatically even when both the `lint` category and `allowUnsafe: true` are enabled; it must be enabled explicitly in `rules`).
 
-对于外部链接中嵌套 `<ref>` 等非 `[[...]]` 形式的情况，本规则会保持原样。
+Non-`[[...]]` constructs nested inside external links, such as `<ref>`, are left unchanged.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -37,11 +37,11 @@ tidy('[https://example.com [[Foo|bar]]]', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
+Before:
 
 ```wikitext
 [https://example.com [[Foo]]]
@@ -50,7 +50,7 @@ tidy('[https://example.com [[Foo|bar]]]', {
 [https://example.com [[File:Example.png|link=Bar]]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 [https://example.com Foo]
@@ -59,10 +59,10 @@ tidy('[https://example.com [[Foo|bar]]]', {
 [https://example.com [[File:Example.png|link=]]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Triggered
 
 ```wikitext
-[https://example.com 示例文本]
+[https://example.com Example text]
 [https://example.com [[File:Example.png|link=]]]
 [https://example.com <ref>[[Foo]]</ref>]
 <nowiki>[https://example.com [[Foo]]]</nowiki>

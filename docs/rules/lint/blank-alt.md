@@ -1,29 +1,29 @@
 ---
-规则 ID: lint/blank-alt
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/blank-alt
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/blank-alt`
 
-## 规则说明
+## Rule Details
 
-移除文件嵌入语法中取值为空的 `alt=` 参数（例如将 `[[File:Example.png|alt=]]` 修复为 `[[File:Example.png]]`）。
+Removes empty `alt=` parameters in file embed syntax (for example, turning `[[File:Example.png|alt=]]` into `[[File:Example.png]]`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 MediaWiki 中，显式指定空的 `alt=` 会输出 `alt=""`（向屏幕阅读器标记为装饰性图片）；移除 `|alt=` 后，`alt` 属性可能回退为图注或文件名，从而改变无障碍属性与 HTML 输出，因此本规则标记为 `unsafe` 且默认关闭。
-
-> [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
-
-## 启用方式
+In MediaWiki, explicitly specifying an empty `alt=` outputs `alt=""` (marking the image as decorative for screen readers). Removing `|alt=` may cause the `alt` attribute to fall back to the caption or filename, changing both accessibility attributes and HTML output. For this reason, this rule is marked as `unsafe` and disabled by default.
 
 > [!NOTE]
-> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
+
+## How to Enable
+
+> [!NOTE]
+> This rule is disabled by default and will not be enabled automatically even when both the `lint` category and `allowUnsafe: true` are set. Enable it explicitly under `rules`.
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -33,25 +33,25 @@ tidy('[[File:Example.png|alt=]]', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
+Before:
 
 ```wikitext
 [[File:Example.png|alt=]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 [[File:Example.png]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```wikitext
-[[File:Example.png|alt=描述文本]]
+[[File:Example.png|alt=Description text]]
 <nowiki>[[File:Example.png|alt=]]</nowiki>
 ```

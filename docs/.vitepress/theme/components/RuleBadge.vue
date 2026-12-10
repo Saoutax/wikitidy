@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useData } from 'vitepress';
 import { computed } from 'vue';
 import type { RuleCategory, RuleSafety } from '../../shared/rule-meta.js';
 
@@ -7,22 +8,40 @@ const props = defineProps<
     | { readonly kind: 'safety'; readonly value: RuleSafety }
 >();
 
+const { lang } = useData();
+const isZh = computed<boolean>(() => lang.value.startsWith('zh'));
+
 const label = computed<string>(() => props.value);
 
 const title = computed<string>(() => {
     if (props.kind === 'category') {
+        if (isZh.value) {
+            switch (props.value) {
+                case 'style':
+                    return '分类：格式整理（仅调整空白与排版）';
+                case 'lint':
+                    return '分类：语法修复（明确语法错误）';
+                case 'hygiene':
+                    return '分类：冗余清理（化简与去重）';
+            }
+        }
         switch (props.value) {
             case 'style':
-                return '分类：格式整理（仅调整空白与排版）';
+                return 'Category: style (whitespace and layout formatting only)';
             case 'lint':
-                return '分类：语法修复（明确语法错误）';
+                return 'Category: lint (unambiguous syntax error fixes)';
             case 'hygiene':
-                return '分类：冗余清理（化简与去重）';
+                return 'Category: hygiene (redundant syntax simplification and deduplication)';
         }
     }
+    if (isZh.value) {
+        return props.value === 'safe'
+            ? '安全性：safe（不改变渲染语义）'
+            : '安全性：unsafe（可能影响边缘渲染语义或依赖启发式边界）';
+    }
     return props.value === 'safe'
-        ? '安全性：safe（不改变渲染语义）'
-        : '安全性：unsafe（可能影响边缘渲染语义或依赖启发式边界）';
+        ? 'Safety: safe (preserves rendered semantics)'
+        : 'Safety: unsafe (may affect edge-case rendering semantics or rely on heuristics)';
 });
 
 const variantClass = computed<string>(() => `wt-badge--${props.kind}-${props.value}`);

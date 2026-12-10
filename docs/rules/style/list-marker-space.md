@@ -1,66 +1,66 @@
 ---
-规则 ID: style/list-marker-space
-分类: style
-安全性: safe
-零配置默认开启: 是
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: style/list-marker-space
+category: style
+safety: safe
+zeroConfigEnabled: true
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `style/list-marker-space`
 
-## 规则说明
+## Rule Details
 
-规范化列表标记（`*`、`#` 以及可选的 `;`、`:`）后的空白为单个 ASCII 空格，跳过空列表项与模板、标签等受保护上下文。
+Normalizes whitespace after list markers (`*`, `#`, and optionally `;` and `:`) to a single ASCII space, skipping empty list items as well as templates, tags, and other protected contexts.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在列表标记后保留单个空格可提升源码可读性并统一团队协作格式，且不会改变 MediaWiki 的列表渲染语义：
+Keeping a single space after list markers improves source readability and keeps collaborative formatting consistent without changing MediaWiki list rendering:
 
-1. **区分定义列表与缩进**：默认同时规范化 `;` 与 `:`（含行内 `; 术语 : 定义` 的分隔符后空格）；若不希望改动定义列表或讨论页缩进，可设置 `includeDefinition: false`，此时仅处理 `*` 与 `#`（以及以 `*`/`#` 结尾的混合标记如 `:*`）。
-2. **跳过模板与受保护上下文**：位于模板（`{{...}}`）、解析器函数、参数、扩展标签（`<nowiki>`、`<pre>` 等）以及注释内部的列表语法均不会改写。
-3. **跳过空列表项**：单独一行的 `*` 或 `#`（其后无实质内容）不补齐尾随空格，避免与 `style/trailing-whitespace` 冲突。
+1. **Definition lists and indentation**: By default, `;` and `:` are also normalized (including the space after the inline `:` separator in `; Term : Definition`). If you prefer not to touch definition lists or talk-page indentation, set `includeDefinition: false` so only `*` and `#` (and mixed markers ending in `*` or `#`, such as `:*`) are formatted.
+2. **Skips templates and protected contexts**: List syntax inside templates (`{{...}}`), parser functions, parameters, extension tags (`<nowiki>`, `<pre>`, etc.), and HTML comments is never modified.
+3. **Skips empty list items**: A standalone `*` or `#` on a line with no actual content does not have a trailing space appended, avoiding conflicts with `style/trailing-whitespace`.
 
-## 示例
+## Examples
 
-### 默认模式
+### Default Mode
 
-改写前：
-
-```wikitext
-*项目
-**   嵌套项目
-#	有序项目
-;术语:定义
-```
-
-改写后：
+Before:
 
 ```wikitext
-* 项目
-** 嵌套项目
-# 有序项目
-; 术语: 定义
+*Item
+**   Nested item
+#	Ordered item
+;Term:Definition
 ```
 
-### 仅处理 `*` 与 `#`
+After:
+
+```wikitext
+* Item
+** Nested item
+# Ordered item
+; Term: Definition
+```
+
+### Handling Only `*` and `#`
 
 ```ts
 import { tidy } from 'wikitidy';
 
-const result = tidy('*项目\n;术语:定义', {
+const result = tidy('*Item\n;Term:Definition', {
     rules: {
         'style/list-marker-space': ['on', { includeDefinition: false }],
     },
 });
-// result.code === '* 项目\n;术语:定义'
+// result.code === '* Item\n;Term:Definition'
 ```
 
-## 配置选项
+## Options
 
 ```ts
 export interface ListMarkerSpaceOptions {
-    /** 是否同时规范化定义列表与缩进标记（`;` 与 `:`），默认为 `true`。 */
+    /** Whether to also normalize definition-list and indentation markers (`;` and `:`). Defaults to `true`. */
     readonly includeDefinition?: boolean;
 }
 ```

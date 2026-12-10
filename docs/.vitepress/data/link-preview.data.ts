@@ -33,7 +33,10 @@ const HTML_ANCHOR_CLOSE_RE = /^<\/a\s*>$/iu;
 
 const REWRITES: Readonly<Record<string, string>> = {
     'rules/README.md': 'rules/index.md',
+    'zh/rules/README.md': 'zh/rules/index.md',
 };
+
+const RULE_SUMMARY_HEADINGS = new Set(['Rule Details', '规则说明']);
 
 const collectMarkdownFiles = async (dir: string, baseDir: string): Promise<string[]> => {
     const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -271,11 +274,12 @@ export default defineLoader({
             const pageTitleHtml = h1?.titleHtml ?? frontmatter.title ?? route;
             const pagePlainTitle = h1?.plainText ?? frontmatter.title ?? route;
 
-            // 页面主摘要：规则页优先取「规则说明」小节首段；其他页面取正文首段
+            // 页面主摘要：规则页优先取「Rule Details / 规则说明」小节首段；其他页面取正文首段
             let pageSummaryHtml = '';
             if (ruleMeta) {
                 const descHeadingIdx = headings.findIndex(
-                    (heading) => heading.level === 2 && heading.plainText === '规则说明',
+                    (heading) =>
+                        heading.level === 2 && RULE_SUMMARY_HEADINGS.has(heading.plainText),
                 );
                 if (descHeadingIdx !== -1) {
                     const start = headings[descHeadingIdx].index + 3;

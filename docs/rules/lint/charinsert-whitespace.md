@@ -1,44 +1,44 @@
 ---
-规则 ID: lint/charinsert-whitespace
-分类: lint
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 否
+ruleId: lint/charinsert-whitespace
+category: lint
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: false
 ---
 
 # `lint/charinsert-whitespace`
 
-## 规则说明
+## Rule Details
 
-移除多行 `<charinsert>` 扩展标签内内容行之间换行符两侧的多余空白字符。
+Removes redundant whitespace around line breaks between content lines inside multiline `<charinsert>` extension tags.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-`<charinsert>` 按空白切分待插入字符项，多行内容之间换行符两侧的多余空白（即上一行行尾与下一行行首的空白）不产生有效字符项，移除后不改变渲染输出；首行前导与末行尾随空白会保持原样。
+`<charinsert>` splits insertable character items on whitespace. Extra whitespace around newlines between multiline entries (trailing whitespace on the preceding line and leading whitespace on the following line) does not produce meaningful character items, so removing it does not change rendered output. Leading whitespace on the first line and trailing whitespace on the last line are preserved.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 lint 分类
+// Option 1: Enable the lint category
 tidy('<charinsert>\n  a  \n  b  \n</charinsert>', {
     categories: { lint: 'on' },
 });
 
-// 方式二：单独启用本规则
+// Option 2: Enable this rule individually
 tidy('<charinsert>\n  a  \n  b  \n</charinsert>', {
     rules: { 'lint/charinsert-whitespace': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -48,12 +48,12 @@ const result = tidy(input, { categories: { lint: 'on' } });
 // result.code === '<charinsert>\n  a\nb  \n</charinsert>'
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 单行内容或位于受保护上下文中的 <charinsert> 保持原样
+// Single-line <charinsert> tags or those inside protected contexts remain unchanged
 tidy('<charinsert>a b</charinsert>', { categories: { lint: 'on' } });
 tidy('<nowiki><charinsert>\n  a  \n  b  \n</charinsert></nowiki>', {
     categories: { lint: 'on' },

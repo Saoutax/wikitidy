@@ -2,7 +2,8 @@
 
 ## 1. 语言约定
 
-- 对话、文档、代码注释及 JSDoc 统一使用**简体中文**。
+- 对话、代码注释及 JSDoc 统一使用**简体中文**。
+- 对外用户文档（`README.md` / `README.zh-CN.md` 与 `docs/`）采用**中英双语**同步维护，默认展示英文：英文主文档位于根目录 `README.md` 与 `docs/`，简体中文文档位于 `README.zh-CN.md` 与 `docs/zh/`。
 - 代码符号、规则 ID（`<category>/<name>`）与配置键名使用**英文**。
 
 ## 2. 架构红线
@@ -44,8 +45,8 @@
 - **新增或修改规则**：
     - 通过 `defineRule` 定义，JSDoc 须说明用途、参数与安全边界，并在 `src/rules/index.ts` 完成注册与选项类型导出；同阶段规则存在先后依赖时须通过 `meta.order` 显式声明权重（默认 `0`，越小越先执行），避免依赖规则 ID 字典序。
     - 单元测试须覆盖正常触发、不应触发的边界情况（含受保护上下文）与幂等性；涉及块级重排、跨行空行或共享语法区间的规则，还须在 `tests/fixtures/pipeline.test.ts` 补充多规则组合回归测试，同时校验二次执行后 `changed === false` 与 `appliedRules` 为空。
-- **同步更新文档**：新增/修改规则、变更公开 API 或调整配置与行为后，须同步更新 `README.md` 与 `docs/` 下的对应文档及使用示例，并运行 `pnpm docs:gen` 同步规则文档前置元数据与总览表（可通过 `pnpm docs:check` 校验）。面向用户的文档（`README.md` 与 `docs/`）应聚焦可见行为、适用边界、配置与示例，不得写入内部实现细节（如上游解析器内部规则名、`LintError.fix`/`suggestions`、内部 AST/Token 方法或流水线实现机制）以及开发/对话中的决策记录。
-    - 文档站基于 VitePress 构建：新增指南类文档页须同步纳入 `docs/.vitepress/sidebar.ts`（规则页由侧边栏自动扫描生成）。
+- **同步更新文档**：新增/修改规则、变更公开 API 或调整配置与行为后，须同步更新中英文 `README.md` / `README.zh-CN.md` 与 `docs/`（英文）及 `docs/zh/`（中文）下的对应文档及使用示例，并运行 `pnpm docs:gen` 同步双语规则文档前置元数据与总览表（可通过 `pnpm docs:check` 校验）。面向用户的文档（`README*` 与 `docs/`）应聚焦可见行为、适用边界、配置与示例，不得写入内部实现细节（如上游解析器内部规则名、`LintError.fix`/`suggestions`、内部 AST/Token 方法或流水线实现机制）以及开发/对话中的决策记录。
+    - 文档站基于 VitePress 构建：新增指南类文档页须同步维护中英双语版本并纳入 `docs/.vitepress/sidebar.ts`（规则页由侧边栏自动扫描生成）。
 - **全量门禁**：宣称完成或提交前须依次通过以下检查，不得跳过或放宽断言（格式不符可先运行 `pnpm fmt`）：
 
 ```sh

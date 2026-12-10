@@ -1,33 +1,33 @@
 ---
-规则 ID: lint/invalid-self-closing-tag
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: lint/invalid-self-closing-tag
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `lint/invalid-self-closing-tag`
 
-## 规则说明
+## Rule Details
 
-将 wikitext 中非法自闭合的非 HTML5 空元素标签展开为成对空标签（例如将 `<div style="clear:both" />` 展开为 `<div style="clear:both"></div>`、将 `<span id="anchor" />` 展开为 `<span id="anchor"></span>`），对应 MediaWiki Linter 的 `self-closed-tag` 错误。
+Expands invalid self-closing tags for non-void HTML5 elements in wikitext into paired empty tags (for example, expanding `<div style="clear:both" />` into `<div style="clear:both"></div>` and `<span id="anchor" />` into `<span id="anchor"></span>`), corresponding to MediaWiki Linter's `self-closed-tag` error.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在早期 wikitext 中，常可见 `<div style="clear:both" />`、`<span id="anchor" />` 等自闭合写法用于清除浮动或放置锚点。按照现代 HTML5 与 MediaWiki（RemexHtml）解析语义，非空元素（non-void）上的自闭合斜杠会被忽略，导致 `<div />` 实际被解析为未闭合的开始标签，并将后续内容纳入其作用域。展开为 `<div></div>` 会改变后续内容的 DOM 嵌套关系，因此本规则标记为 `unsafe` 且默认关闭（即使开启 `lint` 分类与 `allowUnsafe` 也不会自动启用，需在 `rules` 中显式开启）。
+In legacy wikitext, self-closing forms such as `<div style="clear:both" />` and `<span id="anchor" />` were commonly used to clear floats or place anchors. Under modern HTML5 and MediaWiki (RemexHtml) parsing semantics, the self-closing slash on non-void elements is ignored, causing `<div />` to be parsed as an unclosed start tag that wraps subsequent content. Expanding it into `<div></div>` changes the DOM nesting of following content, so this rule is marked as `unsafe` and disabled by default (it will not be enabled automatically even when both the `lint` category and `allowUnsafe` are enabled; it must be enabled explicitly under `rules`).
 
-展开时的可见行为与保护边界如下：
+Visible behavior and safety boundaries during expansion:
 
-- **保留属性与标签大小写**：完整保留原有属性、注释与模板参数，闭合标签与原开始标签的大小写保持一致（例如 `<SPAN class="x" />` 展开为 `<SPAN class="x"></SPAN>`）；仅移除 `/>` 前用于分隔的尾随水平空白，不改动标签内原有换行。
-- **跳过合法空元素与灵活标签**：依据当前站点解析配置动态识别并跳过 HTML5 空元素（如 `<br />`、`<hr />`、`<wbr />`、`<meta />`、`<link />`）以及可省略闭合标签的灵活元素（如 `<li />`、`<dt />`、`<dd />`）。
-- **跳过 `<p />`**：历史页面中 `<p />` 常被误用作换行或分段占位符，展开为 `<p></p>` 与改写为 `<br />` 存在明显语义歧义，因此一律保持原样。
-- **与同类自闭合修复规则分工明确**：
-    - 闭合兼自闭合标签（如 `</b/>`、`</div/>`）保持原样，交由 [`lint/self-closing-end-tag`](self-closing-end-tag.md) 处理；
-    - 同一行内前面已存在未闭合的同名开始标签时，对无属性（含仅空白）的自闭合标签（如 `<small>文本<small/>`、`<span>文本<span />`）一律跳过不展开，避免将闭合笔误错误展开为 `<small>文本<small></small>`；若同时启用 [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md)，常见行内格式标签笔误会先被修正为闭合标签。
-- **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`、HTML 注释以及 `<includeonly>`、`<noinclude>`、`<onlyinclude>` 等嵌入控制标签内部；`<ref name="a" />` 等扩展标签自身不受影响，但其常规 wikitext 内容区（如 `<ref><span id="a" /></ref>`）内的非法自闭合 HTML 标签会被正常展开。
+- **Preserves attributes and tag casing**: All original attributes, comments, and template parameters are preserved, and the generated closing tag matches the casing of the original start tag (for example, `<SPAN class="x" />` expands to `<SPAN class="x"></SPAN>`). Only trailing horizontal whitespace separating the tag content from `/>` is removed; existing line breaks inside the tag remain unchanged.
+- **Skips valid void and flexible elements**: Dynamically identifies and skips HTML5 void elements (such as `<br />`, `<hr />`, `<wbr />`, `<meta />`, and `<link />`) as well as flexible elements whose closing tag can be omitted (such as `<li />`, `<dt />`, and `<dd />`) based on the current site parser configuration.
+- **Skips `<p />`**: In legacy pages, `<p />` was frequently misused as a line break or paragraph spacer. Because expanding it to `<p></p>` versus rewriting it as `<br />` is semantically ambiguous, it is always left unchanged.
+- **Clear division of responsibilities with related self-closing rules**:
+    - Tags that are both closing and self-closing (such as `</b/>` and `</div/>`) are left unchanged and handled by [`lint/self-closing-end-tag`](self-closing-end-tag.md);
+    - When an unclosed start tag with the same name already appears earlier on the same line, an attribute-free (including whitespace-only) self-closing tag (such as `<small>text<small/>` or `<span>text<span />`) is always skipped rather than expanded, avoiding turning a mistyped closing tag into `<small>text<small></small>`. If [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md) is also enabled, common mistyped inline formatting tags are fixed into closing tags first.
+- **Protected contexts**: Automatically skips `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, and transclusion control tags such as `<includeonly>`, `<noinclude>`, and `<onlyinclude>`. Extension tags such as `<ref name="a" />` themselves are unaffected, while invalid self-closing HTML tags inside their regular wikitext content (such as `<ref><span id="a" /></ref>`) are still expanded normally.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -37,11 +37,11 @@ tidy('<div style="clear:both" /><span id="anchor" />', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
+Before:
 
 ```wikitext
 <div style="clear:both" />
@@ -50,7 +50,7 @@ tidy('<div style="clear:both" /><span id="anchor" />', {
 <SPAN class="x" />
 ```
 
-改写后：
+After:
 
 ```wikitext
 <div style="clear:both"></div>
@@ -59,7 +59,7 @@ tidy('<div style="clear:both" /><span id="anchor" />', {
 <SPAN class="x"></SPAN>
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```wikitext
 <br />
@@ -70,8 +70,8 @@ tidy('<div style="clear:both" /><span id="anchor" />', {
 <dd />
 <p />
 </div/>
-<small>文本<small/>
-<span>文本<span />
+<small>text<small/>
+<span>text<span />
 <nowiki><div style="clear:both" /></nowiki>
 <!-- <span id="a" /> -->
 <ref name="a" />

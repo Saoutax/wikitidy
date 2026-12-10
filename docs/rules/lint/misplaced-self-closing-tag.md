@@ -1,64 +1,64 @@
 ---
-规则 ID: lint/misplaced-self-closing-tag
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 是
+ruleId: lint/misplaced-self-closing-tag
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: true
 ---
 
 # `lint/misplaced-self-closing-tag`
 
-## 规则说明
+## Rule Details
 
-启发式修复同一行内误将行内格式闭合标签写成自闭合标签的笔误（例如将 `<small>文本<small/>` 修复为 `<small>文本</small>`）。
+Heuristically fixes mistyped inline formatting closing tags written as self-closing tags on the same line (for example, turning `<small>text<small/>` into `<small>text</small>`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在手写 wikitext 时，经常会出现把闭合标签 `</small>` 误打成 `<small/>` 的情况。在 MediaWiki（RemexHtml）的真实解析语义中，`<small>文本<small/>后续内容` 会将 `<small/>` 视为第二个开始标签，使后续内容继续处于 `<small>` 样式内；改写为 `</small>` 会实质改变后续内容的渲染结果，因此本规则标记为 `unsafe` 且默认关闭（即使开启 `lint` 分类与 `allowUnsafe` 也不会自动启用，需在 `rules` 中显式开启）。
+When writing wikitext by hand, it is common to mistype a closing tag `</small>` as `<small/>`. Under MediaWiki (RemexHtml) parsing semantics, `<small>text<small/>following content` treats `<small/>` as a second opening tag, keeping the following content inside `<small>` formatting. Rewriting it to `</small>` materially changes how subsequent content renders, so this rule is marked as `unsafe` and disabled by default (it will not be enabled automatically even when both the `lint` category and `allowUnsafe` are enabled; it must be enabled explicitly under `rules`).
 
-为将误伤降至最低，本规则仅在同时满足以下条件时触发：
+To minimize false positives, this rule only triggers when all of the following conditions are met:
 
-- 仅针对无属性（含仅空白，如 `<small/>`、`<small />`）的常见成对行内格式标签（如 `small`、`big`、`b`、`strong`、`i`、`em`、`u`、`s`、`del`、`ins`、`code`、`sub`、`sup` 等），自动排除 `br`、`hr`、`wbr` 等合法空元素，以及 `div`、`span`、`p`、`td`、`tr` 等可能被用作空占位符的容器标签；
-- 同一语法层级（不跨模板、标签等容器边界）且**不跨换行符**，前面恰好存在 1 个同名未闭合开始标签；
-- 当前自闭合标签之后同一行内不再存在同名合法闭合标签 `</tag>`；
-- 自动跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 等扩展标签、HTML 注释以及 `<includeonly>`、`<noinclude>`、`<onlyinclude>` 等嵌入控制标签内部。
+- Targets only attribute-free (including whitespace-only, such as `<small/>` and `<small />`) common paired inline formatting tags (such as `small`, `big`, `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `ins`, `code`, `sub`, and `sup`), automatically excluding valid void elements like `br`, `hr`, and `wbr`, as well as container tags that may be used as empty placeholders such as `div`, `span`, `p`, `td`, and `tr`;
+- Within the same syntactic level (never crossing template, tag, or other container boundaries) and **without crossing a line break**, there is exactly one preceding unclosed opening tag of the same name;
+- No valid closing tag `</tag>` of the same name appears later on the same line after the self-closing tag;
+- Automatically skips extension tags such as `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, and `<math>`, HTML comments, and transclusion control tags such as `<includeonly>`, `<noinclude>`, and `<onlyinclude>`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-tidy('《广州民国日报》<br/><small>第一百六四号（新闻报道）<small/>', {
+tidy('The Daily News<br/><small>Issue No. 164 (News Report)<small/>', {
     rules: { 'lint/misplaced-self-closing-tag': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
-
-```wikitext
-《广州民国日报》<br/><small>第一百六四号（新闻报道）<small/>
-```
-
-改写后：
+Before:
 
 ```wikitext
-《广州民国日报》<br/><small>第一百六四号（新闻报道）</small>
+The Daily News<br/><small>Issue No. 164 (News Report)<small/>
 ```
 
-### 不会触发的边界情况
+After:
+
+```wikitext
+The Daily News<br/><small>Issue No. 164 (News Report)</small>
+```
+
+### Edge Cases (Not Triggered)
 
 ```wikitext
 <small/>
-<div>文本<div/>
-<small>文本<small class="note"/>
-<small>第一行
-第二行<small/>
-<small><small>嵌套<small/>
-<small>前段<small/>后段</small>
-<nowiki><small>文本<small/></nowiki>
+<div>text<div/>
+<small>text<small class="note"/>
+<small>first line
+second line<small/>
+<small><small>nested<small/>
+<small>first part<small/>second part</small>
+<nowiki><small>text<small/></nowiki>
 ```

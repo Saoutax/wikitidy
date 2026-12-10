@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useData, useRoute } from 'vitepress';
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { data as previewMap, type LinkPreviewItem } from '../../data/link-preview.data.js';
 import RuleBadge from './RuleBadge.vue';
 
@@ -10,7 +10,8 @@ const VIEWPORT_PADDING = 12;
 const POPOVER_OFFSET = 8;
 const POPOVER_ID = 'wt-link-preview-popover';
 
-const { site } = useData();
+const { site, lang } = useData();
+const isZh = computed<boolean>(() => lang.value.startsWith('zh'));
 const route = useRoute();
 
 const popoverEl = ref<HTMLDivElement | null>(null);
@@ -382,7 +383,15 @@ onBeforeUnmount(() => {
                     class="wt-link-preview__default-pill"
                     :class="activeItem.ruleMeta.zeroConfigEnabled ? 'is-on' : 'is-off'"
                 >
-                    {{ activeItem.ruleMeta.zeroConfigEnabled ? '默认开启' : '默认关闭' }}
+                    {{
+                        activeItem.ruleMeta.zeroConfigEnabled
+                            ? isZh
+                                ? '默认开启'
+                                : 'Default on'
+                            : isZh
+                              ? '默认关闭'
+                              : 'Default off'
+                    }}
                 </span>
             </div>
             <p

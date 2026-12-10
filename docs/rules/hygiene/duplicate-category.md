@@ -1,87 +1,87 @@
 ---
-规则 ID: hygiene/duplicate-category
-分类: hygiene
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 是
+ruleId: hygiene/duplicate-category
+category: hygiene
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: true
 ---
 
 # `hygiene/duplicate-category`
 
-## 规则说明
+## Rule Details
 
-移除页面顶层重复出现的分类，并清理删除分类行后产生的多余空行与相邻空白。
+Removes duplicate top-level categories on a page and cleans up extra blank lines and adjacent whitespace left behind by the removed category lines.
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-1. **排序关键字（sortKey）保护**：
-    - 均无或均为空排序关键字，或排序关键字相同时，保留最早出现的分类并移除后续重复项。
-    - 无/空排序关键字在前、且后续存在唯一非空排序关键字时，移除前面的无排序关键字分类并保留最早出现的带排序关键字分类。
-    - 非空排序关键字在前而无/空排序关键字在后，或存在多个不同的非空排序关键字时，该分类整组跳过。
-    - 空格排序关键字（如 `[[Category:示例| ]]`）视为有效非空排序关键字。
-2. **仅处理顶层分类**：跳过模板、表格、`<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`、HTML 注释内部以及行首空格预格式化行中的分类。
-3. **模板页整页跳过**：包含 `<noinclude>`、`<includeonly>` 或 `<onlyinclude>` 的页面整页跳过。
-4. **复杂语法跳过**：分类名或排序关键字包含模板、参数、注释等非纯文本内容，或包含 `#fragment` 锚点时不参与去重。
-5. **空白与行首保护**：仅清理本次删除分类直接产生的空白行或相邻多余空格，不改动页面其他位置原有的空行；若移除逻辑行首（含仅前置 HTML 注释）的分类后会露出 MediaWiki 行首块级语法（如 `*`、`#`、`;`、`:`、`=`、`----`、`{|`）或任意非纯文本语法（如模板、解析器函数、链接、标签等），则保留该前缀中的分类不动。
+1. **Sort key protection**:
+    - When none of the duplicates have a sort key (or all have empty sort keys), or all share the same sort key, the earliest occurrence is kept and subsequent duplicates are removed.
+    - When an occurrence with no or an empty sort key appears before a unique non-empty sort key, the earlier unkeyed occurrence is removed and the earliest occurrence with that sort key is kept.
+    - When a non-empty sort key appears before an occurrence with no or an empty sort key, or when multiple distinct non-empty sort keys exist, the entire category group is skipped.
+    - A space sort key (such as `[[Category:Example| ]]`) is treated as a valid non-empty sort key.
+2. **Top-level categories only**: Skips categories inside templates, tables, `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, and leading-space preformatted lines.
+3. **Template pages skipped entirely**: Pages containing `<noinclude>`, `<includeonly>`, or `<onlyinclude>` are skipped in full.
+4. **Complex syntax skipped**: Categories whose name or sort key contains non-plain-text syntax (such as templates, parameters, or comments) or a `#fragment` anchor are excluded from deduplication.
+5. **Whitespace and start-of-line protection**: Only cleans up blank lines or redundant adjacent spaces directly caused by removing a category, leaving existing blank lines elsewhere on the page untouched. If removing a category at the logical start of a line (including lines preceded only by HTML comments) would expose MediaWiki line-start block syntax (such as `*`, `#`, `;`, `:`, `=`, `----`, `{|`) or any non-plain-text syntax (such as templates, parser functions, links, or tags), that leading category is left intact.
 
-## 启用方式
+## Usage
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 hygiene 分类
-tidy('[[Category:示例]]\n[[Category:示例]]', {
+// Option 1: Enable the hygiene category
+tidy('[[Category:Example]]\n[[Category:Example]]', {
     categories: { hygiene: 'on' },
 });
 
-// 方式二：单独启用本规则
-tidy('[[Category:示例]]\n[[Category:示例]]', {
+// Option 2: Enable this rule individually
+tidy('[[Category:Example]]\n[[Category:Example]]', {
     rules: { 'hygiene/duplicate-category': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发去重
+### Deduplicated
 
-改写前：
+Before:
 
 ```wikitext
-正文1
+Body text 1
 
-[[Category:示例]]
+[[Category:Example]]
 
-正文2
+Body text 2
 
-[[Category:示例|排序]]
-[[Category:其他]]
-[[Category:其他]]
+[[Category:Example|Sort]]
+[[Category:Other]]
+[[Category:Other]]
 ```
 
-改写后：
+After:
 
 ```wikitext
-正文1
+Body text 1
 
-正文2
+Body text 2
 
-[[Category:示例|排序]]
-[[Category:其他]]
+[[Category:Example|Sort]]
+[[Category:Other]]
 ```
 
-### 不会触发的边界情况
+### Unchanged edge cases
 
 ```wikitext
-[[Category:示例|A]]
-[[Category:示例]]
+[[Category:Example|A]]
+[[Category:Example]]
 
-[[Category:示例|A]]
-[[Category:示例|B]]
+[[Category:Example|A]]
+[[Category:Example|B]]
 
 [[Category:{{PAGENAME}}]]
 [[Category:{{PAGENAME}}]]
 
-<noinclude>[[Category:模板]]</noinclude>
-[[Category:模板]]
+<noinclude>[[Category:Templates]]</noinclude>
+[[Category:Templates]]
 ```

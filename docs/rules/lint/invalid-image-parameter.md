@@ -1,29 +1,29 @@
 ---
-规则 ID: lint/invalid-image-parameter
-分类: lint
-安全性: unsafe
-零配置默认开启: 否
-所属分类启用时默认开启: 否
-支持 tidyAst: 否
+ruleId: lint/invalid-image-parameter
+category: lint
+safety: unsafe
+zeroConfigEnabled: false
+defaultEnabled: false
+supportsTidyAst: false
 ---
 
 # `lint/invalid-image-parameter`
 
-## 规则说明
+## Rule Details
 
-移除 `<gallery>` 或 `[[File:...]]` 中无效的图片参数、不允许出现的宽度参数以及重复的 `px` 单位（例如 `[[File:Example.png|frame|100px]]`、`[[File:Example.png|200pxpx]]`）。
+Removes invalid image parameters, disallowed width parameters, and duplicated `px` units in `<gallery>` or `[[File:...]]` (for example, `[[File:Example.png|frame|100px]]` and `[[File:Example.png|200pxpx]]`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-在 `<gallery>` 等上下文中，移除无效参数可能会删除原本被当作图注（caption）渲染的文本，从而改变页面渲染输出，因此本规则标记为 `unsafe` 且默认关闭。
-
-> [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
-
-## 启用方式
+In contexts such as `<gallery>`, removing an invalid parameter may delete text that was previously rendered as a caption, changing the page's rendered output. Therefore, this rule is marked as `unsafe` and disabled by default.
 
 > [!NOTE]
-> 本规则默认关闭，即使同时开启 `lint` 分类与 `allowUnsafe: true` 也不会自动启用，需在 `rules` 中显式启用。
+> This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
+
+## How to Enable
+
+> [!NOTE]
+> This rule is disabled by default and will not be enabled automatically even when both the `lint` category and `allowUnsafe: true` are set. Enable it explicitly under `rules`.
 
 ```ts
 import { tidy } from 'wikitidy';
@@ -33,25 +33,25 @@ tidy('[[File:Example.png|frame|100px]]', {
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Fixes
 
-改写前：
+Before:
 
 ```wikitext
 [[File:Example.png|frame|100px]]
 [[File:Example.png|200pxpx]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 [[File:Example.png|frame]]
 [[File:Example.png|200px]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases (Not Triggered)
 
 ```wikitext
 [[File:Example.png|thumb|100px]]

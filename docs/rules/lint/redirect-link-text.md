@@ -1,58 +1,58 @@
 ---
-规则 ID: lint/redirect-link-text
-分类: lint
-安全性: safe
-零配置默认开启: 否
-所属分类启用时默认开启: 是
-支持 tidyAst: 否
+ruleId: lint/redirect-link-text
+category: lint
+safety: safe
+zeroConfigEnabled: false
+defaultEnabled: true
+supportsTidyAst: false
 ---
 
 # `lint/redirect-link-text`
 
-## 规则说明
+## Rule Details
 
-移除重定向目标链接中无用的显示文本（例如将 `#REDIRECT [[Target|Display]]` 修复为 `#REDIRECT [[Target]]`）。
+Removes unused display text from redirect target links (for example, fixing `#REDIRECT [[Target|Display]]` to `#REDIRECT [[Target]]`).
 
-## 设计动机与安全边界
+## Motivation & Safety
 
-MediaWiki 在处理重定向页时会完全忽略管道符后的显示文本，移除后不改变跳转与渲染语义；普通内部链接的显示文本不会被修改。
+MediaWiki completely ignores any display text after the pipe (`|`) on redirect pages, so removing it does not alter redirection or rendering semantics. Display text on regular internal links is left untouched.
 
 > [!NOTE]
-> 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
+> This rule only runs when processing wikitext strings via `tidy()` (or `tidier.tidy()`). Calling `tidyAst()` skips this rule and emits a warning in `warnings`.
 
-## 启用方式
+## How to Enable
 
 ```ts
 import { tidy } from 'wikitidy';
 
-// 方式一：开启 lint 分类
+// Option 1: Enable the lint category
 tidy('#REDIRECT [[Target|Display]]', {
     categories: { lint: 'on' },
 });
 
-// 方式二：单独启用本规则
+// Option 2: Enable this rule individually
 tidy('#REDIRECT [[Target|Display]]', {
     rules: { 'lint/redirect-link-text': 'on' },
 });
 ```
 
-## 示例
+## Examples
 
-### 触发修复
+### Triggered Fixes
 
-改写前：
+Before:
 
 ```wikitext
 #REDIRECT [[Target|Display]]
 ```
 
-改写后：
+After:
 
 ```wikitext
 #REDIRECT [[Target]]
 ```
 
-### 不会触发的边界情况
+### Edge Cases Not Triggered
 
 ```wikitext
 [[Target|Display]]
