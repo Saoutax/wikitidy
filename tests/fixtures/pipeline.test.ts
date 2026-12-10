@@ -848,4 +848,88 @@ describe('multi-rule interaction and conflict regression', () => {
             ' pre\n   \n== 标题 ==\n\n正文',
         );
     });
+
+    it('chains lint/redirect-link-text, style/trailing-categories, style/redirect-syntax, style/behavior-switch and style/trailing-whitespace idempotently', () => {
+        const fullOpts: TidyOptions = {
+            categories: { style: 'on', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/redirect-link-text': 'on',
+                'style/redirect-syntax': 'on',
+                'style/behavior-switch': 'on',
+                'style/trailing-categories': 'on',
+            },
+        };
+
+        const input = '#重定向:  [[目标|说明]]\n[[Category:甲]]\n__静态重定向__  ';
+        const expected = '#REDIRECT [[目标]]\n__STATICREDIRECT__\n\n[[Category:甲]]';
+        const first = tidy(input, fullOpts);
+        expect(first).toEqual({
+            code: expected,
+            changed: true,
+            appliedRules: [
+                'lint/redirect-link-text',
+                'style/trailing-categories',
+                'style/redirect-syntax',
+                'style/behavior-switch',
+                'style/trailing-whitespace',
+            ],
+            warnings: [],
+        });
+        expect(tidy(first.code, fullOpts)).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // 跨行前缀尾随空白由 style/redirect-syntax 先行收口，不误触发 style/trailing-whitespace。
+        const wsOpts: TidyOptions = {
+            rules: {
+                'style/redirect-syntax': 'on',
+            },
+        };
+        const multilinePrefix = tidy('#重定向  \n[[目标]]', wsOpts);
+        expect(multilinePrefix).toEqual({
+            code: '#REDIRECT [[目标]]',
+            changed: true,
+            appliedRules: ['style/redirect-syntax'],
+            warnings: [],
+        });
+        expect(tidy(multilinePrefix.code, wsOpts)).toEqual({
+            code: '#REDIRECT [[目标]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // tidy() 与 tidyAst() 在启用 style/redirect-syntax 时的 AST 阶段行为完全一致。
+        const astOpts: TidyOptions = {
+            categories: { style: 'on', lint: 'off', hygiene: 'off' },
+            rules: {
+                'style/redirect-syntax': 'on',
+                'style/behavior-switch': 'on',
+            },
+        };
+        const astInput = '#重定向:[[目标]]\n__静态重定向__  ';
+        const astExpected = '#REDIRECT [[目标]]\n__STATICREDIRECT__';
+        expect(tidyIdempotently(astInput, astOpts)).toBe(astExpected);
+
+        const root = Parser.parse(astInput);
+        expect(tidyAst(root, astOpts)).toEqual({
+            code: astExpected,
+            changed: true,
+            appliedRules: [
+                'style/redirect-syntax',
+                'style/behavior-switch',
+                'style/trailing-whitespace',
+            ],
+            warnings: [],
+        });
+        expect(tidyAst(root, astOpts)).toEqual({
+            code: astExpected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });
