@@ -15,6 +15,9 @@ export interface RuleDocMeta {
     readonly supportsTidyAst: boolean;
 }
 
+/** 规则分类展示顺序列表（与 `scripts/sync-rule-docs.mjs` 保持一致）。 */
+export const RULE_CATEGORIES: readonly RuleCategory[] = ['style', 'lint', 'hygiene'];
+
 /** 规则分类展示顺序（与 `scripts/sync-rule-docs.mjs` 保持一致）。 */
 export const CATEGORY_ORDER: Readonly<Record<RuleCategory, number>> = {
     style: 0,

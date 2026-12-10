@@ -5,7 +5,7 @@ import {
     CATEGORY_ORDER,
     parseRuleFrontmatter,
     parseSimpleFrontmatter,
-    type RuleCategory,
+    RULE_CATEGORIES,
     type RuleDocMeta,
 } from './rule-meta.js';
 
@@ -30,8 +30,6 @@ export interface RuleDocEntry {
     readonly relativePath: string;
     readonly url: string;
 }
-
-const RULE_CATEGORIES: readonly RuleCategory[] = ['style', 'lint', 'hygiene'];
 
 /** 扫描 `docs/rules/<category>/*.md`，按分类与规则 ID 排序返回全部规则文档条目。 */
 export const loadRuleDocs = (): RuleDocEntry[] => {

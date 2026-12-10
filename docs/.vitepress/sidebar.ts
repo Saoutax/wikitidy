@@ -1,8 +1,6 @@
 import type { DefaultTheme } from 'vitepress';
 import { loadRuleDocs, type RuleDocEntry } from './shared/rule-docs.js';
-import { CATEGORY_GROUP_TITLES, type RuleCategory } from './shared/rule-meta.js';
-
-const CATEGORIES: readonly RuleCategory[] = ['style', 'lint', 'hygiene'];
+import { CATEGORY_GROUP_TITLES, RULE_CATEGORIES, type RuleCategory } from './shared/rule-meta.js';
 
 const escapeHtml = (text: string): string =>
     text
@@ -28,11 +26,12 @@ const formatSidebarRuleText = (entry: RuleDocEntry): string => {
     return `<span class="wt-sidebar-rule-item">${nameHtml}<span class="wt-sidebar-badges">${badges.join('')}</span></span>`;
 };
 
-/** 生成全站侧边栏：指南分组手写，规则分组自动扫描 `docs/rules/<category>/*.md` 生成。 */
-export const buildSidebar = (): DefaultTheme.SidebarItem[] => {
-    const ruleDocs = loadRuleDocs();
+/** 生成全站侧边栏：指南分组手写，规则分组基于规则文档列表按分类生成。 */
+export const buildSidebar = (
+    ruleDocs: readonly RuleDocEntry[] = loadRuleDocs(),
+): DefaultTheme.SidebarItem[] => {
     const byCategory = new Map<RuleCategory, RuleDocEntry[]>();
-    for (const category of CATEGORIES) {
+    for (const category of RULE_CATEGORIES) {
         byCategory.set(category, []);
     }
     for (const entry of ruleDocs) {
@@ -49,7 +48,7 @@ export const buildSidebar = (): DefaultTheme.SidebarItem[] => {
         ],
     };
 
-    const ruleGroups: DefaultTheme.SidebarItem[] = CATEGORIES.map((category) => {
+    const ruleGroups: DefaultTheme.SidebarItem[] = RULE_CATEGORIES.map((category) => {
         const entries = byCategory.get(category) ?? [];
         return {
             text: CATEGORY_GROUP_TITLES[category],

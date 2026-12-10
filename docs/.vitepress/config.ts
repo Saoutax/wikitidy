@@ -69,7 +69,7 @@ export default defineConfig({
             },
         ],
 
-        sidebar: buildSidebar(),
+        sidebar: buildSidebar(ruleDocs),
 
         outline: {
             level: [2, 3],

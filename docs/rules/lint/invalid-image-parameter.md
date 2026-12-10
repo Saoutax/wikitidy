@@ -11,7 +11,7 @@
 
 ## 规则说明
 
-移除 `<gallery>` 或 `[[File:...]]` 中无效的图片参数及不允许出现的宽度参数（例如 `[[File:Example.png|frame|100px]]`）。
+移除 `<gallery>` 或 `[[File:...]]` 中无效的图片参数、不允许出现的宽度参数以及重复的 `px` 单位（例如 `[[File:Example.png|frame|100px]]`、`[[File:Example.png|200pxpx]]`）。
 
 ## 设计动机与安全边界
 
@@ -41,12 +41,14 @@ tidy('[[File:Example.png|frame|100px]]', {
 
 ```wikitext
 [[File:Example.png|frame|100px]]
+[[File:Example.png|200pxpx]]
 ```
 
 改写后：
 
 ```wikitext
 [[File:Example.png|frame]]
+[[File:Example.png|200px]]
 ```
 
 ### 不会触发的边界情况
