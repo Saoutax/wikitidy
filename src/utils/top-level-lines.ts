@@ -6,8 +6,6 @@ import {
     walkTokens,
 } from './ast.js';
 
-export { INCLUDE_CONTROL_TYPES, isHorizontalWhitespaceOnly } from './ast.js';
-
 /** 逻辑行中的纯文本片段项。 */
 export interface TextLineItem {
     readonly kind: 'text';
@@ -270,7 +268,6 @@ export const pruneLogicalLines = <TKind extends string>(
 ): PruneLinesResult<TKind> => {
     const keptLines: Array<LogicalLine<TKind>> = [];
     let pendingCollapseAfterRemovedLine = false;
-    let removedLeadingOnlyLines = true;
     let removedTrailingLine = false;
 
     for (const line of lines) {
@@ -300,7 +297,6 @@ export const pruneLogicalLines = <TKind extends string>(
             }
             pendingCollapseAfterRemovedLine = false;
             if (!isBlankOrEmptyLine(line)) {
-                removedLeadingOnlyLines = false;
                 removedTrailingLine = false;
             }
             keptLines.push(line);
@@ -308,14 +304,11 @@ export const pruneLogicalLines = <TKind extends string>(
         }
 
         if (isPureRemovedLine) {
-            if (removedLeadingOnlyLines || keptLines.length > 0) {
-                pendingCollapseAfterRemovedLine = true;
-            }
+            pendingCollapseAfterRemovedLine = true;
             removedTrailingLine = true;
             continue;
         }
 
-        removedLeadingOnlyLines = false;
         removedTrailingLine = false;
         pendingCollapseAfterRemovedLine = false;
         keptLines.push({

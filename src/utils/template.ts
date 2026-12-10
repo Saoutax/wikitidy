@@ -175,6 +175,50 @@ const isRawTransclusionModifier = (modifier: string, rawModifiers: readonly stri
 };
 
 /**
+ * 校验两个模板名在当前 AST 站点配置下是否指向完全相同的有效页面标题。
+ *
+ * 传入 `requireTemplateNs: true` 时额外要求两者均位于模板命名空间（`ns === 10`）
+ * 且非相对子页面路径。
+ */
+export const isEquivalentTemplateTitle = (
+    token: Token,
+    originalEffective: string,
+    nextEffective: string,
+    requireTemplateNs = false,
+): boolean => {
+    if (nextEffective.length === 0) {
+        return false;
+    }
+    const beforeTitle = token.normalizeTitle(originalEffective, TEMPLATE_NS, {
+        temporary: true,
+        page: 'A/B',
+    });
+    const afterTitle = token.normalizeTitle(nextEffective, TEMPLATE_NS, {
+        temporary: true,
+        page: 'A/B',
+    });
+    if (
+        !beforeTitle.valid ||
+        !afterTitle.valid ||
+        afterTitle.ns !== beforeTitle.ns ||
+        afterTitle.main !== beforeTitle.main ||
+        afterTitle.title !== beforeTitle.title ||
+        afterTitle.interwiki !== beforeTitle.interwiki ||
+        afterTitle.fragment !== beforeTitle.fragment
+    ) {
+        return false;
+    }
+    if (requireTemplateNs) {
+        return (
+            beforeTitle.ns === TEMPLATE_NS &&
+            !afterTitle.main.startsWith('/') &&
+            !afterTitle.main.startsWith('../')
+        );
+    }
+    return true;
+};
+
+/**
  * 判断改写后的有效模板名是否会触发引用修饰符、解析器函数或魔术字变量。
  */
 export const conflictsWithMagicWordOrModifier = (

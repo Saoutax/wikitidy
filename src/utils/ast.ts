@@ -1,8 +1,20 @@
-import type { AST } from 'wikiparser-node';
+import Parser from 'wikiparser-node';
+import type { AST, Config } from 'wikiparser-node';
 import type { Token } from '../core/types.js';
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
 export type AstChild = Token['childNodes'][number];
+
+/** `Token.childNodes` 中的纯文本节点类型（`AstText`）。 */
+export type AstText = Extract<AstChild, { readonly type: 'text' }>;
+
+interface ConfigBearer {
+    getAttribute?(key: 'config'): Config | undefined;
+}
+
+/** 优先读取当前节点绑定的解析配置，缺失时回退至全局 `Parser.getConfig()`。 */
+export const readNodeConfig = (token: Token): Config =>
+    (token as ConfigBearer).getAttribute?.('config') ?? Parser.getConfig();
 
 /** MediaWiki 模板命名空间 ID。 */
 export const TEMPLATE_NS = 10;
@@ -80,6 +92,19 @@ export const countTrailingNewlines = (text: string): number => {
 export const isProtectedContentNode = (token: Token): boolean =>
     token.type === 'comment' ||
     (token.is('ext') && PROTECTED_EXT_TAGS.has((token.name ?? '').toLowerCase()));
+
+/**
+ * 判断 HTML 标签的 `AttributesToken` 是否不包含任何属性、注释或模板等非空白内容。
+ *
+ * 在 `wikiparser-node` 中，标签名后的空白与注释均包裹在 `html-attr-dirty` 子节点内；
+ * 仅当所有子节点均为 `html-attr-dirty` 且其内部只含纯空白文本节点时，才视为无属性。
+ */
+export const isWhitespaceOnlyHtmlAttrs = (attrs: Token): boolean =>
+    attrs.childNodes.every(
+        (child) =>
+            child.type === 'html-attr-dirty' &&
+            child.childNodes.every((node) => node.type === 'text' && /^\s*$/u.test(node.data)),
+    );
 
 /**
  * 判断 AST 节点序列化后是否以 `\n` 结尾。

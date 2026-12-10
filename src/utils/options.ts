@@ -1,3 +1,7 @@
+/** 判断值是否为非数组、非 `null` 的普通键值对象。 */
+export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** 读取可选布尔配置项，非法值抛出 `TypeError`。 */
 export const readBooleanOption = (
     value: unknown,
