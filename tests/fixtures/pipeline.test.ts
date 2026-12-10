@@ -725,4 +725,97 @@ describe('multi-rule interaction and conflict regression', () => {
             warnings: [],
         });
     });
+
+    it('chains lint/self-closing-end-tag, lint/misplaced-self-closing-tag, lint/invalid-self-closing-tag and style/void-tag-style idempotently', () => {
+        const html5Opts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/self-closing-end-tag': 'on',
+                'lint/misplaced-self-closing-tag': 'on',
+                'lint/invalid-self-closing-tag': 'on',
+                'hygiene/redundant-heading-bold': 'on',
+                'style/void-tag-style': ['on', { style: 'html5' }],
+            },
+        };
+
+        const input = [
+            '== 文本<b/> ==',
+            '<div>旧块</div/>',
+            '<small>笔误闭合<small/>',
+            '<div style="clear:both" /><span id="a" /><br/><p /><li />',
+        ].join('\n');
+
+        const expectedHtml5 = [
+            '== 文本 ==',
+            '<div>旧块</div>',
+            '<small>笔误闭合</small>',
+            '<div style="clear:both"></div><span id="a"></span><br><p /><li />',
+        ].join('\n');
+
+        const firstHtml5 = tidy(input, html5Opts);
+        expect(firstHtml5).toEqual({
+            code: expectedHtml5,
+            changed: true,
+            appliedRules: [
+                'lint/self-closing-end-tag',
+                'lint/misplaced-self-closing-tag',
+                'lint/invalid-self-closing-tag',
+                'hygiene/redundant-heading-bold',
+                'style/void-tag-style',
+            ],
+            warnings: [],
+        });
+        expect(tidy(firstHtml5.code, html5Opts)).toEqual({
+            code: expectedHtml5,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // 在 xhtml 风格下同样单遍幂等，且 void 标签与非 void 标签互不干扰。
+        const xhtmlOpts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/self-closing-end-tag': 'on',
+                'lint/misplaced-self-closing-tag': 'on',
+                'lint/invalid-self-closing-tag': 'on',
+                'style/void-tag-style': ['on', { style: 'xhtml' }],
+            },
+        };
+        const xhtmlInput = '<b>a</b/><small>b<small/><span id="x" /><BR>';
+        const xhtmlExpected = '<b>a</b><small>b</small><span id="x"></span><br />';
+        expect(tidyIdempotently(xhtmlInput, xhtmlOpts)).toBe(xhtmlExpected);
+
+        // tidyAst() 与 tidy() 在 AST 阶段规则组合下产出一致且单遍幂等。
+        const astOpts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/misplaced-self-closing-tag': 'on',
+                'lint/invalid-self-closing-tag': 'on',
+                'style/void-tag-style': 'on',
+            },
+        };
+        const astInput = '<small>甲<small/><div style="clear:both" /><br/>';
+        const astExpected = '<small>甲</small><div style="clear:both"></div><br>';
+        expect(tidyIdempotently(astInput, astOpts)).toBe(astExpected);
+
+        const root = Parser.parse(astInput);
+        const astFirst = tidyAst(root, astOpts);
+        expect(astFirst).toEqual({
+            code: astExpected,
+            changed: true,
+            appliedRules: [
+                'lint/misplaced-self-closing-tag',
+                'lint/invalid-self-closing-tag',
+                'style/void-tag-style',
+            ],
+            warnings: [],
+        });
+        expect(tidyAst(root, astOpts)).toEqual({
+            code: astExpected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

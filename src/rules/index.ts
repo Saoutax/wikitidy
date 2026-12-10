@@ -10,6 +10,7 @@ import { duplicateAttribute } from './lint/duplicate-attribute.js';
 import { inlineTablePipe } from './lint/inline-table-pipe.js';
 import { invalidConversionFlag } from './lint/invalid-conversion-flag.js';
 import { invalidImageParameter } from './lint/invalid-image-parameter.js';
+import { invalidSelfClosingTag } from './lint/invalid-self-closing-tag.js';
 import { misplacedSelfClosingTag } from './lint/misplaced-self-closing-tag.js';
 import { redirectLinkText } from './lint/redirect-link-text.js';
 import { selfClosingEndTag } from './lint/self-closing-end-tag.js';
@@ -42,6 +43,7 @@ export const rules = [
     inlineTablePipe,
     invalidConversionFlag,
     invalidImageParameter,
+    invalidSelfClosingTag,
     misplacedSelfClosingTag,
     redirectLinkText,
     selfClosingEndTag,
