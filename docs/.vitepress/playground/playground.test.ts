@@ -11,7 +11,7 @@ describe('静态试用页', () => {
         const root = Parser.parse('<nowiki>[[Foo%20Bar]]</nowiki>');
         expect(root.type).toBe('root');
         expect(root.firstChild?.type).toBe('ext');
-        expect(Object.hasOwn(globalThis, 'Parser')).toBe(true);
+        expect(Object.hasOwn(globalThis, 'Parser')).toBe(false);
         expect(Parser.viewOnly).toBe(false);
     });
 

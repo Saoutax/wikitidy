@@ -111,7 +111,7 @@ const resolveConverterFlags = (converter: ConverterToken): Set<string> => {
     return flags;
 };
 
-/** 初始化文档 Worker 独有的解析器，并补齐试用规则依赖的节点操作。 */
+/** 初始化由文档 Worker 私有模块创建的解析器，其配置和节点原型均由该模块独占。 */
 export const prepareBrowserParser = (
     parser: typeof Parser,
     config: typeof Parser.config,

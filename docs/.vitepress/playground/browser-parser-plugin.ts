@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 const require = createRequire(import.meta.url);
 const parserId = '\0wikitidy-playground-parser';
 
-/** 将上游浏览器脚本包装为可供文档 Worker 导入的 ES 模块。 */
+/** 为文档 Worker 创建私有解析器，隔离上游脚本写入的全局属性。 */
 export const browserParserPlugin = (): Plugin => ({
     name: 'wikitidy-playground-parser',
     enforce: 'pre' as const,
@@ -28,8 +28,11 @@ export const browserParserPlugin = (): Plugin => ({
         );
         return `
 import { prepareBrowserParser } from ${JSON.stringify(adapter)};
+const parser = ((globalThis) => {
 ${bundle}
-export default prepareBrowserParser(globalThis.Parser, ${config});
+return globalThis.Parser;
+})(Object.create(null));
+export default prepareBrowserParser(parser, ${config});
 `;
     },
 });

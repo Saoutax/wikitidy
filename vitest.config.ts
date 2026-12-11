@@ -2,7 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
-        include: ['tests/**/*.test.ts'],
-        environment: 'node',
+        projects: [
+            { test: { name: 'library', include: ['tests/**/*.test.ts'], environment: 'node' } },
+            './docs/.vitepress/playground/vitest.config.ts',
+        ],
     },
 });

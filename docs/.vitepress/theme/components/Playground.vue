@@ -1,15 +1,15 @@
 ﻿<script setup lang="ts">
-import { diffChars, diffLines } from 'diff';
 import { withBase } from 'vitepress';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import type { TidyResult } from '../../../../src/index.js';
-import { data as rules } from '../../data/playground-rules.data.js';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { data as localizedRules } from '../../data/playground-rules.data.js';
+import { createPlaygroundClient } from '../../playground/client.js';
+import type { PlaygroundState } from '../../playground/client.js';
 import { getDefaultRuleIds, isSupportedRule } from '../../playground/rules.js';
-import type { PlaygroundRequest, PlaygroundResponse } from '../../playground/run.js';
 import { CATEGORY_GROUP_TITLES, getLocalePrefix, RULE_CATEGORIES } from '../../shared/rule-meta.js';
 import type { DocLocale, RuleCategory } from '../../shared/rule-meta.js';
 
 const { locale } = defineProps<{ locale: DocLocale }>();
+const rules = localizedRules[locale];
 const messages = {
     en: {
         input: 'Input wikitext',
@@ -28,6 +28,7 @@ const messages = {
         changed: 'Output updated.',
         unchanged: 'No changes.',
         failure: 'Could not tidy the text. Try again.',
+        timeout: 'Tidying timed out. Try a smaller input.',
         applied: 'Applied rules',
         warnings: 'Warnings',
         copy: 'Copy output',
@@ -37,6 +38,7 @@ const messages = {
         diff: 'Diff',
         example: 'Load an example…',
         noDiff: 'No differences.',
+        diffUnavailable: 'This diff is too large to display. Switch to Result to view the output.',
         placeholder: 'Paste wikitext here…',
         examples: [
             {
@@ -77,6 +79,7 @@ const messages = {
         changed: '输出已更新。',
         unchanged: '没有改动。',
         failure: '整理失败，请重试。',
+        timeout: '整理超时，请缩短输入后重试。',
         applied: '已应用的规则',
         warnings: '警告',
         copy: '复制输出',
@@ -86,6 +89,7 @@ const messages = {
         diff: '差异',
         example: '载入示例…',
         noDiff: '没有差异。',
+        diffUnavailable: '差异过大，请切换到「结果」查看输出。',
         placeholder: '在此粘贴 wikitext…',
         examples: [
             {
@@ -112,27 +116,18 @@ const messages = {
 }[locale];
 
 type Tab = 'result' | 'diff';
-interface DiffPart {
-    text: string;
-    mark: boolean;
-}
-interface DiffRow {
-    kind: 'same' | 'add' | 'del';
-    parts: DiffPart[];
-}
 
 const defaults = getDefaultRuleIds(rules);
 const input = ref('');
 const checked = ref<string[]>([...defaults]);
-const result = ref<TidyResult>();
+const state = shallowRef<PlaygroundState>({ kind: 'idle' });
+const completed = computed(() => (state.value.kind === 'ready' ? state.value.output : undefined));
+const result = computed(() => completed.value?.result);
 const output = ref<HTMLTextAreaElement>();
-const pending = ref(false);
-const error = ref('');
 const copyStatus = ref('');
 const tab = ref<Tab>('diff');
 const query = ref('');
 const activeCategory = ref<RuleCategory | 'all'>('all');
-let worker: Worker | undefined;
 
 const categoryTabs = computed(() => [
     { id: 'all' as const, title: messages.all },
@@ -147,7 +142,9 @@ const visibleRules = computed(() => {
     return rules.filter(
         (rule) =>
             (activeCategory.value === 'all' || rule.category === activeCategory.value) &&
-            (!keyword || rule.id.toLowerCase().includes(keyword)),
+            (!keyword ||
+                rule.id.toLowerCase().includes(keyword) ||
+                rule.label.toLowerCase().includes(keyword)),
     );
 });
 
@@ -171,127 +168,17 @@ const resetRules = (): void => {
     checked.value = [...defaults];
 };
 
-const diffRows = computed<DiffRow[]>(() => {
-    if (!result.value) {
-        return [];
-    }
-    const rows: DiffRow[] = [];
-    const parts = diffLines(input.value, result.value.code);
-    for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        if (!part) {
-            continue;
-        }
-        const next = parts[i + 1];
-        const lines = (text: string): string[] => {
-            const items = text.split('\n');
-            if (items.at(-1) === '') {
-                items.pop();
-            }
-            return items;
-        };
-        if (part.removed && next?.added) {
-            const removed = lines(part.value);
-            const added = lines(next.value);
-            const pairs = Math.min(removed.length, added.length);
-            const del: DiffRow[] = [];
-            const add: DiffRow[] = [];
-            for (let j = 0; j < Math.max(removed.length, added.length); j++) {
-                if (j < pairs) {
-                    const chars = diffChars(removed[j] ?? '', added[j] ?? '');
-                    del.push({
-                        kind: 'del',
-                        parts: chars
-                            .filter((c) => !c.added)
-                            .map((c) => ({ text: c.value, mark: !!c.removed })),
-                    });
-                    add.push({
-                        kind: 'add',
-                        parts: chars
-                            .filter((c) => !c.removed)
-                            .map((c) => ({ text: c.value, mark: !!c.added })),
-                    });
-                } else if (j < removed.length) {
-                    del.push({ kind: 'del', parts: [{ text: removed[j] ?? '', mark: false }] });
-                } else {
-                    add.push({ kind: 'add', parts: [{ text: added[j] ?? '', mark: false }] });
-                }
-            }
-            rows.push(...del, ...add);
-            i++;
-        } else {
-            const kind = part.added ? 'add' : part.removed ? 'del' : 'same';
-            for (const line of lines(part.value)) {
-                rows.push({ kind, parts: [{ text: line, mark: false }] });
-            }
-        }
-    }
-    return rows;
-});
-const hasDiff = computed(() => diffRows.value.some((row) => row.kind !== 'same'));
+const client = createPlaygroundClient(
+    () =>
+        new Worker(new URL('../../playground/tidy.worker.ts', import.meta.url), { type: 'module' }),
+    (next) => {
+        state.value = next;
+        copyStatus.value = '';
+    },
+);
 
-let timer: ReturnType<typeof setTimeout> | undefined;
-let dirty = false;
-
-const stopWorker = (): void => {
-    worker?.terminate();
-    worker = undefined;
-};
-
-const fail = (): void => {
-    stopWorker();
-    pending.value = false;
-    dirty = false;
-    error.value = messages.failure;
-};
-
-const run = (): void => {
-    clearTimeout(timer);
-    if (pending.value) {
-        dirty = true;
-        return;
-    }
-    error.value = '';
-    copyStatus.value = '';
-    if (!input.value) {
-        result.value = undefined;
-        return;
-    }
-    pending.value = true;
-    try {
-        if (!worker) {
-            worker = new Worker(new URL('../../playground/tidy.worker.ts', import.meta.url), {
-                type: 'module',
-            });
-            worker.onmessage = ({ data }: MessageEvent<PlaygroundResponse>): void => {
-                pending.value = false;
-                if (dirty) {
-                    dirty = false;
-                    run();
-                    return;
-                }
-                if ('error' in data) {
-                    result.value = undefined;
-                    error.value = `${messages.failure} ${data.error}`;
-                } else {
-                    result.value = data.result;
-                }
-            };
-            worker.onerror = fail;
-            worker.onmessageerror = fail;
-        }
-        const request: PlaygroundRequest = { input: input.value, ruleIds: [...checked.value] };
-        worker.postMessage(request);
-    } catch {
-        fail();
-    }
-};
-
-watch([input, checked], () => {
-    error.value = '';
-    copyStatus.value = '';
-    clearTimeout(timer);
-    timer = setTimeout(run, 250);
+watch([input, checked], ([value, ruleIds]) => {
+    client.submit({ input: value, ruleIds: [...ruleIds] });
 });
 
 const loadExample = (event: Event): void => {
@@ -318,10 +205,12 @@ const copy = async (): Promise<void> => {
     } catch {
         if (result.value === current) {
             tab.value = 'result';
-            await Promise.resolve();
-            output.value?.focus();
-            output.value?.select();
-            copyStatus.value = messages.copyFailure;
+            await nextTick();
+            if (result.value === current) {
+                output.value?.focus();
+                output.value?.select();
+                copyStatus.value = messages.copyFailure;
+            }
         }
     }
 };
@@ -329,7 +218,7 @@ const copy = async (): Promise<void> => {
 const status = computed(
     () =>
         copyStatus.value ||
-        (pending.value
+        (state.value.kind === 'pending'
             ? messages.running
             : result.value
               ? result.value.changed
@@ -338,10 +227,21 @@ const status = computed(
               : ''),
 );
 
-onBeforeUnmount(() => {
-    clearTimeout(timer);
-    stopWorker();
+const error = computed(() => {
+    const current = state.value;
+    switch (current.kind) {
+        case 'timeout':
+            return messages.timeout;
+        case 'worker-error':
+            return messages.failure;
+        case 'tidy-error':
+            return `${messages.failure} ${current.message}`;
+        default:
+            return '';
+    }
 });
+
+onBeforeUnmount(client.dispose);
 </script>
 
 <template>
@@ -394,7 +294,7 @@ onBeforeUnmount(() => {
                         :title="
                             isSupportedRule(rule.id)
                                 ? rule.safety === 'unsafe'
-                                    ? messages.unsafe
+                                    ? `${rule.id} · ${messages.unsafe}`
                                     : rule.id
                                 : messages.unavailable
                         "
@@ -405,9 +305,9 @@ onBeforeUnmount(() => {
                             :disabled="!isSupportedRule(rule.id)"
                             @change="toggle(rule.id)"
                         />
-                        <span v-if="activeCategory === 'all'" class="pg-cat"
+                        <span v-if="locale === 'en' && activeCategory === 'all'" class="pg-cat"
                             >{{ rule.category }}/</span
-                        >{{ rule.name }}
+                        >{{ rule.label }}
                         <span v-if="rule.safety === 'unsafe'" class="pg-unsafe" aria-hidden="true"
                             >⚠</span
                         >
@@ -482,9 +382,14 @@ onBeforeUnmount(() => {
                     spellcheck="false"
                 />
                 <div v-show="tab === 'diff'" class="pg-diff">
-                    <p v-if="result && !hasDiff" class="pg-empty">{{ messages.noDiff }}</p>
+                    <p v-if="completed && !completed.diff" class="pg-empty">
+                        {{ messages.diffUnavailable }}
+                    </p>
+                    <p v-else-if="completed?.diff?.length === 0" class="pg-empty">
+                        {{ messages.noDiff }}
+                    </p>
                     <div
-                        v-for="(row, index) in diffRows"
+                        v-for="(row, index) in completed?.diff ?? []"
                         :key="index"
                         class="pg-row"
                         :class="row.kind"
