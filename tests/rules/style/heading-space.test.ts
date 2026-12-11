@@ -19,6 +19,12 @@ runRuleTests(headingSpace, {
         // 纯空白标题保持原样，避免在 `"never"` 模式下粘连成 `====`。
         '== ==',
         { input: '== ==', options: { spacing: 'never' } },
+        '==<!--c-->==',
+        '==  <!--c--> ==',
+        '==<!--a-->==正文==<!--b-->==',
+        { input: '== <!--c--> ==', options: { spacing: 'never' } },
+        { input: '== \t<!--a--> <!--b--> ==', options: { spacing: 'never' } },
+        { input: '== <!--a-->==正文==<!--b--> ==', options: { spacing: 'never' } },
         // 非标题文本。
         '普通段落',
         // `"never"` 模式下首尾含 `=` 的标题保留单个空格以维持语义；
@@ -30,15 +36,18 @@ runRuleTests(headingSpace, {
         { input: '==标题==', output: '== 标题 ==' },
         { input: '==标题 ==', output: '== 标题 ==' },
         { input: '===层级===', output: '=== 层级 ===' },
-        // 仅包含注释或内嵌注释的标题均应按规范保留或移除外侧空格。
-        { input: '==<!--c-->==', output: '== <!--c--> ==' },
+        // 标题有实质内容时，内嵌注释保持原样。
         { input: '==标<!--c-->题==', output: '== 标<!--c-->题 ==' },
         // `<nowiki>` 内容（含自身的 `==`）应原样保留。
         { input: '==<nowiki>==</nowiki>==', output: '== <nowiki>==</nowiki> ==' },
         // 显式开启 `"never"` 模式。
         { input: '== 标题 ==', output: '==标题==', options: { spacing: 'never' } },
-        { input: '== <!--c--> ==', output: '==<!--c-->==', options: { spacing: 'never' } },
         { input: '== 标<!--c-->题 ==', output: '==标<!--c-->题==', options: { spacing: 'never' } },
+        {
+            input: '==   <!--a-->==正文==<!--b-->   ==',
+            output: '== <!--a-->==正文==<!--b--> ==',
+            options: { spacing: 'never' },
+        },
         // 标题首尾含 `=` 时在 `"never"` 模式下保留单个空格以防改变标题层级；
         // `=== = =` 左右等号数分别为 3 与 1，按 MediaWiki 规范为 1 级标题（正文 `== = `）。
         { input: '==  =a=  ==', output: '== =a= ==', options: { spacing: 'never' } },

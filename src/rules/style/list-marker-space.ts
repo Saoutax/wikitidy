@@ -52,6 +52,10 @@ const normalizeListToken = (listToken: Token, includeDefinition: boolean): boole
     if (range?.type !== 'list-range' || isEmptyListRange(range)) {
         return false;
     }
+    // 嵌套定义列表可能将连续的行首标记拆到 range 内；只在最内侧标记后整理空格。
+    if (range.firstChild?.type === 'list') {
+        return false;
+    }
 
     let changed = false;
     const expectedMarker = `${markerOnly} `;
@@ -93,6 +97,7 @@ const normalizeDdToken = (ddToken: Token): boolean => {
  * **安全边界（`safe`）**：
  * - 跳过模板、解析器函数、扩展标签与注释等受保护上下文；
  * - 跳过空列表项（如单独一行的 `*`），避免引入行尾空格；
+ * - 保持连续的嵌套列表标记完整，只在完整标记之后整理空格；
  * - 对行内定义分隔符 `:`（`dd` 节点）同步规范化其后单空格。
  */
 export const listMarkerSpace = defineRule<ListMarkerSpaceOptions>()({

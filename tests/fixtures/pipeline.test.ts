@@ -52,6 +52,17 @@ describe('three-phase pipeline fixture', () => {
 });
 
 describe('multi-rule interaction and conflict regression', () => {
+    it('preserves nested definition lists and comment-only headings while tidying line endings', () => {
+        const input = '== <!-- 保留 --> ==\n;;;术语:定义  \n';
+        const options: TidyOptions = {
+            rules: { 'style/heading-space': ['on', { spacing: 'never' }] },
+        };
+
+        const code = tidyIdempotently(input, options);
+        expect(code).toBe('== <!-- 保留 --> ==\n;;; 术语: 定义\n');
+        expect(Parser.parse(code).toHtml()).toBe(Parser.parse(input).toHtml());
+    });
+
     it('coordinates style/trailing-categories and style/heading-blank-lines without tug-of-war', () => {
         const bothDefault: TidyOptions = {
             rules: {

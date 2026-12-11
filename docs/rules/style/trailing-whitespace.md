@@ -33,6 +33,8 @@ const result = tidy(input);
 // result.code === '== Heading ==\nFirst paragraph\n\n* List item'
 ```
 
+Spaces and tabs within a line are preserved, including long runs used for alignment. In `'Left     right\t  '`, only the whitespace after `right` is removed.
+
 ### Edge Cases Not Modified
 
 ```ts

@@ -1,12 +1,9 @@
-import type { AST } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import type { AstChild, AstText } from '../../utils/ast.js';
-import { PROTECTED_CONTAINER_TYPES } from '../../utils/ast.js';
+import type { AstText } from '../../utils/ast.js';
+import { PROTECTED_CONTAINER_TYPES, walkNodeRanges } from '../../utils/ast.js';
 
 const RULE_ID = 'style/trailing-whitespace';
-
-const TRAILING_ASCII_WHITESPACE = /[ \t]+$/u;
 
 interface EditableTextSpan {
     readonly node: AstText;
@@ -15,40 +12,15 @@ interface EditableTextSpan {
     readonly cuts: Array<[number, number]>;
 }
 
-/** 借助 `root.json()` 单遍线性收集所有可编辑文本节点相对 `root` 的偏移区间。 */
+/** 收集所有可编辑文本节点相对 `root` 的偏移区间。 */
 const collectEditableTextSpans = (root: Token): EditableTextSpan[] => {
-    const jsonRoot = root.json();
-    const [baseOffset] = jsonRoot.range;
     const spans: EditableTextSpan[] = [];
-    const stack: Array<readonly [AstChild, AST]> = [[root, jsonRoot]];
-
-    for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
-        const [current, jsonNode] = pair;
-        if (current.type === 'text') {
-            if (current.length > 0) {
-                const start = jsonNode.range[0] - baseOffset;
-                spans.push({
-                    node: current,
-                    start,
-                    end: start + current.length,
-                    cuts: [],
-                });
-            }
-            continue;
+    walkNodeRanges(root, (node, start, end) => {
+        if (node.type === 'text' && start < end) {
+            spans.push({ node, start, end, cuts: [] });
         }
-        if (current !== root && PROTECTED_CONTAINER_TYPES.has(current.type)) {
-            continue;
-        }
-        const { childNodes } = current;
-        const jsonChildren = jsonNode.childNodes ?? [];
-        for (let i = childNodes.length - 1; i >= 0; i--) {
-            const child = childNodes[i];
-            const jsonChild = jsonChildren[i];
-            if (child !== undefined && jsonChild !== undefined) {
-                stack.push([child, jsonChild]);
-            }
-        }
-    }
+        return node === root || !PROTECTED_CONTAINER_TYPES.has(node.type);
+    });
 
     return spans;
 };
@@ -146,15 +118,17 @@ export const trailingWhitespace = defineRule({
     run({ root }): boolean {
         const targets: Array<readonly [number, number]> = [];
         for (const [line, , end] of root.getLines()) {
-            const match = TRAILING_ASCII_WHITESPACE.exec(line);
-            if (match === null) {
-                continue;
-            }
             // 跳过以空格开头的行（潜在缩进 `<pre>` 及其全空白延续行）。
             if (line.startsWith(' ')) {
                 continue;
             }
-            targets.push([end - match[0].length, end]);
+            let trimStart = line.length;
+            while (line[trimStart - 1] === ' ' || line[trimStart - 1] === '\t') {
+                trimStart--;
+            }
+            if (trimStart < line.length) {
+                targets.push([end - (line.length - trimStart), end]);
+            }
         }
 
         if (targets.length === 0) {

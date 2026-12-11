@@ -19,8 +19,8 @@ Only the outermost leading and trailing whitespace of the heading text is modifi
 
 Consistent spacing inside headings improves source readability and keeps diffs clean without changing MediaWiki rendering in normal cases. To preserve semantics, this rule handles the following edge cases conservatively:
 
-1. **Whitespace-only headings**: If a heading contains only whitespace and no other content (such as `== ==`), removing spaces would merge the equals signs (`====`) and break heading syntax, so it is left unchanged. Headings containing only comments (such as `==<!--c-->==`) are formatted normally according to the configuration.
-2. **Boundary equals signs in `"never"` mode**: If the heading text itself starts or ends with `=` (such as `== =Heading= ==`), `"never"` mode preserves (or inserts, if needed) a single space so the inner `=` does not merge with the outer heading delimiters and change the heading level.
+1. **Headings containing only whitespace or comments** keep their original spacing in both modes. Adding or removing spaces in cases such as `== <!--c--> ==` can change the heading level.
+2. **Boundary equals signs**. In `"never"` mode, a heading such as `== =Heading= ==` keeps the spaces next to the inner equals signs to preserve the heading level. An adjacent comment can hide this boundary, so both modes preserve the heading level in cases such as `==<!--a-->==Heading==<!--b-->==`.
 3. **Protected contexts**: Automatically skips `<nowiki>`, `<pre>` (including `<pre format="wikitext">`), `<syntaxhighlight>`, `<poem>`, `<math>`, and HTML comments.
 
 > [!NOTE]
@@ -63,6 +63,7 @@ const result = tidy('== Heading ==', {
 
 ```wikitext
 == ==
+== <!--keep--> ==
 <nowiki>==keep==</nowiki>
 ```
 

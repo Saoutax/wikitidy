@@ -10,6 +10,7 @@ runRuleTests(listMarkerSpace, {
         '# 有序项目',
         '*# 混合项目',
         '; 术语 : 定义',
+        ';;; 术语: 定义',
         ': 缩进文本',
         '*\n* 下一项',
         '#\n# 下一项',
@@ -23,6 +24,7 @@ runRuleTests(listMarkerSpace, {
             input: ';术语:定义\n:缩进',
             options: { includeDefinition: false },
         },
+        { input: ';;;术语:定义', options: { includeDefinition: false } },
     ],
     invalid: [
         {
@@ -54,6 +56,14 @@ runRuleTests(listMarkerSpace, {
         {
             input: ';术语:定义',
             output: '; 术语: 定义',
+        },
+        {
+            input: ';;;术语:定义',
+            output: ';;; 术语: 定义',
+        },
+        {
+            input: ';;术语:定义\n;#;<!-- c -->术语:定义',
+            output: ';; 术语: 定义\n;#; <!-- c -->术语: 定义',
         },
         {
             input: ';  术语 :   定义',

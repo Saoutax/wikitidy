@@ -26,6 +26,22 @@ interface AcceptedPoint {
     readonly order: number;
 }
 
+/** 查找首个满足单调条件的元素，未命中时返回数组长度。 */
+const lowerBound = <T>(items: readonly T[], matches: (item: T) => boolean): number => {
+    let lo = 0;
+    let hi = items.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const item = items[mid];
+        if (item !== undefined && !matches(item)) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+};
+
 /**
  * 判断目标半开区间 `[rangeStart, rangeEnd)`（含零宽点）是否与有序、互不重叠的区间表相交。
  */
@@ -34,84 +50,12 @@ export const overlapsSortedSpans = (
     rangeStart: number,
     rangeEnd: number,
 ): boolean => {
-    if (spans.length === 0) {
-        return false;
-    }
-
-    if (rangeStart === rangeEnd) {
-        let lo = 0;
-        let hi = spans.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >>> 1;
-            const span = spans[mid];
-            if (span !== undefined && span[0] <= rangeStart) {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
-        const candidate = spans[lo - 1];
-        return candidate !== undefined && rangeStart < candidate[1];
-    }
-
-    let lo = 0;
-    let hi = spans.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        const span = spans[mid];
-        if (span !== undefined && span[1] <= rangeStart) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    const candidate = spans[lo];
-    return candidate !== undefined && candidate[0] < rangeEnd;
-};
-
-const findFirstSpanEndingAfter = (spans: readonly AcceptedSpan[], offset: number): number => {
-    let lo = 0;
-    let hi = spans.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        const span = spans[mid];
-        if (span !== undefined && span.end <= offset) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    return lo;
-};
-
-const findLastSpanStartingAtOrBefore = (spans: readonly AcceptedSpan[], offset: number): number => {
-    let lo = 0;
-    let hi = spans.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        const span = spans[mid];
-        if (span !== undefined && span.start <= offset) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    return lo - 1;
-};
-
-const findFirstPointAtOrAfter = (points: readonly AcceptedPoint[], offset: number): number => {
-    let lo = 0;
-    let hi = points.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        const pt = points[mid];
-        if (pt !== undefined && pt.offset < offset) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    return lo;
+    const index = lowerBound(spans, ([, end]) => end > rangeStart);
+    const candidate = spans[index];
+    return (
+        candidate !== undefined &&
+        (rangeStart === rangeEnd ? candidate[0] <= rangeStart : candidate[0] < rangeEnd)
+    );
 };
 
 /**
@@ -148,9 +92,9 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         }
 
         if (start === end) {
-            const idx = findLastSpanStartingAtOrBefore(nonEmpty, start);
+            const idx = lowerBound(nonEmpty, (span) => span.end > start);
             const hit = nonEmpty[idx];
-            if (hit !== undefined && start < hit.end) {
+            if (hit !== undefined && hit.start <= start) {
                 warnings.push(
                     `Skipped overlapping patch from "${patch.ruleId}" at [${start}, ${end}) because it collides with "${hit.ruleId}".`,
                 );
@@ -165,7 +109,11 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
                 if (lastPt === undefined || start > lastPt.offset) {
                     zeroPoints.push(entry);
                 } else {
-                    zeroPoints.splice(findFirstPointAtOrAfter(zeroPoints, start), 0, entry);
+                    zeroPoints.splice(
+                        lowerBound(zeroPoints, (point) => point.offset >= start),
+                        0,
+                        entry,
+                    );
                 }
             }
             continue;
@@ -177,7 +125,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         const spanInsertIdx =
             lastSpan === undefined || lastSpan.end <= start
                 ? nonEmpty.length
-                : findFirstSpanEndingAfter(nonEmpty, start);
+                : lowerBound(nonEmpty, (span) => span.end > start);
 
         for (let i = spanInsertIdx; i < nonEmpty.length; i++) {
             const other = nonEmpty[i];
@@ -190,7 +138,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         }
 
         if (zeroPoints.length > 0) {
-            const ptStartIdx = findFirstPointAtOrAfter(zeroPoints, start);
+            const ptStartIdx = lowerBound(zeroPoints, (point) => point.offset >= start);
             for (let j = ptStartIdx; j < zeroPoints.length; j++) {
                 const pt = zeroPoints[j];
                 if (pt === undefined || pt.offset >= end) {

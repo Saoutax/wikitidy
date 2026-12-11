@@ -4,10 +4,13 @@ import { tidyAst } from '../../../src/index.js';
 import { trailingWhitespace } from '../../../src/rules/style/trailing-whitespace.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
 
+const longLine = `行首${' \t'.repeat(32_768)}行末`;
+
 runRuleTests(trailingWhitespace, {
     valid: [
         '',
         '普通段落',
+        longLine,
         '第一行\n第二行\n',
         // 以 ASCII 空格开头的行（潜在缩进 `<pre>` 块）保留行尾空格。
         ' 缩进预格式化行  \n',
@@ -34,6 +37,7 @@ runRuleTests(trailingWhitespace, {
         '<div class="box"  \n  data-id="1"  \n>内容</div>',
     ],
     invalid: [
+        { input: `${longLine}\t \n`, output: `${longLine}\n` },
         // 普通行尾空格与制表符。
         { input: '第一行  \n第二行\t \n', output: '第一行\n第二行\n' },
         // 文档末尾（无尾随换行符）的行尾空格。

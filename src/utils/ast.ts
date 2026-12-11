@@ -197,12 +197,39 @@ export const walkTokens = (root: Token, visit: (token: Token) => boolean | void)
     }
 };
 
+/** 按文档顺序遍历节点及其相对根节点的 UTF-16 区间。返回 false 时跳过子树。 */
+export const walkNodeRanges = (
+    root: Token,
+    visit: (node: AstChild, start: number, end: number) => boolean | void,
+): void => {
+    const jsonRoot = root.json();
+    const [baseOffset] = jsonRoot.range;
+    const stack: Array<readonly [AstChild, AST]> = [[root, jsonRoot]];
+
+    for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
+        const [node, jsonNode] = pair;
+        const [start, end] = jsonNode.range;
+        if (visit(node, start - baseOffset, end - baseOffset) === false || node.type === 'text') {
+            continue;
+        }
+        const { childNodes } = node;
+        const jsonChildren = jsonNode.childNodes ?? [];
+        for (let i = childNodes.length - 1; i >= 0; i--) {
+            const child = childNodes[i];
+            const jsonChild = jsonChildren[i];
+            if (child !== undefined && jsonChild !== undefined) {
+                stack.push([child, jsonChild]);
+            }
+        }
+    }
+};
+
 /**
  * 收集 `root` 下全部受保护内容区间（按起始偏移升序、互不重叠的半开区间 `[start, end)`）：
  * - `PROTECTED_EXT_TAGS` 扩展标签的内容体（`ext-inner`），不覆盖标签自身属性（`ext-attrs`）；
  * - HTML 注释节点（`comment`）整体。
  *
- * 借助 `root.json()` 单遍线性收集偏移区间。
+ * 借助 `root.json()` 提供的偏移收集区间。
  */
 export const collectProtectedContentSpans = (root: Token): Array<readonly [number, number]> => {
     let hasProtected = false;
@@ -217,44 +244,29 @@ export const collectProtectedContentSpans = (root: Token): Array<readonly [numbe
         return [];
     }
 
-    const jsonRoot = root.json();
-    const [baseOffset] = jsonRoot.range;
     const spans: Array<readonly [number, number]> = [];
-    const stack: Array<readonly [Token, AST]> = [[root, jsonRoot]];
-
-    for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
-        const [token, jsonNode] = pair;
-        const { childNodes } = token;
-        const jsonChildren = jsonNode.childNodes ?? [];
-
-        if (token !== root && token.type === 'comment') {
-            spans.push([jsonNode.range[0] - baseOffset, jsonNode.range[1] - baseOffset]);
-            continue;
+    walkNodeRanges(root, (node, start, end) => {
+        if (node === root || node.type === 'text') {
+            return true;
         }
-
+        const parent = node.parentNode;
         if (
-            token !== root &&
-            token.is('ext') &&
-            PROTECTED_EXT_TAGS.has((token.name ?? '').toLowerCase())
+            parent !== undefined &&
+            parent !== root &&
+            parent.is('ext') &&
+            isProtectedContentNode(parent)
         ) {
-            for (let i = 0; i < childNodes.length; i++) {
-                const child = childNodes[i];
-                const jsonChild = jsonChildren[i];
-                if (child !== undefined && jsonChild !== undefined && child.type === 'ext-inner') {
-                    spans.push([jsonChild.range[0] - baseOffset, jsonChild.range[1] - baseOffset]);
-                }
+            if (node.type === 'ext-inner') {
+                spans.push([start, end]);
             }
-            continue;
+            return false;
         }
-
-        for (let i = childNodes.length - 1; i >= 0; i--) {
-            const child = childNodes[i];
-            const jsonChild = jsonChildren[i];
-            if (child !== undefined && jsonChild !== undefined && child.type !== 'text') {
-                stack.push([child, jsonChild]);
-            }
+        if (node.type === 'comment') {
+            spans.push([start, end]);
+            return false;
         }
-    }
+        return true;
+    });
 
     return spans;
 };
