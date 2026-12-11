@@ -17,6 +17,7 @@ export const playgroundRuleIds = [
     'style/void-tag-style',
     'lint/blank-alt',
     'lint/charinsert-whitespace',
+    'lint/closing-void-tag',
     'lint/duplicate-attribute',
     'lint/inline-table-pipe',
     'lint/invalid-conversion-flag',

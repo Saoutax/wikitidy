@@ -25,6 +25,7 @@ const CHINESE_LABELS = {
     'style/void-tag-style': 'HTML 空元素写法',
     'lint/blank-alt': '空的替代文本参数',
     'lint/charinsert-whitespace': '字符插入标签空白',
+    'lint/closing-void-tag': '闭合写法的空元素标签',
     'lint/duplicate-attribute': '重复标签属性',
     'lint/inline-table-pipe': '跨行表格中的管道符',
     'lint/invalid-conversion-flag': '无效语言转换标志',

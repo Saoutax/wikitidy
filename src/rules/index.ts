@@ -6,6 +6,7 @@ import { redundantLinkPipe } from './hygiene/redundant-link-pipe.js';
 import { redundantTemplatePrefix } from './hygiene/redundant-template-prefix.js';
 import { blankAlt } from './lint/blank-alt.js';
 import { charinsertWhitespace } from './lint/charinsert-whitespace.js';
+import { closingVoidTag } from './lint/closing-void-tag.js';
 import { duplicateAttribute } from './lint/duplicate-attribute.js';
 import { inlineTablePipe } from './lint/inline-table-pipe.js';
 import { invalidConversionFlag } from './lint/invalid-conversion-flag.js';
@@ -40,6 +41,7 @@ import { voidTagStyle } from './style/void-tag-style.js';
 export const rules = [
     blankAlt,
     charinsertWhitespace,
+    closingVoidTag,
     duplicateAttribute,
     inlineTablePipe,
     invalidConversionFlag,

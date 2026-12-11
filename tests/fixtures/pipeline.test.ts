@@ -943,4 +943,36 @@ describe('multi-rule interaction and conflict regression', () => {
             warnings: [],
         });
     });
+
+    it('chains lint/closing-void-tag, lint/self-closing-end-tag and style/void-tag-style idempotently', () => {
+        const opts: TidyOptions = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: {
+                'lint/closing-void-tag': 'on',
+                'lint/self-closing-end-tag': 'on',
+                'style/void-tag-style': ['on', { style: 'html5' }],
+            },
+        };
+
+        const input = '<b>甲</b/></br>乙</BR/>丙</hr/>丁</wbr>';
+        const expected = '<b>甲</b><br>乙<br>丙<hr>丁<wbr>';
+
+        const first = tidy(input, opts);
+        expect(first).toEqual({
+            code: expected,
+            changed: true,
+            appliedRules: [
+                'lint/closing-void-tag',
+                'lint/self-closing-end-tag',
+                'style/void-tag-style',
+            ],
+            warnings: [],
+        });
+        expect(tidy(first.code, opts)).toEqual({
+            code: expected,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });
