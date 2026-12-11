@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "diff": "^9.0.0",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",

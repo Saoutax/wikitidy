@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
+import { tidyAst } from '../../../src/index.js';
+import { rules } from '../../../src/rules/index.js';
+import { loadRuleDocs } from '../shared/rule-docs.js';
+import { getDefaultRuleIds, playgroundRuleIds } from './rules.js';
+import { runPlayground } from './run.js';
+
+describe('静态试用页', () => {
+    it('使用浏览器包和上游默认配置', () => {
+        const root = Parser.parse('<nowiki>[[Foo%20Bar]]</nowiki>');
+        expect(root.type).toBe('root');
+        expect(root.firstChild?.type).toBe('ext');
+        expect(Object.hasOwn(globalThis, 'Parser')).toBe(false);
+        expect(Parser.viewOnly).toBe(false);
+    });
+
+    it('选择四条默认规则，全部取消时保持输入不变', () => {
+        const ruleIds = getDefaultRuleIds(loadRuleDocs('en').map(({ meta }) => meta));
+        expect(ruleIds).toEqual([
+            'style/extlink-space',
+            'style/heading-space',
+            'style/list-marker-space',
+            'style/trailing-whitespace',
+        ]);
+        const input = '==Title==\n*Item  \n';
+        expect(runPlayground({ input, ruleIds })).toEqual({
+            code: '== Title ==\n* Item\n',
+            changed: true,
+            appliedRules: [
+                'style/heading-space',
+                'style/list-marker-space',
+                'style/trailing-whitespace',
+            ],
+            warnings: [],
+        });
+        expect(runPlayground({ input, ruleIds: [] })).toEqual({
+            code: input,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('开放全部内置规则并拒绝未知 ID', () => {
+        const expected = rules.map(({ meta }) => meta.id).sort();
+        expect([...playgroundRuleIds].sort()).toEqual(expected);
+        for (const locale of ['en', 'zh'] as const) {
+            expect(
+                loadRuleDocs(locale)
+                    .map(({ meta }) => meta.id)
+                    .sort(),
+            ).toEqual(expected);
+        }
+        expect(() => runPlayground({ input: '', ruleIds: ['style/unknown'] })).toThrow(RangeError);
+    });
+
+    it('组合执行修复、清理和格式整理，保留受保护内容', () => {
+        const ruleIds = [
+            'style/heading-space',
+            'style/extlink-space',
+            'lint/unnecessary-url-encoding',
+            'hygiene/redundant-link-pipe',
+        ];
+        const protectedInput = [
+            '<nowiki>[[Foo%20Bar]]</nowiki>',
+            '<pre>[[Foo%20Bar]]</pre>',
+            '<syntaxhighlight>[[Foo%20Bar]]</syntaxhighlight>',
+            '<poem>[[Foo%20Bar]]</poem>',
+            '<math>[[Foo%20Bar]]</math>',
+            '<!-- [[Foo%20Bar]] -->',
+        ].join('\n');
+        const input = `==Title==\n[[Foo%20Bar]] [[Foo|Foo]] [https://example.org   Link]\n${protectedInput}`;
+        const code = `== Title ==\n[[Foo Bar]] [[Foo]] [https://example.org Link]\n${protectedInput}`;
+        expect(runPlayground({ input, ruleIds })).toEqual({
+            code,
+            changed: true,
+            appliedRules: [
+                'lint/unnecessary-url-encoding',
+                'hygiene/redundant-link-pipe',
+                'style/extlink-space',
+                'style/heading-space',
+            ],
+            warnings: [],
+        });
+        expect(runPlayground({ input: code, ruleIds })).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it.each([
+        {
+            name: '分类去重后整理文末分类',
+            input: '[[Category:A]]\n正文\n[[Category:A]]\n[[Category:B]]',
+            code: '正文\n\n[[Category:A]]\n[[Category:B]]',
+            ruleIds: ['hygiene/duplicate-category', 'style/trailing-categories'],
+        },
+        {
+            name: '修复自闭合标签并清理标题加粗',
+            input: '== <b>标题<b /> ==\n<SPAN id="{{值}}" <!-- 保留 --> />\n<nowiki><b>原文<b /></nowiki>',
+            code: '== 标题 ==\n<SPAN id="{{值}}" <!-- 保留 -->></SPAN>\n<nowiki><b>原文<b /></nowiki>',
+            ruleIds: [
+                'lint/misplaced-self-closing-tag',
+                'lint/invalid-self-closing-tag',
+                'hygiene/redundant-heading-bold',
+            ],
+        },
+        {
+            name: '统一空元素写法后整理模板布局',
+            input: '{{Example|a=<BR />|b=2|c=3|d=4|e=5|f=6}}',
+            code: '{{Example\n|a = <br>\n|b = 2\n|c = 3\n|d = 4\n|e = 5\n|f = 6\n}}',
+            ruleIds: ['style/void-tag-style', 'style/template-layout'],
+        },
+    ])('$name，二次整理无改动', ({ input, code, ruleIds }) => {
+        expect(runPlayground({ input, ruleIds })).toEqual({
+            code,
+            changed: true,
+            appliedRules: ruleIds,
+            warnings: [],
+        });
+        expect(runPlayground({ input: code, ruleIds })).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('跨维基前缀与分类命名空间同名时保留重复链接', () => {
+        const input = '[[Category:A]]\n[[Category:A]]';
+        const root = Parser.parse(input, false, undefined, {
+            ...Parser.getConfig(),
+            interwiki: ['category'],
+        });
+        expect(tidyAst(root, { rules: { 'hygiene/duplicate-category': 'on' } })).toEqual({
+            code: input,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('保留被注释分隔的全局语言转换标记及其加粗文本', () => {
+        const ruleIds = ['hygiene/redundant-heading-bold'];
+        for (const flag of ['A<!-- 保留 -->', '<!-- 保留 -->H']) {
+            const input = `== -{${flag}|zh-cn:'''甲'''; zh-tw:'''乙'''}- ==`;
+            expect(runPlayground({ input, ruleIds })).toEqual({
+                code: input,
+                changed: false,
+                appliedRules: [],
+                warnings: [],
+            });
+        }
+    });
+
+    it('展开内层标签后仍保留可能用作外层闭合的自闭合标签', () => {
+        const ruleIds = ['lint/invalid-self-closing-tag'];
+        const input = '<span class="a">文本<span id="b" /><span/>';
+        const code = '<span class="a">文本<span id="b"></span><span/>';
+        expect(runPlayground({ input, ruleIds })).toEqual({
+            code,
+            changed: true,
+            appliedRules: ruleIds,
+            warnings: [],
+        });
+        expect(runPlayground({ input: code, ruleIds })).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+});

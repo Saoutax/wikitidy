@@ -21,6 +21,7 @@ const SIDEBAR_TEXT: Readonly<
         {
             readonly guideTitle: string;
             readonly gettingStarted: string;
+            readonly playground: string;
             readonly configuration: string;
             readonly api: string;
             readonly rules: string;
@@ -33,6 +34,7 @@ const SIDEBAR_TEXT: Readonly<
     en: {
         guideTitle: 'Guide',
         gettingStarted: 'Getting Started',
+        playground: 'Playground',
         configuration: 'Configuration',
         api: 'API Reference',
         rules: 'Rules Reference',
@@ -43,6 +45,7 @@ const SIDEBAR_TEXT: Readonly<
     zh: {
         guideTitle: '指南',
         gettingStarted: '入门指南',
+        playground: '在线试用',
         configuration: '配置指南',
         api: 'API 参考',
         rules: '规则参考',
@@ -93,6 +96,7 @@ export const buildSidebar = (
         text: text.guideTitle,
         items: [
             { text: text.gettingStarted, link: `${prefix}/getting-started` },
+            { text: text.playground, link: `${prefix}/playground` },
             { text: text.configuration, link: `${prefix}/configuration` },
             { text: text.api, link: `${prefix}/api` },
             { text: text.rules, link: `${prefix}/rules/` },

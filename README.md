@@ -102,6 +102,8 @@ const results = pages.map((text) => tidier.tidy(text));
 
 Online docs: <https://saoutax.github.io/wikitidy/>
 
+Try all built-in rules in the [Playground](https://saoutax.github.io/wikitidy/playground) — everything runs locally in your browser.
+
 | Guide                                      | Description                                                                    |
 | ------------------------------------------ | ------------------------------------------------------------------------------ |
 | [Getting Started](docs/getting-started.md) | Installation, `wikiparser-node` site configuration, and choosing the right API |

@@ -102,6 +102,8 @@ const results = pages.map((text) => tidier.tidy(text));
 
 在线文档站：<https://saoutax.github.io/wikitidy/zh/>
 
+前往[在线试用](https://saoutax.github.io/wikitidy/zh/playground)直接体验全部内置规则，所有处理均在浏览器本地完成。
+
 | 文档                                   | 内容                                                         |
 | -------------------------------------- | ------------------------------------------------------------ |
 | [入门指南](docs/zh/getting-started.md) | 安装要求、站点配置配合与 API 选型                            |
