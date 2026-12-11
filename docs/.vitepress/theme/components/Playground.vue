@@ -142,9 +142,7 @@ const visibleRules = computed(() => {
     return rules.filter(
         (rule) =>
             (activeCategory.value === 'all' || rule.category === activeCategory.value) &&
-            (!keyword ||
-                rule.id.toLowerCase().includes(keyword) ||
-                rule.label.toLowerCase().includes(keyword)),
+            (!keyword || rule.id.toLowerCase().includes(keyword)),
     );
 });
 
@@ -305,9 +303,9 @@ onBeforeUnmount(client.dispose);
                             :disabled="!isSupportedRule(rule.id)"
                             @change="toggle(rule.id)"
                         />
-                        <span v-if="locale === 'en' && activeCategory === 'all'" class="pg-cat"
+                        <span v-if="activeCategory === 'all'" class="pg-cat"
                             >{{ rule.category }}/</span
-                        >{{ rule.label }}
+                        >{{ rule.name }}
                         <span v-if="rule.safety === 'unsafe'" class="pg-unsafe" aria-hidden="true"
                             >⚠</span
                         >
