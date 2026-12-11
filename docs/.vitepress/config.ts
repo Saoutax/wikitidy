@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vitepress';
+import { browserParserPlugin } from './playground/browser-parser-plugin.js';
 import { localeContainerTitlePlugin } from './plugins/locale-container-title.js';
 import { createRuleIdAutolinkPlugin } from './plugins/rule-id-autolink.js';
 import { ruleMetaInjectPlugin } from './plugins/rule-meta-inject.js';
@@ -29,6 +30,12 @@ export default defineConfig({
     cleanUrls: true,
     lastUpdated: true,
 
+    vite: {
+        plugins: [browserParserPlugin()],
+        optimizeDeps: { exclude: ['wikiparser-node'] },
+        worker: { format: 'es', plugins: () => [browserParserPlugin()] },
+    },
+
     rewrites: {
         'rules/README.md': 'rules/index.md',
         'zh/rules/README.md': 'zh/rules/index.md',
@@ -55,6 +62,10 @@ export default defineConfig({
                         text: 'Guide',
                         link: '/getting-started',
                         activeMatch: '^/(getting-started|configuration|api)',
+                    },
+                    {
+                        text: 'Playground',
+                        link: '/playground',
                     },
                     {
                         text: 'Rules',
@@ -123,6 +134,10 @@ export default defineConfig({
                         text: '指南',
                         link: '/zh/getting-started',
                         activeMatch: '^/zh/(getting-started|configuration|api)',
+                    },
+                    {
+                        text: '在线试用',
+                        link: '/zh/playground',
                     },
                     {
                         text: '规则参考',

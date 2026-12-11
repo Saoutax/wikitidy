@@ -1,5 +1,7 @@
 # Getting Started
 
+Try built-in rules directly in your browser via the [Playground](./playground.md) — no installation required.
+
 ## Installation & Requirements
 
 - **Node.js**: `^22.13.0 || >=24.11.0`
