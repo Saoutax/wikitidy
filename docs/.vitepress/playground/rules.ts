@@ -1,5 +1,6 @@
-import type { RuleOptionsMap, RuleSwitch } from '../../../src/index.js';
+import type { RuleOptionsMap, TidyOptions } from '../../../src/index.js';
 import type { RuleDocMeta } from '../shared/rule-meta.js';
+import type { EditableOptions, PlaygroundRuleOptions } from './option-fields.js';
 
 export type PlaygroundRuleId = keyof RuleOptionsMap;
 
@@ -47,15 +48,19 @@ export const getDefaultRuleIds = (rules: readonly RuleDocMeta[]): PlaygroundRule
         zeroConfigEnabled && safety === 'safe' && isSupportedRule(id) ? [id] : [],
     );
 
-export const getRuleSwitches = (
+export const getPlaygroundOptions = (
     ids: readonly string[],
-): Partial<Record<PlaygroundRuleId, RuleSwitch>> => {
-    const rules: Partial<Record<PlaygroundRuleId, RuleSwitch>> = {};
-    for (const id of ids) {
-        if (!isSupportedRule(id)) {
-            throw new RangeError(`Rule unavailable in the playground: ${id}`);
-        }
-        rules[id] = 'on';
-    }
-    return rules;
+    options: PlaygroundRuleOptions = {},
+): TidyOptions => {
+    const overrides: Readonly<Partial<Record<PlaygroundRuleId, EditableOptions>>> = options;
+    const rules = Object.fromEntries(
+        ids.map((id) => {
+            if (!isSupportedRule(id)) {
+                throw new RangeError(`Rule unavailable in the playground: ${id}`);
+            }
+            const custom = overrides[id];
+            return [id, custom ? (['on', custom] as const) : 'on'];
+        }),
+    );
+    return { categories: { style: 'off', lint: 'off', hygiene: 'off' }, rules };
 };

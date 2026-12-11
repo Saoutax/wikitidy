@@ -1,11 +1,13 @@
 import { tidy } from '../../../src/index.js';
 import type { TidyResult } from '../../../src/index.js';
 import type { DiffRow } from './diff.js';
-import { getRuleSwitches } from './rules.js';
+import type { PlaygroundRuleOptions } from './option-fields.js';
+import { getPlaygroundOptions } from './rules.js';
 
 export interface PlaygroundRequest {
     readonly input: string;
     readonly ruleIds: readonly string[];
+    readonly ruleOptions?: PlaygroundRuleOptions;
 }
 
 export interface PlaygroundOutput {
@@ -15,8 +17,5 @@ export interface PlaygroundOutput {
 
 export type PlaygroundResponse = PlaygroundOutput | { readonly error: string };
 
-export const runPlayground = ({ input, ruleIds }: PlaygroundRequest): TidyResult =>
-    tidy(input, {
-        categories: { style: 'off', lint: 'off', hygiene: 'off' },
-        rules: getRuleSwitches(ruleIds),
-    });
+export const runPlayground = ({ input, ruleIds, ruleOptions }: PlaygroundRequest): TidyResult =>
+    tidy(input, getPlaygroundOptions(ruleIds, ruleOptions));

@@ -1,0 +1,128 @@
+.playground .pg-select {
+    --pg-select-arrow: var(--vp-c-text-2);
+
+    appearance: none;
+    display: inline-block;
+    min-width: 0;
+    min-height: 36px;
+    padding: 5px 32px 5px 10px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    background-color: var(--vp-c-bg);
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--pg-select-arrow) 50%),
+        linear-gradient(135deg, var(--pg-select-arrow) 50%, transparent 50%);
+    background-position:
+        right 15px center,
+        right 10px center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    color: var(--vp-c-text-1);
+    color-scheme: light;
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.dark .playground .pg-select {
+    color-scheme: dark;
+}
+
+.playground .pg-select:has(option[value='']:checked) {
+    color: var(--vp-c-text-2);
+}
+
+.playground .pg-select:hover {
+    --pg-select-arrow: var(--vp-c-brand-1);
+
+    border-color: var(--vp-c-brand-2);
+}
+
+.playground .pg-select:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+    .playground .pg-select,
+    .playground .pg-select::picker(select) {
+        appearance: base-select;
+    }
+
+    .playground .pg-select {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding-inline-end: 12px;
+        background-image: none;
+    }
+
+    .playground .pg-select::picker-icon {
+        content: '';
+        flex: 0 0 7px;
+        height: 7px;
+        margin-block-start: -4px;
+        border: solid var(--pg-select-arrow);
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+    }
+
+    .playground .pg-select:open {
+        --pg-select-arrow: var(--vp-c-brand-1);
+
+        border-color: var(--vp-c-brand-2);
+    }
+
+    .playground .pg-select:open::picker-icon {
+        margin-block-start: 3px;
+        transform: rotate(225deg);
+    }
+
+    .playground .pg-select::picker(select) {
+        max-inline-size: calc(100vw - 32px);
+        margin-block: 4px;
+        padding: 4px;
+        border: 1px solid var(--vp-c-divider);
+        border-radius: 10px;
+        background: var(--vp-c-bg-elv);
+        color: var(--vp-c-text-1);
+        box-shadow: var(--vp-shadow-3);
+    }
+
+    .playground .pg-select option {
+        gap: 12px;
+        min-height: 34px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        white-space: normal;
+    }
+
+    .playground .pg-select option:checked {
+        background: var(--vp-c-brand-soft);
+        color: var(--vp-c-brand-1);
+    }
+
+    .playground .pg-select option:hover,
+    .playground .pg-select option:focus-visible {
+        background: var(--vp-c-default-soft);
+        outline: none;
+    }
+
+    .playground .pg-select option::checkmark {
+        order: 1;
+        margin-inline-start: auto;
+        font-size: 12px;
+    }
+}
+
+@media (forced-colors: active) {
+    .playground .pg-select::picker(select) {
+        appearance: auto;
+    }
+
+    .playground .pg-select {
+        appearance: auto;
+        padding-inline-end: 10px;
+        background-image: none;
+    }
+}

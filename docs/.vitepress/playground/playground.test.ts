@@ -3,6 +3,7 @@ import Parser from 'wikiparser-node';
 import { tidyAst } from '../../../src/index.js';
 import { rules } from '../../../src/rules/index.js';
 import { loadRuleDocs } from '../shared/rule-docs.js';
+import { hasOptionFields } from './option-fields.js';
 import { getDefaultRuleIds, playgroundRuleIds } from './rules.js';
 import { runPlayground } from './run.js';
 
@@ -53,6 +54,47 @@ describe('静态试用页', () => {
             ).toEqual(expected);
         }
         expect(() => runPlayground({ input: '', ruleIds: ['style/unknown'] })).toThrow(RangeError);
+    });
+
+    it('仅应用已选规则的选项，保留显式的 false 和 0', () => {
+        const input = '前文\n\n== 标题 ==\n;术语:定义\n*项目';
+        const result = runPlayground({
+            input,
+            ruleIds: ['style/heading-blank-lines', 'style/list-marker-space'],
+            ruleOptions: {
+                'style/heading-space': { spacing: 'never' },
+                'style/heading-blank-lines': { before: 0 },
+                'style/list-marker-space': { includeDefinition: false },
+            },
+        });
+        expect(result).toEqual({
+            code: '前文\n== 标题 ==\n;术语:定义\n* 项目',
+            changed: true,
+            appliedRules: ['style/list-marker-space', 'style/heading-blank-lines'],
+            warnings: [],
+        });
+        for (const rule of rules) {
+            expect(hasOptionFields(rule.meta.id)).toBe('parseOptions' in rule);
+        }
+    });
+
+    it('传递 Worker 可克隆的正则匹配及禁用全局分隔符的空列表', () => {
+        const input = '{{GlobalTpl|a::1|bc=2}}\n{{DisabledTpl|a::1|bc=2}}\n{{Skip|a::1|bc=2}}';
+        const request = {
+            input,
+            ruleIds: ['style/template-layout'],
+            ruleOptions: {
+                'style/template-layout': {
+                    minParams: 2,
+                    include: [/Tpl$/i],
+                    customSeparators: ['::'],
+                    templateCustomSeparators: { DisabledTpl: [] },
+                },
+            },
+        };
+        expect(runPlayground(structuredClone(request)).code).toBe(
+            '{{GlobalTpl\n|a :: 1\n|bc = 2\n}}\n{{DisabledTpl|a::1|bc=2}}\n{{Skip|a::1|bc=2}}',
+        );
     });
 
     it('组合执行修复、清理和格式整理，保留受保护内容', () => {

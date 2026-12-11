@@ -42,7 +42,7 @@ describe('试用页 Worker 请求', () => {
         client.dispose();
     });
 
-    it('取消仍在运行的请求，忽略旧 Worker 延后到达的响应', () => {
+    it('更改规则选项时取消正在运行的请求，忽略旧 Worker 延后到达的响应', () => {
         const oldWorker = makeWorker();
         const nextWorker = makeWorker();
         const createWorker = vi
@@ -51,15 +51,20 @@ describe('试用页 Worker 请求', () => {
         const update = vi.fn<(state: PlaygroundState) => void>();
         const client = createPlaygroundClient(createWorker, update);
 
-        client.submit({ input: '旧内容', ruleIds: [] });
+        const request = { input: '== 标题 ==', ruleIds: ['style/heading-space'] };
+        client.submit(request);
         vi.advanceTimersByTime(250);
-        client.submit({ input: '新内容', ruleIds: [] });
+        const next = {
+            ...request,
+            ruleOptions: { 'style/heading-space': { spacing: 'never' as const } },
+        };
+        client.submit(next);
         expect(oldWorker.terminate).toHaveBeenCalledOnce();
         complete(oldWorker, '过期结果');
         expect(update).toHaveBeenLastCalledWith({ kind: 'pending' });
 
         vi.advanceTimersByTime(250);
-        expect(nextWorker.postMessage).toHaveBeenCalledWith({ input: '新内容', ruleIds: [] });
+        expect(nextWorker.postMessage).toHaveBeenCalledWith(next);
         complete(nextWorker, '最新结果');
         expect(update).toHaveBeenLastCalledWith({
             kind: 'ready',

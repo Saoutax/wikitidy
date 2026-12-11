@@ -102,7 +102,7 @@ const results = pages.map((text) => tidier.tidy(text));
 
 Online docs: <https://saoutax.github.io/wikitidy/>
 
-Try all built-in rules in the [Playground](https://saoutax.github.io/wikitidy/playground) — everything runs locally in your browser.
+Try built-in rules, customize rule options, and copy the resulting API configuration in the [Playground](https://saoutax.github.io/wikitidy/playground) — everything runs locally in your browser.
 
 | Guide                                      | Description                                                                    |
 | ------------------------------------------ | ------------------------------------------------------------------------------ |

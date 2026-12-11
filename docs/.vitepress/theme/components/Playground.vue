@@ -1,12 +1,25 @@
 ﻿<script setup lang="ts">
 import { withBase } from 'vitepress';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { data as localizedRules } from '../../data/playground-rules.data.js';
 import { createPlaygroundClient } from '../../playground/client.js';
 import type { PlaygroundState } from '../../playground/client.js';
-import { getDefaultRuleIds, isSupportedRule } from '../../playground/rules.js';
+import { hasOptionFields } from '../../playground/option-fields.js';
+import type {
+    ConfigurableRuleId,
+    EditableOptions,
+    PlaygroundRuleOptions,
+} from '../../playground/option-fields.js';
+import {
+    getDefaultRuleIds,
+    getPlaygroundOptions,
+    isSupportedRule,
+} from '../../playground/rules.js';
 import { CATEGORY_GROUP_TITLES, getLocalePrefix, RULE_CATEGORIES } from '../../shared/rule-meta.js';
 import type { DocLocale, RuleCategory } from '../../shared/rule-meta.js';
+import '../playground-select.css';
+import PlaygroundApi from './PlaygroundApi.vue';
+import PlaygroundRuleOptionsPanel from './PlaygroundRuleOptions.vue';
 
 const { locale } = defineProps<{ locale: DocLocale }>();
 const rules = localizedRules[locale];
@@ -20,6 +33,7 @@ const messages = {
         selectAll: 'Select all',
         clear: 'Clear',
         reset: 'Reset to default',
+        configure: 'Configure',
         enabled: 'enabled',
         noMatch: 'No matching rules.',
         unavailable: 'Unavailable in the playground',
@@ -71,6 +85,7 @@ const messages = {
         selectAll: '全选',
         clear: '清空',
         reset: '恢复默认',
+        configure: '配置',
         enabled: '已启用',
         noMatch: '没有匹配的规则。',
         unavailable: '在线试用中暂不可用',
@@ -120,6 +135,11 @@ type Tab = 'result' | 'diff';
 const defaults = getDefaultRuleIds(rules);
 const input = ref('');
 const checked = ref<string[]>([...defaults]);
+const ruleOptions = shallowRef<PlaygroundRuleOptions>({});
+const configuredRule = ref<ConfigurableRuleId>();
+const panelId = useId();
+const search = ref<HTMLInputElement>();
+let configureButton: HTMLButtonElement | undefined;
 const state = shallowRef<PlaygroundState>({ kind: 'idle' });
 const completed = computed(() => (state.value.kind === 'ready' ? state.value.output : undefined));
 const result = computed(() => completed.value?.result);
@@ -162,7 +182,30 @@ const clearAll = (): void => {
     const hidden = new Set(selectableVisible.value);
     checked.value = checked.value.filter((id) => !hidden.has(id));
 };
+const closeOptions = (): void => {
+    configuredRule.value = undefined;
+    if (configureButton?.isConnected) {
+        configureButton.focus();
+    } else {
+        search.value?.focus();
+    }
+    configureButton = undefined;
+};
+const openOptions = (id: string, event: MouseEvent): void => {
+    if (configuredRule.value === id) {
+        closeOptions();
+    } else if (hasOptionFields(id)) {
+        configureButton = event.currentTarget as HTMLButtonElement;
+        configuredRule.value = id;
+    }
+};
+const resetOptions = (): void => {
+    configuredRule.value = undefined;
+    configureButton = undefined;
+    ruleOptions.value = {};
+};
 const resetRules = (): void => {
+    resetOptions();
     checked.value = [...defaults];
 };
 
@@ -175,9 +218,40 @@ const client = createPlaygroundClient(
     },
 );
 
-watch([input, checked], ([value, ruleIds]) => {
-    client.submit({ input: value, ruleIds: [...ruleIds] });
+const selection = computed(() => {
+    const ruleIds = [...checked.value];
+    const selected = new Set(ruleIds);
+    return {
+        ruleIds,
+        ruleOptions: Object.fromEntries(
+            Object.entries(ruleOptions.value).filter(([id]) => selected.has(id)),
+        ),
+    };
 });
+const apiOptions = computed(() => {
+    const { ruleIds, ruleOptions: selectedOptions } = selection.value;
+    return getPlaygroundOptions(ruleIds, selectedOptions);
+});
+const submit = (): void => {
+    client.submit({ input: input.value, ...selection.value });
+};
+
+watch([input, checked], submit);
+
+const updateOptions = (options: EditableOptions): void => {
+    const id = configuredRule.value;
+    if (!id) {
+        return;
+    }
+    const next = { ...ruleOptions.value, [id]: options };
+    if (Object.keys(options).length === 0) {
+        delete next[id];
+    }
+    ruleOptions.value = next;
+    if (checked.value.includes(id)) {
+        submit();
+    }
+};
 
 const loadExample = (event: Event): void => {
     const select = event.target as HTMLSelectElement;
@@ -186,6 +260,7 @@ const loadExample = (event: Event): void => {
     if (!example) {
         return;
     }
+    resetOptions();
     input.value = example.input;
     checked.value = [...new Set([...defaults, ...example.rules.filter(isSupportedRule)])];
 };
@@ -253,6 +328,7 @@ onBeforeUnmount(client.dispose);
                     >
                 </strong>
                 <input
+                    ref="search"
                     v-model="query"
                     type="search"
                     class="pg-search"
@@ -310,6 +386,17 @@ onBeforeUnmount(client.dispose);
                             >⚠</span
                         >
                     </label>
+                    <button
+                        v-if="isSupportedRule(rule.id) && hasOptionFields(rule.id)"
+                        type="button"
+                        class="pg-configure"
+                        :aria-label="`${messages.configure} ${rule.id}`"
+                        :aria-expanded="configuredRule === rule.id"
+                        :aria-controls="configuredRule === rule.id ? panelId : undefined"
+                        @click="openOptions(rule.id, $event)"
+                    >
+                        {{ messages.configure }}
+                    </button>
                     <a
                         class="pg-doc"
                         :href="withBase(`${getLocalePrefix(locale)}/rules/${rule.id}`)"
@@ -321,13 +408,27 @@ onBeforeUnmount(client.dispose);
                 </li>
             </ul>
             <p v-if="!visibleRules.length" class="pg-empty">{{ messages.noMatch }}</p>
+            <PlaygroundRuleOptionsPanel
+                v-if="configuredRule"
+                :key="configuredRule"
+                :panel-id="panelId"
+                :locale="locale"
+                :rule-id="configuredRule"
+                :options="ruleOptions[configuredRule]"
+                @change="updateOptions"
+                @close="closeOptions"
+            />
         </section>
 
         <div class="pg-editors">
             <section class="pg-card pg-pane">
                 <header class="pg-toolbar">
                     <label :for="'pg-input'"><strong>{{ messages.input }}</strong></label>
-                    <select class="pg-select" :aria-label="messages.example" @change="loadExample">
+                    <select
+                        class="pg-select pg-example-select"
+                        :aria-label="messages.example"
+                        @change="loadExample"
+                    >
                         <option value="">{{ messages.example }}</option>
                         <option
                             v-for="(example, index) in messages.examples"
@@ -426,6 +527,7 @@ onBeforeUnmount(client.dispose);
                 <li v-for="(warning, index) in result.warnings" :key="index">{{ warning }}</li>
             </ul>
         </div>
+        <PlaygroundApi class="pg-card" :locale="locale" :options="apiOptions" />
     </form>
 </template>
 
@@ -458,8 +560,9 @@ onBeforeUnmount(client.dispose);
     font-weight: 400;
 }
 
-.pg-search,
-.pg-select {
+.pg-search {
+    flex: 1 1 160px;
+    max-width: 260px;
     padding: 4px 10px;
     border: 1px solid var(--vp-c-divider);
     border-radius: 6px;
@@ -468,29 +571,8 @@ onBeforeUnmount(client.dispose);
     font-size: 13px;
 }
 
-.pg-search {
-    flex: 1 1 160px;
-    max-width: 260px;
-}
-
-.pg-select {
+.pg-example-select {
     margin-inline-start: auto;
-    padding: 3px 28px 3px 12px;
-    appearance: none;
-    border-radius: 999px;
-    background-color: var(--vp-c-bg);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    cursor: pointer;
-    transition:
-        border-color 0.15s,
-        background-color 0.15s;
-}
-
-.pg-select:hover {
-    border-color: var(--vp-c-brand-2);
-    background-color: var(--vp-c-brand-soft);
 }
 
 .pg-links {
@@ -610,6 +692,19 @@ onBeforeUnmount(client.dispose);
 
 .pg-doc:hover {
     color: var(--vp-c-brand-1);
+}
+
+.pg-configure {
+    margin-inline-start: 2px;
+    padding-inline: 4px;
+    border-radius: 4px;
+    color: var(--vp-c-brand-1);
+    font-size: 12px;
+}
+
+.pg-configure:hover,
+.pg-configure[aria-expanded='true'] {
+    background: var(--vp-c-default-soft);
 }
 
 .pg-empty {
@@ -754,7 +849,7 @@ mark {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .pg-select,
+    .pg-example-select,
     .pg-links {
         margin-inline-start: 0;
     }

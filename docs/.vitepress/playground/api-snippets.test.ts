@@ -1,0 +1,60 @@
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { tidy } from '../../../src/index.js';
+import type { TidyOptions } from '../../../src/index.js';
+import { loadRuleDocs } from '../shared/rule-docs.js';
+import { getPlaygroundSnippets } from './api-snippets.js';
+import { getDefaultRuleIds, getPlaygroundOptions } from './rules.js';
+import { runPlayground } from './run.js';
+
+const readConfig = (config: string): TidyOptions => runInNewContext(`(${config})`) as TidyOptions;
+
+describe('试用页 API 示例', () => {
+    it('导出默认选择与全部取消时的 API 配置', () => {
+        const defaults = getDefaultRuleIds(loadRuleDocs('en').map(({ meta }) => meta));
+        const input = '==Title==\n*Item  ';
+        for (const ruleIds of [defaults, []]) {
+            const options = getPlaygroundOptions(ruleIds);
+            const snippets = getPlaygroundSnippets(options);
+            const preview = runPlayground({ input, ruleIds });
+            expect(readConfig(snippets.config.code)).toEqual(options);
+            expect(tidy(input, readConfig(snippets.config.code))).toEqual(preview);
+            expect(snippets.call.code).toContain("import { tidy } from 'wikitidy';\n");
+            expect(snippets.call.tokens).toContainEqual({ text: 'tidy', kind: 'function' });
+            const call = snippets.call.code.replace("import { tidy } from 'wikitidy';\n", '');
+            expect(runInNewContext(`${call}\ncode;`, { tidy, wikitext: input })).toBe(preview.code);
+        }
+        expect(getPlaygroundSnippets(getPlaygroundOptions(defaults)).config.code).toContain(
+            "'style/heading-space': 'on'",
+        );
+    });
+
+    it('保留正则、false、0、空列表及需转义的模板名，并只导出已勾选规则', () => {
+        const input = '{{GlobalTpl|a::1|b=2}}\n{{BlockedTpl|a::1|b=2}}';
+        const ruleIds = ['style/template-layout'];
+        const ruleOptions = {
+            'style/template-layout': {
+                minParams: 2,
+                spaceAfterSeparator: 0,
+                closingNewline: false,
+                include: [/Tpl$|Template\/'"\\Name/iu],
+                customSeparators: ['::'],
+                templateCustomSeparators: {
+                    BlockedTpl: [],
+                    'Quote\'"\\Name': ['->'],
+                    ['__proto__']: [],
+                },
+            },
+            'style/heading-space': { spacing: 'never' as const },
+        };
+        const expected = getPlaygroundOptions(ruleIds, ruleOptions);
+        const { config } = getPlaygroundSnippets(expected);
+        const exported = readConfig(config.code);
+        expect(config.tokens).toContainEqual({ text: 'RegExp', kind: 'function' });
+        expect(config.tokens).toContainEqual({ text: "'iu'", kind: 'string' });
+        expect(config.tokens).toContainEqual({ text: '0', kind: 'number' });
+        expect(exported).toEqual(expected);
+        expect(Object.keys(exported.rules ?? {})).toEqual(ruleIds);
+        expect(tidy(input, exported)).toEqual(runPlayground({ input, ruleIds, ruleOptions }));
+    });
+});
