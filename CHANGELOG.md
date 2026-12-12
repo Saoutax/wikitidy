@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/Saoutax/wikitidy/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **rules:** add hygiene/duplicate-template-arg rule ([6fe1aae](https://github.com/Saoutax/wikitidy/commit/6fe1aae81c45f4b3c16ca674d94dcdef3293994c))
+* **rules:** add lint/closing-void-tag rule ([c096216](https://github.com/Saoutax/wikitidy/commit/c09621687d280c53ac02fd12428f9c4b4b30b9e1))
+* **rules:** add style/max-blank-lines rule ([2c5aecd](https://github.com/Saoutax/wikitidy/commit/2c5aecda87a0218e4140e65207fdd8943e87340a))
+
+
+### Bug Fixes
+
+* **ci:** resume release uploads after npm publish ([#7](https://github.com/Saoutax/wikitidy/issues/7)) ([ba6798f](https://github.com/Saoutax/wikitidy/commit/ba6798f4c893cd2498ab69436bbe295e9d8da032))
+* harden protected boundaries in tidyAst and top-level rules ([50d6773](https://github.com/Saoutax/wikitidy/commit/50d6773cc7a9aacd5eee5e2208203c8f7c960e5f))
+* **rules:** preserve formatting boundaries and speed up whitespace cleanup ([fd0bd6c](https://github.com/Saoutax/wikitidy/commit/fd0bd6c56b1ee4b25247d70285b6386399706983))
+
 ## [0.3.0](https://github.com/Saoutax/wikitidy/compare/v0.2.1...v0.3.0) (2026-12-10)
 
 
