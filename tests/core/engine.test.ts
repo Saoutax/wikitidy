@@ -68,6 +68,7 @@ describe('default policy', () => {
         const enabled = resolveRules({
             rules: {
                 'style/heading-blank-lines': 'on',
+                'style/max-blank-lines': 'on',
                 'style/trailing-categories': 'on',
             },
         });
@@ -77,6 +78,9 @@ describe('default policy', () => {
         );
         expect(ids.indexOf('style/trailing-whitespace')).toBeLessThan(
             ids.indexOf('style/heading-blank-lines'),
+        );
+        expect(ids.indexOf('style/heading-blank-lines')).toBeLessThan(
+            ids.indexOf('style/max-blank-lines'),
         );
     });
 });

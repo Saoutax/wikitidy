@@ -10,6 +10,7 @@ export const playgroundRuleIds = [
     'style/heading-blank-lines',
     'style/heading-space',
     'style/list-marker-space',
+    'style/max-blank-lines',
     'style/redirect-syntax',
     'style/template-layout',
     'style/template-name',

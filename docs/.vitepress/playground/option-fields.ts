@@ -100,6 +100,17 @@ export const optionFields = {
             choices: booleanChoices,
         },
     },
+    'style/max-blank-lines': {
+        max: {
+            kind: 'integer',
+            min: 1,
+            label: local('Maximum blank lines', '最大连续空行数'),
+            help: local(
+                'Defaults to 1. Collapsing blank lines can reduce rendered spacing.',
+                '默认为 1。折叠空行可能减少渲染后的段落间距。',
+            ),
+        },
+    },
     'style/template-layout': {
         minParams: {
             kind: 'integer',

@@ -115,6 +115,7 @@ In addition to `tidy`, `createTidier`, `tidyAst`, `TidyResult`, `Tidier`, and `T
 - `BlankLineCount`, `HeadingBlankLinesOptions` — Option types for `style/heading-blank-lines`
 - `HeadingSpaceOptions`, `HeadingSpaceSpacing` — Option types for `style/heading-space`
 - `ListMarkerSpaceOptions` — Option type for `style/list-marker-space`
+- `MaxBlankLinesOptions` — Option type for `style/max-blank-lines`
 - `TemplateKeyWidthMode`, `TemplateLayoutOptions`, `TemplateLayoutStyle`, `TemplateMatcher` — Option types for `style/template-layout` (`TemplateMatcher` is also used by `style/template-name`)
 - `TemplateNameFirstLetter`, `TemplateNameOptions`, `TemplateNameSeparator` — Option types for `style/template-name`
 - `CategoryStyle`, `TrailingCategoriesOptions` — Option types for `style/trailing-categories`

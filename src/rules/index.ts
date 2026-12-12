@@ -26,6 +26,7 @@ import { extlinkSpace } from './style/extlink-space.js';
 import { headingBlankLines } from './style/heading-blank-lines.js';
 import { headingSpace } from './style/heading-space.js';
 import { listMarkerSpace } from './style/list-marker-space.js';
+import { maxBlankLines } from './style/max-blank-lines.js';
 import { redirectSyntax } from './style/redirect-syntax.js';
 import { templateLayout } from './style/template-layout.js';
 import { templateName } from './style/template-name.js';
@@ -67,6 +68,7 @@ export const rules = [
     headingBlankLines,
     headingSpace,
     listMarkerSpace,
+    maxBlankLines,
     redirectSyntax,
     templateLayout,
     templateName,

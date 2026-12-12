@@ -10,6 +10,23 @@ import { runPlayground } from './run.js';
 const readConfig = (config: string): TidyOptions => runInNewContext(`(${config})`) as TidyOptions;
 
 describe('试用页 API 示例', () => {
+    it('导出连续空行上限并与预览一致', () => {
+        const input = 'A\n\n\n\nB';
+        const ruleIds = ['style/max-blank-lines'];
+        expect(getDefaultRuleIds(loadRuleDocs('en').map(({ meta }) => meta))).not.toContain(
+            ruleIds[0],
+        );
+        for (const max of [undefined, 2]) {
+            const ruleOptions = max === undefined ? {} : { 'style/max-blank-lines': { max } };
+            const preview = runPlayground({ input, ruleIds, ruleOptions });
+            expect(preview.code).toBe(max === undefined ? 'A\n\nB' : 'A\n\n\nB');
+            const options = getPlaygroundOptions(ruleIds, ruleOptions);
+            const exported = readConfig(getPlaygroundSnippets(options).config.code);
+            expect(exported).toEqual(options);
+            expect(tidy(input, exported)).toEqual(preview);
+        }
+    });
+
     it('导出重复模板参数模式并与预览一致', () => {
         const input = '{{T|a=A|a=}}';
         const ruleIds = ['hygiene/duplicate-template-arg'];

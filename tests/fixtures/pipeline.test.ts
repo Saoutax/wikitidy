@@ -18,6 +18,77 @@ const tidyIdempotently = (input: string, options: TidyOptions): string => {
 };
 
 describe('three-phase pipeline fixture', () => {
+    it('清理制表符后折叠空行，保留预格式化空格行', () => {
+        const input = 'A\n\t\n\nB\n\n\n pre\n \n more';
+        const options = { rules: { 'style/max-blank-lines': 'on' } } as const;
+        expect(tidyIdempotently(input, options)).toBe('A\n\nB\n\n pre\n \n more');
+        expect(tidy(input, options).appliedRules).toEqual([
+            'style/trailing-whitespace',
+            'style/max-blank-lines',
+        ]);
+    });
+
+    it('保留标题指定间距，限制豁免的相邻标题间空行', () => {
+        const input = 'A\n\n\n== H ==\n\n\n\n== I ==\nB';
+        expect(
+            tidyIdempotently(input, {
+                rules: {
+                    'style/heading-blank-lines': ['on', { before: 0, after: 1 }],
+                    'style/max-blank-lines': 'on',
+                },
+            }),
+        ).toBe('A\n== H ==\n\n== I ==\n\nB');
+    });
+
+    it('分类去重和重排后折叠正文空行', () => {
+        const input = 'A\n\n[[Category:X]]\n\n[[Category:Y]]\n\nB\n[[Category:X]]';
+        expect(
+            tidyIdempotently(input, {
+                rules: {
+                    'hygiene/duplicate-category': 'on',
+                    'style/trailing-categories': 'on',
+                    'style/max-blank-lines': 'on',
+                },
+            }),
+        ).toBe('A\n\nB\n\n[[Category:X]]\n[[Category:Y]]');
+    });
+
+    it('先去重和重排分类，再清理行尾、整理标题并限制空行', () => {
+        const input = '[[en:Page]]\nA\n[[Category:X]]\n== H ==\n\nB\n\t\n\nC\n[[Category:X]]\n';
+        const options: TidyOptions = {
+            rules: {
+                'hygiene/duplicate-category': 'on',
+                'style/trailing-categories': ['on', { langlinkPrefixes: ['en'] }],
+                'style/trailing-whitespace': 'on',
+                'style/heading-blank-lines': 'on',
+                'style/max-blank-lines': 'on',
+            },
+        };
+        expect(tidyIdempotently(input, options)).toBe(
+            'A\n\n== H ==\nB\n\nC\n\n[[Category:X]]\n\n[[en:Page]]\n',
+        );
+        expect(tidy(input, options).appliedRules).toEqual([
+            'hygiene/duplicate-category',
+            'style/trailing-categories',
+            'style/trailing-whitespace',
+            'style/heading-blank-lines',
+            'style/max-blank-lines',
+        ]);
+    });
+
+    it('正文上限为两行时仍尊重标题和分类设置', () => {
+        const input = 'A\n== H ==\nB\n\n\n\nC\n\n[[Category:X]]';
+        expect(
+            tidyIdempotently(input, {
+                rules: {
+                    'style/trailing-categories': ['on', { blankLines: 0 }],
+                    'style/heading-blank-lines': ['on', { before: 1, after: 1 }],
+                    'style/max-blank-lines': ['on', { max: 2 }],
+                },
+            }),
+        ).toBe('A\n\n== H ==\n\nB\n\n\nC\n[[Category:X]]');
+    });
+
     it('先化简模板前缀，再去重参数并整理布局', () => {
         const options: TidyOptions = {
             rules: {
