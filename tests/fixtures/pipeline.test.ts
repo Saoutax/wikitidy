@@ -18,6 +18,18 @@ const tidyIdempotently = (input: string, options: TidyOptions): string => {
 };
 
 describe('three-phase pipeline fixture', () => {
+    it('先化简模板前缀，再去重参数并整理布局', () => {
+        const options: TidyOptions = {
+            rules: {
+                'hygiene/redundant-template-prefix': 'on',
+                'hygiene/duplicate-template-arg': 'on',
+                'style/template-layout': ['on', { minParams: 2 }],
+            },
+        };
+        const input = '{{T|x={{Template:U}}|y=2|x={{U}}}}';
+        expect(tidyIdempotently(input, options)).toBe('{{T\n|y = 2\n|x = {{U}}\n}}');
+    });
+
     it('chains lint-fix, ast-fix and ast-format idempotently', () => {
         const input = [
             '==导语<!--keep-->==',

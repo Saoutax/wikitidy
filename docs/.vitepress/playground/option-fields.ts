@@ -59,6 +59,16 @@ const includedTemplates = local('Included templates', '模板白名单');
 const excludedTemplates = local('Excluded templates', '模板黑名单');
 
 export const optionFields = {
+    'hygiene/duplicate-template-arg': {
+        mode: {
+            kind: 'choice',
+            label: local('Deduplication mode', '去重策略'),
+            choices: [
+                choice('identical', 'Identical values only', '仅全部值相同时'),
+                choice('last', 'Always keep last', '始终保留最后一项'),
+            ],
+        },
+    },
     'style/heading-blank-lines': {
         before: {
             kind: 'choice',

@@ -1,6 +1,7 @@
 import type { RuleIdOf, RuleOptionsOf } from '../core/define-rule.js';
 import { duplicateCategory } from './hygiene/duplicate-category.js';
 import { duplicateImageOption } from './hygiene/duplicate-image-option.js';
+import { duplicateTemplateArg } from './hygiene/duplicate-template-arg.js';
 import { redundantHeadingBold } from './hygiene/redundant-heading-bold.js';
 import { redundantLinkPipe } from './hygiene/redundant-link-pipe.js';
 import { redundantTemplatePrefix } from './hygiene/redundant-template-prefix.js';
@@ -57,6 +58,7 @@ export const rules = [
     wikilinkInExtlink,
     duplicateCategory,
     duplicateImageOption,
+    duplicateTemplateArg,
     redundantHeadingBold,
     redundantLinkPipe,
     redundantTemplatePrefix,

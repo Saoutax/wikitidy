@@ -34,6 +34,7 @@ export const playgroundRuleIds = [
     'lint/wikilink-in-extlink',
     'hygiene/duplicate-category',
     'hygiene/duplicate-image-option',
+    'hygiene/duplicate-template-arg',
     'hygiene/redundant-heading-bold',
     'hygiene/redundant-link-pipe',
     'hygiene/redundant-template-prefix',

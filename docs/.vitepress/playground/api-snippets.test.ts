@@ -10,6 +10,17 @@ import { runPlayground } from './run.js';
 const readConfig = (config: string): TidyOptions => runInNewContext(`(${config})`) as TidyOptions;
 
 describe('试用页 API 示例', () => {
+    it('导出重复模板参数模式并与预览一致', () => {
+        const input = '{{T|a=A|a=}}';
+        const ruleIds = ['hygiene/duplicate-template-arg'];
+        const ruleOptions = { 'hygiene/duplicate-template-arg': { mode: 'last' as const } };
+        expect(runPlayground({ input, ruleIds }).code).toBe(input);
+        const preview = runPlayground({ input, ruleIds, ruleOptions });
+        expect(preview.code).toBe('{{T|a=}}');
+        const { config } = getPlaygroundSnippets(getPlaygroundOptions(ruleIds, ruleOptions));
+        expect(tidy(input, readConfig(config.code))).toEqual(preview);
+    });
+
     it('导出默认选择与全部取消时的 API 配置', () => {
         const defaults = getDefaultRuleIds(loadRuleDocs('en').map(({ meta }) => meta));
         const input = '==Title==\n*Item  ';

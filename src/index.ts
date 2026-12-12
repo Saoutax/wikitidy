@@ -53,6 +53,10 @@ export type {
 } from './core/types.js';
 export type { RuleOptionsMap } from './rules/index.js';
 export type {
+    DuplicateTemplateArgMode,
+    DuplicateTemplateArgOptions,
+} from './rules/hygiene/duplicate-template-arg.js';
+export type {
     BlankLineCount,
     HeadingBlankLinesOptions,
 } from './rules/style/heading-blank-lines.js';
