@@ -115,14 +115,9 @@ export const isBlankLine = <TKind extends string>(line: LogicalLine<TKind>): boo
 
 /** 判断逻辑行是否以 ASCII 空格开头（触发 MediaWiki 缩进 `<pre>` 块）。 */
 export const isPreformattedLine = <TKind extends string>(line: LogicalLine<TKind>): boolean => {
-    const [first] = line.items;
+    const first = line.items.find((item) => !(isOtherItem(item) && item.token.type === 'comment'));
     return first !== undefined && isTextItem(first) && first.value.startsWith(' ');
 };
-
-/** 判断已保留前缀是否仍处于逻辑行首（为空或仅含 HTML 注释）。 */
-export const isAtLogicalLineStart = <TKind extends string>(
-    kept: ReadonlyArray<LineItem<TKind>>,
-): boolean => kept.every((item) => isOtherItem(item) && item.token.type === 'comment');
 
 /**
  * 计算逻辑行首受保护前缀的结束下标（半开区间 `[0, protectedEnd)`）。
@@ -181,19 +176,16 @@ export const findProtectedPrefixEnd = <TKind extends string>(
  */
 export const stripItemsFromMixedLine = <TKind extends string>(
     items: ReadonlyArray<LineItem<TKind>>,
-    shouldRemove: (item: LineItem<TKind>, index: number) => boolean,
+    shouldRemove: (item: LineItem<TKind>) => boolean,
 ): Array<LineItem<TKind>> => {
     const kept: Array<LineItem<TKind>> = [];
     let removedSinceLastKept = false;
     let removedAtLineStart = false;
+    let atLineStart = true;
 
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item === undefined) {
-            continue;
-        }
-        if (shouldRemove(item, i)) {
-            if (isAtLogicalLineStart(kept)) {
+    for (const item of items) {
+        if (shouldRemove(item)) {
+            if (atLineStart) {
                 removedAtLineStart = true;
             }
             removedSinceLastKept = true;
@@ -202,7 +194,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
 
         if (isTextItem(item)) {
             let { value } = item;
-            if (isAtLogicalLineStart(kept) && removedAtLineStart) {
+            if (removedAtLineStart) {
                 value = value.replace(/^[ \t]+/u, '');
                 removedAtLineStart = false;
             } else if (removedSinceLastKept) {
@@ -219,6 +211,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
             }
             removedSinceLastKept = false;
             if (value.length > 0) {
+                atLineStart = false;
                 const prev = kept.at(-1);
                 if (prev !== undefined && isTextItem(prev)) {
                     prev.value += value;
@@ -232,6 +225,7 @@ export const stripItemsFromMixedLine = <TKind extends string>(
         removedSinceLastKept = false;
         if (!(isOtherItem(item) && item.token.type === 'comment')) {
             removedAtLineStart = false;
+            atLineStart = false;
         }
         kept.push(item);
     }
@@ -263,8 +257,7 @@ export interface PruneLinesResult<TKind extends string> {
  */
 export const pruneLogicalLines = <TKind extends string>(
     lines: ReadonlyArray<LogicalLine<TKind>>,
-    shouldRemove: (item: LineItem<TKind>, index: number, line: LogicalLine<TKind>) => boolean,
-    onRemoved?: (item: LineItem<TKind>) => void,
+    shouldRemove: (item: LineItem<TKind>) => boolean,
 ): PruneLinesResult<TKind> => {
     const keptLines: Array<LogicalLine<TKind>> = [];
     let pendingCollapseAfterRemovedLine = false;
@@ -274,14 +267,9 @@ export const pruneLogicalLines = <TKind extends string>(
         let hasRemoved = false;
         let isPureRemovedLine = true;
 
-        for (let i = 0; i < line.items.length; i++) {
-            const item = line.items[i];
-            if (item === undefined) {
-                continue;
-            }
-            if (shouldRemove(item, i, line)) {
+        for (const item of line.items) {
+            if (shouldRemove(item)) {
                 hasRemoved = true;
-                onRemoved?.(item);
             } else if (!(isTextItem(item) && isHorizontalWhitespaceOnly(item.value))) {
                 isPureRemovedLine = false;
             }
@@ -312,9 +300,7 @@ export const pruneLogicalLines = <TKind extends string>(
         removedTrailingLine = false;
         pendingCollapseAfterRemovedLine = false;
         keptLines.push({
-            items: stripItemsFromMixedLine(line.items, (item, index) =>
-                shouldRemove(item, index, line),
-            ),
+            items: stripItemsFromMixedLine(line.items, shouldRemove),
             endedByNewline: line.endedByNewline,
         });
     }

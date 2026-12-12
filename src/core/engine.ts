@@ -1,5 +1,5 @@
 import Parser from 'wikiparser-node';
-import { collectProtectedContentSpans } from '../utils/ast.js';
+import { collectProtectedContentSpans, isProtectedContentNode } from '../utils/ast.js';
 import type { RulePatch } from './patch.js';
 import { applyPatches, overlapsSortedSpans, selectPatches } from './patch.js';
 import type { AstEntry, EnabledRule, LintFixEntry, TidyResult, Token } from './types.js';
@@ -133,7 +133,11 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
         );
     }
 
-    if (plan.astRules.length === 0) {
+    if (
+        plan.astRules.length === 0 ||
+        (root.type !== 'root' &&
+            (isProtectedContentNode(root) || root.getAncestors().some(isProtectedContentNode)))
+    ) {
         return { code: root.toString(), changed: false, appliedRules: [], warnings };
     }
 

@@ -15,6 +15,9 @@ runRuleTests(trailingWhitespace, {
         // 以 ASCII 空格开头的行（潜在缩进 `<pre>` 块）保留行尾空格。
         ' 缩进预格式化行  \n',
         ' 缩进<!-- comment -->  \n',
+        '<!-- 注释 --><!-- 注释 --> 缩进  \n',
+        ' 缩进<!-- 多行\n注释 -->结束  \n',
+        ' 第一行\n<!-- 注释 -->  \n 第二行\n',
         // 缩进 pre 块的空白延续行：pre 打开后仅含空格的行会继续 pre，清空会拆成两个 pre。
         '正文\n  x\n  \n  y\n',
         // EOF 前以空格开头的空白行同样整行保留（潜在 pre 延续行）。
@@ -51,6 +54,7 @@ runRuleTests(trailingWhitespace, {
         // 受保护节点外部的行尾空格正常移除，内部保持不变。
         { input: '<nowiki>保留  </nowiki>  \n', output: '<nowiki>保留  </nowiki>\n' },
         { input: '正文<!-- 注释  -->  \n', output: '正文<!-- 注释  -->\n' },
+        { input: '正文<!-- 多行\n注释 --> 内容  \n', output: '正文<!-- 多行\n注释 --> 内容\n' },
         { input: '<!-- 多行\n注释-->  \n', output: '<!-- 多行\n注释-->\n' },
         { input: '{{tpl|x  \n|y}}  \n', output: '{{tpl|x  \n|y}}\n' },
         // 行尾混有受保护 Unicode 空白时，仅移除其后的 ASCII 空格与制表符。

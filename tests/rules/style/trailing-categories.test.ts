@@ -68,6 +68,15 @@ runRuleTests(trailingCategories, {
         },
         // 行首空格触发的 <pre> 预格式化行跳过不移动
         ' [[Category:A]]\n正文',
+        '<!-- 注释 --> 代码 [[Category:A]]\n正文',
+        '[[Category:A|先]]\n [[Category:A|后]]\n正文',
+        '[[Category:A]]\n<!-- 未闭合',
+        '[[Category:A]]\n== 标题 == <!-- 未闭合\n',
+        '[[Category:A]]\n{|\n| 未闭合\n',
+        {
+            input: '[[en:First]]\n [[en:Last]]\n正文',
+            options: { langlinkPrefixes: ['en'] },
+        },
         {
             input: ' [[en:Foo]]\n正文',
             options: { langlinkPrefixes: ['en'] },
@@ -91,6 +100,14 @@ runRuleTests(trailingCategories, {
         '<!-- 注释 -->[[Category:A]] {{stub}}',
     ],
     invalid: [
+        {
+            input: '[[Category:A|先]]\n [[Category:A|后]]\n[[Category:B]]\n正文',
+            output: '[[Category:A|先]]\n [[Category:A|后]]\n正文\n\n[[Category:B]]',
+        },
+        {
+            input: '[[Category:A]]\n<!-- 已闭合 -->',
+            output: '<!-- 已闭合 -->\n\n[[Category:A]]',
+        },
         // 分类位于开头、中间、末尾
         {
             input: '[[Category:A]]\n正文内容',

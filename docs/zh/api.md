@@ -48,6 +48,8 @@ const r2 = tidier.tidyAst(Parser.parse('==二=='));
 
 原地整理已解析的 AST 根节点 `root`（直接修改 `root` 的子节点）。
 
+传入受保护节点（如 HTML 注释、`<poem>` 等）或其子节点时不做修改；页面级分类规则仅在传入整篇文档根节点时生效。
+
 ```ts
 function tidyAst(root: Token, options?: TidyOptions): TidyResult;
 ```

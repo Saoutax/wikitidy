@@ -12,17 +12,57 @@ interface EditableTextSpan {
     readonly cuts: Array<[number, number]>;
 }
 
-/** 收集所有可编辑文本节点相对 `root` 的偏移区间。 */
-const collectEditableTextSpans = (root: Token): EditableTextSpan[] => {
+/** 一次遍历收集可编辑文本及注释的区间。 */
+const collectTextRanges = (
+    root: Token,
+): {
+    spans: EditableTextSpan[];
+    comments: Array<readonly [number, number]>;
+} => {
     const spans: EditableTextSpan[] = [];
+    const comments: Array<readonly [number, number]> = [];
     walkNodeRanges(root, (node, start, end) => {
         if (node.type === 'text' && start < end) {
             spans.push({ node, start, end, cuts: [] });
+        } else if (node.type === 'comment') {
+            comments.push([start, end]);
         }
         return node === root || !PROTECTED_CONTAINER_TYPES.has(node.type);
     });
 
-    return spans;
+    return { spans, comments };
+};
+
+/** 跳过注释再判断缩进；跨行注释中的换行不会结束当前预格式化行。 */
+const protectIndentedLines = (
+    lines: ReturnType<Token['getLines']>,
+    comments: ReadonlyArray<readonly [number, number]>,
+    targets: Map<number, number>,
+): void => {
+    let index = 0;
+    let commentEnd = 0;
+    let prefix = '';
+    let previousIndented = false;
+    for (const [line, start, end] of lines) {
+        let cursor = Math.max(start, commentEnd);
+        let comment = comments[index];
+        while (comment && comment[0] <= end) {
+            prefix += line.slice(cursor - start, comment[0] - start);
+            [, commentEnd] = comment;
+            cursor = commentEnd;
+            comment = comments[++index];
+        }
+        if (cursor > end) {
+            continue;
+        }
+        const visible = prefix + line.slice(cursor - start);
+        const indented = visible.startsWith(' ');
+        if (indented && (previousIndented || /[^ \t]/u.test(visible))) {
+            targets.delete(end);
+        }
+        previousIndented = indented;
+        prefix = '';
+    }
 };
 
 /**
@@ -99,7 +139,7 @@ const applyCutsToSpan = (span: EditableTextSpan): void => {
  * **安全边界（`safe`）**：
  * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 等 `ext` 节点、HTML 注释、
  *   模板/解析器函数/参数及标签属性内部；
- * - 跳过以 ASCII 空格开头的行（含全空白行）：缩进 `<pre>` 块打开后，仅含空格的行会继续
+ * - 忽略行首注释后仍以 ASCII 空格开头的预格式化行也保留行尾；缩进 `<pre>` 块打开后，仅含空格的行会继续
  *   pre 块，清空其行首空格会把一个 pre 拆成两个，改变渲染语义；
  * - 以制表符开头的空白行仍可清理（MediaWiki 中制表符行首不触发 pre）；
  * - 保留 `\u00A0`、`\u3000` 等在 MediaWiki/HTML 中不会被折叠的 Unicode 空白字符；
@@ -116,8 +156,9 @@ export const trailingWhitespace = defineRule({
         defaultEnabled: true,
     },
     run({ root }): boolean {
-        const targets: Array<readonly [number, number]> = [];
-        for (const [line, , end] of root.getLines()) {
+        const targets = new Map<number, number>();
+        const lines = root.getLines();
+        for (const [line, start, end] of lines) {
             // 跳过以空格开头的行（潜在缩进 `<pre>` 及其全空白延续行）。
             if (line.startsWith(' ')) {
                 continue;
@@ -127,23 +168,26 @@ export const trailingWhitespace = defineRule({
                 trimStart--;
             }
             if (trimStart < line.length) {
-                targets.push([end - (line.length - trimStart), end]);
+                targets.set(end, start + trimStart);
             }
         }
 
-        if (targets.length === 0) {
+        if (targets.size === 0) {
             return false;
         }
 
-        const spans = collectEditableTextSpans(root);
+        const { spans, comments } = collectTextRanges(root);
         if (spans.length === 0) {
             return false;
+        }
+        if (comments.length > 0) {
+            protectIndentedLines(lines, comments, targets);
         }
 
         let spanIdx = 0;
         let hasCuts = false;
 
-        for (const [trimStart, end] of targets) {
+        for (const [end, trimStart] of targets) {
             const { nextIdx, matches } = matchCoveredSpans(spans, spanIdx, trimStart, end);
             spanIdx = nextIdx;
             if (matches.length === 0) {

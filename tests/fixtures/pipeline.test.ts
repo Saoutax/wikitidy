@@ -52,6 +52,20 @@ describe('three-phase pipeline fixture', () => {
 });
 
 describe('multi-rule interaction and conflict regression', () => {
+    it('keeps category sort order and preformatted text after comments', () => {
+        const options: TidyOptions = {
+            categories: { hygiene: 'on' },
+            rules: { 'style/trailing-categories': 'on' },
+        };
+        const source =
+            '[[Category:A|先]]\n<!--注释--> 代码 [[Category:A|后]]  \n[[Category:B]]\n==标题==';
+        const expected =
+            '[[Category:A|先]]\n<!--注释--> 代码 [[Category:A|后]]  \n== 标题 ==\n\n[[Category:B]]';
+        expect(tidyIdempotently(source, options)).toBe(expected);
+        const open = '[[Category:A]]\n==标题== <!-- 未闭合';
+        expect(tidyIdempotently(open, options)).toBe('[[Category:A]]\n== 标题 == <!-- 未闭合');
+    });
+
     it('preserves nested definition lists and comment-only headings while tidying line endings', () => {
         const input = '== <!-- 保留 --> ==\n;;;术语:定义  \n';
         const options: TidyOptions = {

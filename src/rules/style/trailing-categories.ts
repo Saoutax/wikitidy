@@ -1,12 +1,13 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
+import type { AstChild } from '../../utils/ast.js';
 import {
     countTrailingNewlines,
     nodeEndsWithNewline,
     replaceChildrenInPlace,
 } from '../../utils/ast.js';
 import { readBlankLineCountOption, readEnumOption } from '../../utils/options.js';
-import type { LineItem, LogicalLine } from '../../utils/top-level-lines.js';
+import type { LineItem } from '../../utils/top-level-lines.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
@@ -43,7 +44,6 @@ interface ResolvedOptions {
 
 type MetadataKind = 'category' | 'langlink';
 type MetadataLineItem = LineItem<MetadataKind>;
-type MetadataLogicalLine = LogicalLine<MetadataKind>;
 
 const readLanglinkPrefixes = (value: unknown): ReadonlySet<string> => {
     if (value === undefined) {
@@ -120,12 +120,27 @@ const isMovableItem = (
 ): item is { readonly kind: MetadataKind; readonly token: Token } =>
     item.kind === 'category' || item.kind === 'langlink';
 
+/** 文末的未闭合表格或注释会吞入追加的链接；注释也可能嵌在标题尾部。 */
+const hasOpenTail = (root: Token): boolean => {
+    for (
+        let node: AstChild | undefined = root.lastChild;
+        node && node.type !== 'text';
+        node = node.lastChild
+    ) {
+        if ((node.is('comment') || node.is('table')) && !node.closed) {
+            return true;
+        }
+    }
+    return false;
+};
+
 /**
  * 将顶层分类移动至页面最末尾，并将显式配置的跨语言链接置于分类之后的最末尾。
  *
  * **安全边界（`safe`）**：
  * - 仅作用于直接位于根节点下的 `category` 节点与匹配 `langlinkPrefixes` 的顶层 `link` 节点，
  *   保持各自原有相对顺序；`{{DEFAULTSORT:...}}` 保持原位不动；
+ * - 保留受保护位置之前的同类链接，文末为未闭合注释或表格时跳过重排；
  * - 遇到包含 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 的页面时整页跳过，
  *   避免破坏模板嵌入时的空白与渲染语义；
  * - 跳过以行首空格开头的预格式化（`<pre>`）行上的节点，并在移走行首节点后剥离新露出的行首空格，
@@ -147,7 +162,16 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
     parseOptions: (options): unknown => parseOptions(options),
     run({ root, options, parsedOptions, trailingMetadataNodes }): boolean {
         const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
-        if (hasIncludeControlTag(root)) {
+        if (
+            root.type !== 'root' ||
+            !root.childNodes.some(
+                (node) =>
+                    node.type === 'category' ||
+                    (opts.langlinkPrefixes.size > 0 && node.type === 'link'),
+            ) ||
+            hasOpenTail(root) ||
+            hasIncludeControlTag(root)
+        ) {
             return false;
         }
 
@@ -161,40 +185,38 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             return 'other';
         });
 
-        const protectedEnds = new Map<MetadataLogicalLine, number>();
-        for (const line of lines) {
-            protectedEnds.set(
-                line,
-                isPreformattedLine(line)
-                    ? line.items.length
-                    : findProtectedPrefixEnd(line.items, isMovableItem),
-            );
-        }
-
         const categories: Token[] = [];
         const langlinks: Token[] = [];
-        const { keptLines } = pruneLogicalLines(
-            lines,
-            (item, index, line) => index >= (protectedEnds.get(line) ?? 0) && isMovableItem(item),
-            (item) => {
-                if (item.kind === 'category') {
-                    categories.push(item.token);
-                } else if (item.kind === 'langlink') {
-                    langlinks.push(item.token);
+        for (const line of lines) {
+            const protectedEnd = isPreformattedLine(line)
+                ? line.items.length
+                : findProtectedPrefixEnd(line.items, isMovableItem);
+            for (const [index, item] of line.items.entries()) {
+                if (!isMovableItem(item)) {
+                    continue;
                 }
-            },
-        );
+                const group = item.kind === 'category' ? categories : langlinks;
+                if (index < protectedEnd) {
+                    // 更早的同类链接不能跨过这个固定位置，否则会反转排序键的优先级。
+                    group.length = 0;
+                } else {
+                    group.push(item.token);
+                }
+            }
+        }
 
         if (categories.length === 0 && langlinks.length === 0) {
             return false;
         }
+        const movable = new Set([...categories, ...langlinks]);
+        const { keptLines } = pruneLogicalLines(
+            lines,
+            (item) => isMovableItem(item) && movable.has(item.token),
+        );
 
         // 无论本次是否实际发生重排，均登记文末元数据节点，避免后续空行规则与之拉扯。
         if (trailingMetadataNodes !== undefined) {
-            for (const token of categories) {
-                trailingMetadataNodes.add(token);
-            }
-            for (const token of langlinks) {
+            for (const token of movable) {
                 trailingMetadataNodes.add(token);
             }
         }

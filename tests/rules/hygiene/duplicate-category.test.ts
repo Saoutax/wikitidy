@@ -47,6 +47,7 @@ runRuleTests(duplicateCategory, {
         '{{模板|[[Category:A]]}}\n[[Category:A]]',
         // `<pre>` 预格式化行与行首块级语法/暴露非文本节点的受保护前缀不可移除。
         ' [[Category:A]]\n [[Category:A]]',
+        '<!-- 注释 --> 代码 [[Category:A]]\n<!-- 注释 --> 代码 [[Category:A]]',
         '[[Category:A]]*item\n[[Category:A|X]]',
         '[[Category:A]]==标题==\n[[Category:A|X]]',
         '<!-- c -->[[Category:A]] #item\n[[Category:A|X]]',

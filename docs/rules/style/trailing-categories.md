@@ -19,6 +19,7 @@ Moves top-level categories to the end of the page; when `langlinkPrefixes` is co
 2. **Top-level links only**: Skips links inside templates, tables, `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, and leading-space preformatted lines; `{{DEFAULTSORT:...}}` stays in place.
 3. **Entire template pages skipped**: Pages containing `<noinclude>`, `<includeonly>`, or `<onlyinclude>` are skipped in full to avoid altering transclusion whitespace and layout.
 4. **Protection for line-start block syntax and non-text nodes**: If removing a category or interlanguage link at the start of a mixed line (including when preceded only by HTML comments) would expose MediaWiki line-start block syntax (such as `*`, `#`, `;`, `:`, `=`, `----`, `{|`) or any non-plain-text syntax (such as templates, parser functions, links, or tags), the links in that prefix are left in place to preserve rendering semantics.
+5. **Relative order and unclosed-tail protection**: When a category or interlanguage link stays in place in a protected position, earlier matching links of the same kind also stay in place to preserve relative order. Pages ending inside an unclosed comment or table are skipped in full.
 
 ## Examples
 

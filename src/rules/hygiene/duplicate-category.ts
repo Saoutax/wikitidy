@@ -168,7 +168,11 @@ export const duplicateCategory = defineRule({
         defaultEnabled: true,
     },
     run({ root }): boolean {
-        if (hasIncludeControlTag(root)) {
+        if (
+            root.type !== 'root' ||
+            !root.childNodes.some((child) => child.type === 'category') ||
+            hasIncludeControlTag(root)
+        ) {
             return false;
         }
 

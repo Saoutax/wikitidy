@@ -288,6 +288,48 @@ describe('pipeline', () => {
 });
 
 describe('tidyAst', () => {
+    it.each([
+        ['<!--line  \n-->', 'comment'],
+        ['<poem>line  \n</poem>', 'ext'],
+        ['<nowiki>line  \n</nowiki>', 'ext-inner'],
+        ['<pre>line  \n</pre>', 'ext-inner'],
+        ['<math>line  \n</math>', 'ext-inner'],
+        ['<syntaxhighlight>line  \n</syntaxhighlight>', 'ext-inner'],
+    ])('preserves the selected protected node in %s', (source, selector) => {
+        const root = Parser.parse(source);
+        const selected = root.querySelector(selector);
+        if (!selected) {
+            throw new Error('缺少待测试的受保护节点');
+        }
+        const before = selected.toString();
+        const tidier = createTidier({ rules: { 'lint/self-closing-end-tag': 'on' } });
+        const direct = tidyAst(selected);
+        const reused = tidier.tidyAst(selected);
+        expect(direct.warnings).toEqual([]);
+        expect(reused.warnings).toHaveLength(1);
+        for (const result of [direct, reused]) {
+            expect(result.code).toBe(before);
+            expect(result.changed).toBe(false);
+            expect(result.appliedRules).toEqual([]);
+        }
+        expect(root.toString()).toBe(source);
+    });
+
+    it('keeps page-level category rules out of a template parameter subtree', () => {
+        const source = '{{T|[[Category:A]]\nbody\n[[Category:A]]}}';
+        const root = Parser.parse(source);
+        const parameter = root.querySelector('parameter-value');
+        if (!parameter) {
+            throw new Error('缺少待测试的模板参数');
+        }
+        const result = tidyAst(parameter, {
+            rules: { 'style/trailing-categories': 'on', 'hygiene/duplicate-category': 'on' },
+        });
+        expect(result.changed).toBe(false);
+        expect(result.appliedRules).toEqual([]);
+        expect(root.toString()).toBe(source);
+    });
+
     it('mutates the given tree in place', () => {
         const root = Parser.parse('==标题==');
         const result = tidyAst(root);
