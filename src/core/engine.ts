@@ -1,9 +1,15 @@
 import Parser from 'wikiparser-node';
 import { collectProtectedContentSpans, isProtectedContentNode } from '../utils/ast.js';
-import type { RulePatch } from './patch.js';
-import { applyPatches, overlapsSortedSpans, selectPatches } from './patch.js';
-import type { AstEntry, EnabledRule, LintFixEntry, TidyResult, Token } from './types.js';
-import { isAstEntry, isLintFixEntry } from './types.js';
+import { applyPatches, overlapsSortedSpans, type RulePatch, selectPatches } from './patch.js';
+import {
+    type AstEntry,
+    type EnabledRule,
+    isAstEntry,
+    isLintFixEntry,
+    type LintFixEntry,
+    type TidyResult,
+    type Token,
+} from './types.js';
 
 /** 预按执行阶段拆分后的规则执行计划，供 `createTidier()` 复用。 */
 export interface CompiledPlan {
@@ -57,7 +63,7 @@ const runLintFixPhase = (
         protectedSpans.length === 0
             ? rawErrors
             : rawErrors.filter(
-                  (error) =>
+                  error =>
                       !overlapsSortedSpans(protectedSpans, error.startIndex, error.endIndex) &&
                       (error.fix === undefined ||
                           !overlapsSortedSpans(
@@ -80,14 +86,14 @@ const runLintFixPhase = (
     }
 
     const nextSource = applyPatches(source, accepted);
-    const acceptedIds = new Set(accepted.map((patch) => patch.ruleId));
+    const acceptedIds = new Set(accepted.map(patch => patch.ruleId));
 
     return {
         root: Parser.parse(nextSource),
         code: nextSource,
         appliedRules: lintFixRules
             .map(({ rule }) => rule.meta.id)
-            .filter((id) => acceptedIds.has(id)),
+            .filter(id => acceptedIds.has(id)),
         warnings,
     };
 };

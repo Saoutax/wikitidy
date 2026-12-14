@@ -55,7 +55,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
         const config = style === 'xhtml' ? readNodeConfig(root) : undefined;
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (PROTECTED_NODE_TYPES.has(token.type)) {
                 return false;
             }

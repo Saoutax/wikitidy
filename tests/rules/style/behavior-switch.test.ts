@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import Parser from 'wikiparser-node';
-import type { ConfigData } from 'wikiparser-node';
+import Parser, { type ConfigData } from 'wikiparser-node';
 import { tidy, tidyAst } from '../../../src/index.js';
 import { behaviorSwitch } from '../../../src/rules/style/behavior-switch.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';

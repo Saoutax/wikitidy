@@ -1,7 +1,7 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
 import {
+    type AstChild,
     INCLUDE_CONTROL_TYPES,
     isWhitespaceOnlyHtmlAttrs,
     nodeContainsNewline,
@@ -159,7 +159,7 @@ export const misplacedSelfClosingTag = defineRule({
     run({ root }): boolean {
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (PROTECTED_NODE_TYPES.has(token.type)) {
                 return false;
             }

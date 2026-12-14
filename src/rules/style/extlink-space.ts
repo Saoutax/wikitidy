@@ -1,5 +1,4 @@
-import Parser from 'wikiparser-node';
-import type { Config } from 'wikiparser-node';
+import Parser, { type Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
@@ -71,7 +70,7 @@ export const extlinkSpace = defineRule({
         const config = readNodeConfig(root);
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }

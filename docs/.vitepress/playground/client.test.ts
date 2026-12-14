@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPlaygroundClient } from './client.js';
-import type { PlaygroundState, PlaygroundWorker } from './client.js';
+import { createPlaygroundClient, type PlaygroundState, type PlaygroundWorker } from './client.js';
 import type { PlaygroundOutput } from './run.js';
 
 const makeWorker = (): PlaygroundWorker => ({
@@ -102,7 +101,7 @@ describe('试用页 Worker 请求', () => {
         client.dispose();
     });
 
-    it.each(['error', 'messageerror'] as const)('Worker %s 失败后清空输出并释放 Worker', (type) => {
+    it.each(['error', 'messageerror'] as const)('Worker %s 失败后清空输出并释放 Worker', type => {
         const worker = makeWorker();
         const update = vi.fn<(state: PlaygroundState) => void>();
         const client = createPlaygroundClient(() => worker, update);

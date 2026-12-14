@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import Parser from 'wikiparser-node';
-import { createTidier, tidy, tidyAst } from '../../../src/index.js';
-import type {
-    DuplicateTemplateArgMode,
-    DuplicateTemplateArgOptions,
-    TidyOptions,
+import {
+    createTidier,
+    type DuplicateTemplateArgMode,
+    type DuplicateTemplateArgOptions,
+    tidy,
+    tidyAst,
+    type TidyOptions,
 } from '../../../src/index.js';
 import { duplicateTemplateArg } from '../../../src/rules/hygiene/duplicate-template-arg.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
@@ -32,8 +34,8 @@ runRuleTests(duplicateTemplateArg, {
         '{{subst:T|a=A|a=A}}',
         '{{SAFESUBST:T|a=A|a=A}}',
         '<!--{{T|a=A|a=A}}-->',
-        ...tags.map((tag) => `<${tag}>{{T|a=A|a=A}}</${tag}>`),
-        ...tags.map((tag) => ({ input: `{{T|a=A|a=<${tag}>x</${tag}>|a=B}}`, options: last })),
+        ...tags.map(tag => `<${tag}>{{T|a=A|a=A}}</${tag}>`),
+        ...tags.map(tag => ({ input: `{{T|a=A|a=<${tag}>x</${tag}>|a=B}}`, options: last })),
         ...[
             '{{T|a=A|a=<!--keep-->B|a=C}}',
             '{{T|a<!--keep-->=A|a=B}}',
@@ -43,7 +45,7 @@ runRuleTests(duplicateTemplateArg, {
             '{{T|1=A|1=B|X}}',
             '{{subst:T|a=A|a=B}}',
             '{{safesubst:T|a=A|a=B}}',
-        ].map((input) => ({ input, options: last })),
+        ].map(input => ({ input, options: last })),
     ],
     invalid: [
         { input: '{{T|name=A|name=A}}', output: '{{T|name=A}}' },
@@ -101,7 +103,7 @@ describe(id, () => {
         });
     });
 
-    it.each(['first', '', null, 1, false])('拒绝非法模式 %j', (mode) => {
+    it.each(['first', '', null, 1, false])('拒绝非法模式 %j', mode => {
         const options: TidyOptions = {
             rules: { [id]: ['on', { mode: mode as DuplicateTemplateArgMode }] },
         };

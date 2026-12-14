@@ -99,7 +99,7 @@ const matchesTemplateMatcher = (
         return false;
     }
     const candidates = getRegexCandidates(root, templateName);
-    return regexes.some((re) => candidates.some((candidate) => re.test(candidate)));
+    return regexes.some(re => candidates.some(candidate => re.test(candidate)));
 };
 
 /** 判断预解析后的匹配器列表是否包含任意过滤条件。 */
@@ -114,9 +114,9 @@ export const compileTemplateFilter = (
 ): CompiledTemplateFilter => ({
     hasInclude: hasTemplateMatchers(include),
     hasExclude: hasTemplateMatchers(exclude),
-    includeStrings: new Set(include.strings.map((name) => normalizeTemplateTitle(root, name))),
+    includeStrings: new Set(include.strings.map(name => normalizeTemplateTitle(root, name))),
     includeRegexes: include.regexes,
-    excludeStrings: new Set(exclude.strings.map((name) => normalizeTemplateTitle(root, name))),
+    excludeStrings: new Set(exclude.strings.map(name => normalizeTemplateTitle(root, name))),
     excludeRegexes: exclude.regexes,
 });
 

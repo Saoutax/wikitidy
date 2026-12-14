@@ -24,6 +24,6 @@ export const inlineTablePipe = defineRule({
         defaultEnabled: false,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'pipe-like');
+        return collectLintFixes(errors, error => error.rule === 'pipe-like');
     },
 });

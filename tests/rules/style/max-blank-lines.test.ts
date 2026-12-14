@@ -30,7 +30,7 @@ runRuleTests(maxBlankLines, {
         '{|\n| x\n\n\ny\n|}',
         '<!--x\n\n\ny-->',
         ...['nowiki', 'pre', 'syntaxhighlight', 'poem', 'math', 'gallery', 'imagemap', 'ref'].map(
-            (tag) => `<${tag}>x\n\n\ny</${tag}>`,
+            tag => `<${tag}>x\n\n\ny</${tag}>`,
         ),
     ],
     invalid: [
@@ -58,7 +58,7 @@ runRuleTests(maxBlankLines, {
             '<!--c-->* x',
             '<!--c--> x',
             '<!--c-->{{T}}',
-        ].map((line) => ({ input: `A\n\n\n${line}`, output: `A\n\n${line}` })),
+        ].map(line => ({ input: `A\n\n\n${line}`, output: `A\n\n${line}` })),
     ],
 });
 
@@ -72,7 +72,7 @@ describe('style/max-blank-lines 配置与 AST', () => {
     });
     it.each([0, -1, 1.5, Number.NaN, Infinity, -Infinity, '2', false, null, {}, []])(
         '拒绝非法上限 %j',
-        (max) => {
+        max => {
             const config = {
                 rules: { 'style/max-blank-lines': ['on', { max: max as number }] },
             } as const;

@@ -1,26 +1,24 @@
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstText } from '../../utils/ast.js';
 import {
+    type AstText,
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
     readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
 import { readBooleanOption, readEnumOption } from '../../utils/options.js';
-import type {
-    CompiledTemplateFilter,
-    ParsedTemplateMatcherList,
-    TemplateMatcher,
-} from '../../utils/template.js';
 import {
+    type CompiledTemplateFilter,
     compileTemplateFilter,
     conflictsWithMagicWordOrModifier,
     hasTemplateMatchers,
     isEquivalentTemplateTitle,
     isTemplateAllowed,
+    type ParsedTemplateMatcherList,
     readTemplateMatcherList,
+    type TemplateMatcher,
 } from '../../utils/template.js';
 
 const RULE_ID = 'style/template-name';
@@ -233,7 +231,7 @@ const formatSeparators = (
         return collapseSpaces ? body.replaceAll(SEPARATOR_RUN, '_') : body.replaceAll(' ', '_');
     }
     if (collapseSpaces) {
-        return body.replaceAll(SEPARATOR_RUN, (match) => match[0] ?? match);
+        return body.replaceAll(SEPARATOR_RUN, match => match[0] ?? match);
     }
     return body;
 };
@@ -459,7 +457,7 @@ export const templateName = defineRule<TemplateNameOptions>()({
         let templateFilter: CompiledTemplateFilter | undefined;
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }

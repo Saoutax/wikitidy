@@ -95,7 +95,7 @@ const tidier = createTidier({
 });
 
 const pages = ['==一==', '==二=='];
-const results = pages.map((text) => tidier.tidy(text));
+const results = pages.map(text => tidier.tidy(text));
 ```
 
 ## 文档导航

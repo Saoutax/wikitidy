@@ -21,6 +21,6 @@ export const unbalancedHeadingQuote = defineRule({
         defaultEnabled: false,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'format-leakage');
+        return collectLintFixes(errors, error => error.rule === 'format-leakage');
     },
 });

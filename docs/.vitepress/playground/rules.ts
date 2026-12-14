@@ -56,7 +56,7 @@ export const getPlaygroundOptions = (
 ): TidyOptions => {
     const overrides: Readonly<Partial<Record<PlaygroundRuleId, EditableOptions>>> = options;
     const rules = Object.fromEntries(
-        ids.map((id) => {
+        ids.map(id => {
             if (!isSupportedRule(id)) {
                 throw new RangeError(`Rule unavailable in the playground: ${id}`);
             }

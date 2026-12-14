@@ -21,7 +21,7 @@ const parseOptions = (options: RuleOptions): boolean =>
 const isEmptyListRange = (range: Token): boolean =>
     range.childNodes.length === 0 ||
     range.childNodes.every(
-        (child) => child.type === 'text' && isHorizontalWhitespaceOnly(child.data),
+        child => child.type === 'text' && isHorizontalWhitespaceOnly(child.data),
     );
 
 const trimLeadingRangeSpaces = (range: Token): boolean => {
@@ -113,7 +113,7 @@ export const listMarkerSpace = defineRule<ListMarkerSpaceOptions>()({
         const includeDefinition = (parsedOptions as boolean | undefined) ?? parseOptions(options);
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && PROTECTED_CONTAINER_TYPES.has(token.type)) {
                 return false;
             }

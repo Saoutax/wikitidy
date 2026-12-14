@@ -1,5 +1,4 @@
-import type { RuleOptionsMap } from '../rules/index.js';
-import { rules as defaultRules } from '../rules/index.js';
+import { rules as defaultRules, type RuleOptionsMap } from '../rules/index.js';
 import { isPlainObject } from '../utils/options.js';
 import type {
     EnabledRule,
@@ -65,7 +64,7 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
 ): EnabledRule[] => {
     const categoriesInput: Partial<Record<RuleCategory, RuleSwitch>> = options.categories ?? {};
     const unknownCategoryKeys = Object.keys(categoriesInput).filter(
-        (key) => key !== 'style' && key !== 'lint' && key !== 'hygiene',
+        key => key !== 'style' && key !== 'lint' && key !== 'hygiene',
     );
     if (unknownCategoryKeys.length > 0) {
         throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
@@ -82,7 +81,7 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
     const allowUnsafe = allowUnsafeValue ?? false;
     const overrides: Readonly<Record<string, unknown>> = options.rules ?? {};
 
-    const knownIds = new Set(registry.map((rule) => rule.meta.id));
+    const knownIds = new Set(registry.map(rule => rule.meta.id));
     for (const id of Object.keys(overrides)) {
         if (!knownIds.has(id)) {
             throw new RangeError(`Unknown rule: ${id}`);

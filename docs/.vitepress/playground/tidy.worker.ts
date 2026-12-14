@@ -1,8 +1,7 @@
 /// <reference lib="webworker" />
 
 import { buildDiffRows } from './diff.js';
-import { runPlayground } from './run.js';
-import type { PlaygroundRequest, PlaygroundResponse } from './run.js';
+import { type PlaygroundRequest, type PlaygroundResponse, runPlayground } from './run.js';
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 worker.onmessage = ({ data }: MessageEvent<PlaygroundRequest>): void => {

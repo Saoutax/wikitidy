@@ -50,7 +50,7 @@ export const unnecessaryUrlEncoding = defineRule({
         defaultEnabled: true,
     },
     fix({ source, errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'url-encoding').map((patch) =>
+        return collectLintFixes(errors, error => error.rule === 'url-encoding').map(patch =>
             shrinkPatch(source, patch),
         );
     },

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Parser from 'wikiparser-node';
-import type { TidyOptions } from '../../../src/index.js';
-import { createTidier, tidy, tidyAst } from '../../../src/index.js';
-import type { TemplateNameOptions } from '../../../src/rules/style/template-name.js';
-import { templateName } from '../../../src/rules/style/template-name.js';
+import { createTidier, tidy, tidyAst, type TidyOptions } from '../../../src/index.js';
+import { templateName, type TemplateNameOptions } from '../../../src/rules/style/template-name.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
 
 const runTemplateName = (input: string, options?: TemplateNameOptions): ReturnType<typeof tidy> => {

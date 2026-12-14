@@ -31,9 +31,9 @@ interface HtmlTagSets {
 const buildHtmlTagSets = (config: Config): HtmlTagSets => {
     const [normal, flexible, voids] = config.html;
     return {
-        normalTags: new Set(normal.map((tag) => tag.toLowerCase())),
-        flexibleTags: new Set(flexible.map((tag) => tag.toLowerCase())),
-        voidTags: new Set(voids.map((tag) => tag.toLowerCase())),
+        normalTags: new Set(normal.map(tag => tag.toLowerCase())),
+        flexibleTags: new Set(flexible.map(tag => tag.toLowerCase())),
+        voidTags: new Set(voids.map(tag => tag.toLowerCase())),
     };
 };
 
@@ -206,7 +206,7 @@ export const invalidSelfClosingTag = defineRule({
             return containerChanged;
         };
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (
                 token !== root &&
                 (isProtectedContentNode(token) || INCLUDE_CONTROL_TYPES.has(token.type))

@@ -139,9 +139,7 @@ describe('style/trailing-whitespace offset consistency', () => {
 
         // 校验对非根子 Token 执行 tidyAst 时的相对偏移计算同样准确。
         const parentRoot = Parser.parse('前缀\n== 子标题 ==  \n后缀');
-        const headingToken = parentRoot.childNodes.find(
-            (c) => c.type !== 'text' && c.is('heading'),
-        );
+        const headingToken = parentRoot.childNodes.find(c => c.type !== 'text' && c.is('heading'));
         if (headingToken === undefined || headingToken.type === 'text') {
             throw new Error('Expected heading token in parentRoot');
         }

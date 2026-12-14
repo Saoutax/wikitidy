@@ -1,23 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
     CATEGORY_ORDER,
+    type DocLocale,
     getLocalePrefix,
     parseRuleFrontmatter,
     parseSimpleFrontmatter,
     RULE_CATEGORIES,
-    type DocLocale,
     type RuleDocMeta,
 } from './rule-meta.js';
 
 /** 仓库根目录绝对路径。 */
-export const REPO_ROOT: string = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..',
-    '..',
-    '..',
-);
+export const REPO_ROOT: string = path.resolve(import.meta.dirname, '..', '..', '..');
 
 /** 文档根目录（`docs/`）绝对路径。 */
 export const DOCS_ROOT: string = path.join(REPO_ROOT, 'docs');

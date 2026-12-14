@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import Parser from 'wikiparser-node';
-import type { TidyOptions } from '../../../src/index.js';
-import { createTidier, tidy, tidyAst } from '../../../src/index.js';
-import type { TemplateLayoutOptions } from '../../../src/rules/style/template-layout.js';
-import { templateLayout } from '../../../src/rules/style/template-layout.js';
+import { createTidier, tidy, tidyAst, type TidyOptions } from '../../../src/index.js';
+import {
+    templateLayout,
+    type TemplateLayoutOptions,
+} from '../../../src/rules/style/template-layout.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
 
 const runLayout = (input: string, options?: TemplateLayoutOptions): ReturnType<typeof tidy> => {

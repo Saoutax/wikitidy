@@ -6,13 +6,13 @@ import { extractRuleIdFromEnv } from '../shared/rule-meta.js';
  * 以便在不修改 Markdown 源文件的前提下展示规则属性卡片。
  */
 export const ruleMetaInjectPlugin = (md: MarkdownRenderer): void => {
-    md.core.ruler.push('wikitidy-rule-meta-inject', (state) => {
+    md.core.ruler.push('wikitidy-rule-meta-inject', state => {
         if (extractRuleIdFromEnv(state.env) === undefined) {
             return;
         }
 
         const firstH1CloseIdx = state.tokens.findIndex(
-            (token) => token.type === 'heading_close' && token.tag === 'h1',
+            token => token.type === 'heading_close' && token.tag === 'h1',
         );
         if (firstH1CloseIdx === -1) {
             return;

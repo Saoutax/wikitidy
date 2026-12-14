@@ -26,7 +26,7 @@ export type RuleOptionsOf<TRule> = TRule extends { readonly __options: infer TOp
  * - 带选项规则可通过柯里化传入选项类型：`defineRule<MyOptions>()({ meta, ... })`
  */
 interface DefineRuleFn {
-    <const TRule extends Rule>(rule: TRule): DefinedRule<TRule, Record<string, never>>;
+    <const TRule extends Rule>(rule: TRule): DefinedRule<TRule>;
     <TOptions extends object>(): <const TRule extends Rule>(
         rule: TRule,
     ) => DefinedRule<TRule, TOptions>;
@@ -38,11 +38,11 @@ interface DefineRuleFn {
  * 用于统一约束规则结构并精确保留 `meta.id` 字面量与规则选项类型，
  * 供 `src/rules/index.ts` 自动汇总 `RuleOptionsMap`。
  */
-export const defineRule: DefineRuleFn = (<const TRule extends Rule>(
+export const defineRule: DefineRuleFn = <const TRule extends Rule>(
     rule?: TRule,
 ): DefinedRule<TRule> | ((inner: TRule) => DefinedRule<TRule>) => {
     if (rule !== undefined) {
         return rule as DefinedRule<TRule>;
     }
     return (inner: TRule): DefinedRule<TRule> => inner as DefinedRule<TRule>;
-}) as DefineRuleFn;
+};

@@ -43,7 +43,7 @@ const isImageToken = (token: Token): token is ImageToken =>
 /** 判断节点子树中是否包含模板、魔术字、参数或嵌入控制标签。 */
 const hasDynamicDescendant = (token: Token): boolean => {
     let found = false;
-    walkTokens(token, (node) => {
+    walkTokens(token, node => {
         if (found) {
             return false;
         }
@@ -92,7 +92,7 @@ const extractSafeOptionValue = (param: ImageParameter): string | true | undefine
     if (value === true) {
         return param.childNodes.length === 0 ? true : undefined;
     }
-    if (!param.childNodes.every((child) => child.type === 'text')) {
+    if (!param.childNodes.every(child => child.type === 'text')) {
         return undefined;
     }
     if (param.name === 'width' && value.endsWith('px')) {
@@ -148,7 +148,7 @@ const deduplicateImageOptions = (imageToken: ImageToken): boolean => {
 
         // 若首次与末次重复出现之间夹杂含模板/魔术字/参数/嵌入控制标签的兄弟参数，保守跳过。
         if (lastOccurrence.index - firstOccurrence.index > 1) {
-            dynamicFlags ??= args.map((arg) => hasDynamicDescendant(arg));
+            dynamicFlags ??= args.map(arg => hasDynamicDescendant(arg));
             let hasDynamicBetween = false;
             for (let i = firstOccurrence.index + 1; i < lastOccurrence.index; i++) {
                 if (dynamicFlags[i]) {
@@ -229,7 +229,7 @@ export const duplicateImageOption = defineRule({
     run({ root }): boolean {
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }

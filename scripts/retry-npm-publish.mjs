@@ -24,7 +24,7 @@ const isPublished = async () => {
     return true;
 };
 
-const isDuplicatePublish = (stdout) => {
+const isDuplicatePublish = stdout => {
     // 生命周期脚本可能在 npm 的最终 JSON 结果之前输出普通日志。
     const start = stdout.lastIndexOf('\n{') + 1;
     try {

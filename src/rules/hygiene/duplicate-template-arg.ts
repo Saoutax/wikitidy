@@ -21,7 +21,7 @@ const parseOptions = (options: RuleOptions): DuplicateTemplateArgMode =>
 /** 检查整个待删除参数，包括嵌套模板和参数名。 */
 const containsProtectedContent = (arg: Token): boolean => {
     let found = false;
-    walkTokens(arg, (node) => {
+    walkTokens(arg, node => {
         if (
             isProtectedContentNode(node) ||
             (node.is('template') && node.modifier.includes('<!--'))
@@ -57,10 +57,10 @@ const deduplicate = (token: Token, mode: DuplicateTemplateArgMode): boolean => {
             group.length < 2 ||
             !last ||
             group.some(
-                (arg) =>
+                arg =>
                     arg.anon ||
                     arg.firstChild.childNodes.some(
-                        (child) => child.type !== 'text' && child.type !== 'comment',
+                        child => child.type !== 'text' && child.type !== 'comment',
                     ),
             )
         ) {
@@ -69,7 +69,7 @@ const deduplicate = (token: Token, mode: DuplicateTemplateArgMode): boolean => {
         const earlier = group.slice(0, -1);
         if (mode === 'identical') {
             const value = last.lastChild.toString();
-            if (earlier.some((arg) => arg.lastChild.toString() !== value)) {
+            if (earlier.some(arg => arg.lastChild.toString() !== value)) {
                 continue;
             }
         }
@@ -106,7 +106,7 @@ export const duplicateTemplateArg = defineRule<DuplicateTemplateArgOptions>()({
             (parsedOptions as DuplicateTemplateArgMode | undefined) ?? parseOptions(options);
         const templates: Token[] = [];
         const [, , , subst] = readNodeConfig(root).parserFunction;
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (isProtectedContentNode(token)) {
                 return false;
             }

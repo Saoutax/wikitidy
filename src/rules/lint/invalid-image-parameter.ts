@@ -22,6 +22,6 @@ export const invalidImageParameter = defineRule({
         defaultEnabled: false,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'invalid-gallery');
+        return collectLintFixes(errors, error => error.rule === 'invalid-gallery');
     },
 });

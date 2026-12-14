@@ -25,6 +25,6 @@ export const unescapedQueryEqual = defineRule({
         defaultEnabled: false,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'unescaped');
+        return collectLintFixes(errors, error => error.rule === 'unescaped');
     },
 });

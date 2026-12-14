@@ -2,9 +2,9 @@ import type { DefaultTheme } from 'vitepress';
 import { loadRuleDocs, type RuleDocEntry } from './shared/rule-docs.js';
 import {
     CATEGORY_GROUP_TITLES,
+    type DocLocale,
     getLocalePrefix,
     RULE_CATEGORIES,
-    type DocLocale,
     type RuleCategory,
 } from './shared/rule-meta.js';
 
@@ -103,12 +103,12 @@ export const buildSidebar = (
         ],
     };
 
-    const ruleGroups: DefaultTheme.SidebarItem[] = RULE_CATEGORIES.map((category) => {
+    const ruleGroups: DefaultTheme.SidebarItem[] = RULE_CATEGORIES.map(category => {
         const entries = byCategory.get(category) ?? [];
         return {
             text: categoryTitles[category],
             collapsed: false,
-            items: entries.map((entry) => ({
+            items: entries.map(entry => ({
                 text: formatSidebarRuleText(entry, locale),
                 link: entry.url,
             })),

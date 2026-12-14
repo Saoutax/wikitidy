@@ -2,21 +2,25 @@
 import { withBase } from 'vitepress';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { data as localizedRules } from '../../data/playground-rules.data.js';
-import { createPlaygroundClient } from '../../playground/client.js';
-import type { PlaygroundState } from '../../playground/client.js';
-import { hasOptionFields } from '../../playground/option-fields.js';
-import type {
-    ConfigurableRuleId,
-    EditableOptions,
-    PlaygroundRuleOptions,
+import { createPlaygroundClient, type PlaygroundState } from '../../playground/client.js';
+import {
+    type ConfigurableRuleId,
+    type EditableOptions,
+    hasOptionFields,
+    type PlaygroundRuleOptions,
 } from '../../playground/option-fields.js';
 import {
     getDefaultRuleIds,
     getPlaygroundOptions,
     isSupportedRule,
 } from '../../playground/rules.js';
-import { CATEGORY_GROUP_TITLES, getLocalePrefix, RULE_CATEGORIES } from '../../shared/rule-meta.js';
-import type { DocLocale, RuleCategory } from '../../shared/rule-meta.js';
+import {
+    CATEGORY_GROUP_TITLES,
+    type DocLocale,
+    getLocalePrefix,
+    RULE_CATEGORIES,
+    type RuleCategory,
+} from '../../shared/rule-meta.js';
 import '../playground-select.css';
 import PlaygroundApi from './PlaygroundApi.vue';
 import PlaygroundRuleOptionsPanel from './PlaygroundRuleOptions.vue';
@@ -151,7 +155,7 @@ const activeCategory = ref<RuleCategory | 'all'>('all');
 
 const categoryTabs = computed(() => [
     { id: 'all' as const, title: messages.all },
-    ...RULE_CATEGORIES.map((category) => ({
+    ...RULE_CATEGORIES.map(category => ({
         id: category,
         title: CATEGORY_GROUP_TITLES[locale][category].replace(/\s*\(.*\)$/u, ''),
     })),
@@ -160,19 +164,19 @@ const categoryTabs = computed(() => [
 const visibleRules = computed(() => {
     const keyword = query.value.trim().toLowerCase();
     return rules.filter(
-        (rule) =>
+        rule =>
             (activeCategory.value === 'all' || rule.category === activeCategory.value) &&
             (!keyword || rule.id.toLowerCase().includes(keyword)),
     );
 });
 
 const selectableVisible = computed(() =>
-    visibleRules.value.filter((rule) => isSupportedRule(rule.id)).map((rule) => rule.id),
+    visibleRules.value.filter(rule => isSupportedRule(rule.id)).map(rule => rule.id),
 );
 
 const toggle = (id: string): void => {
     checked.value = checked.value.includes(id)
-        ? checked.value.filter((item) => item !== id)
+        ? checked.value.filter(item => item !== id)
         : [...checked.value, id];
 };
 const selectAll = (): void => {
@@ -180,7 +184,7 @@ const selectAll = (): void => {
 };
 const clearAll = (): void => {
     const hidden = new Set(selectableVisible.value);
-    checked.value = checked.value.filter((id) => !hidden.has(id));
+    checked.value = checked.value.filter(id => !hidden.has(id));
 };
 const closeOptions = (): void => {
     configuredRule.value = undefined;
@@ -212,7 +216,7 @@ const resetRules = (): void => {
 const client = createPlaygroundClient(
     () =>
         new Worker(new URL('../../playground/tidy.worker.ts', import.meta.url), { type: 'module' }),
-    (next) => {
+    next => {
         state.value = next;
         copyStatus.value = '';
     },

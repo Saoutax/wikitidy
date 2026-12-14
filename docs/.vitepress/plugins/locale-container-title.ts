@@ -31,7 +31,7 @@ interface AlertMeta {
  * 避免全站共享 `markdown.container` 配置覆盖英文页默认标题。
  */
 export const localeContainerTitlePlugin = (md: MarkdownRenderer): void => {
-    md.core.ruler.push('wikitidy-locale-container-title', (state) => {
+    md.core.ruler.push('wikitidy-locale-container-title', state => {
         if (extractLocaleFromEnv(state.env) !== 'zh') {
             return;
         }

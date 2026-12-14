@@ -1,18 +1,18 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
 import {
+    type AstChild,
     countTrailingNewlines,
     nodeEndsWithNewline,
     replaceChildrenInPlace,
 } from '../../utils/ast.js';
 import { readBlankLineCountOption, readEnumOption } from '../../utils/options.js';
-import type { LineItem } from '../../utils/top-level-lines.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
     hasIncludeControlTag,
     isPreformattedLine,
+    type LineItem,
     pruneLogicalLines,
     serializeLogicalLines,
     splitTopLevelLines,
@@ -97,7 +97,7 @@ const isLangLink = (token: Token, prefixes: ReadonlySet<string>): boolean => {
     const { firstChild: target } = token;
     if (
         target.childNodes.length === 0 ||
-        !target.childNodes.every((child) => child.type === 'text')
+        !target.childNodes.every(child => child.type === 'text')
     ) {
         return false;
     }
@@ -165,7 +165,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         if (
             root.type !== 'root' ||
             !root.childNodes.some(
-                (node) =>
+                node =>
                     node.type === 'category' ||
                     (opts.langlinkPrefixes.size > 0 && node.type === 'link'),
             ) ||
@@ -175,7 +175,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
             return false;
         }
 
-        const lines = splitTopLevelLines<MetadataKind>(root, (token) => {
+        const lines = splitTopLevelLines<MetadataKind>(root, token => {
             if (token.is('category')) {
                 return 'category';
             }
@@ -211,7 +211,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         const movable = new Set([...categories, ...langlinks]);
         const { keptLines } = pruneLogicalLines(
             lines,
-            (item) => isMovableItem(item) && movable.has(item.token),
+            item => isMovableItem(item) && movable.has(item.token),
         );
 
         // 无论本次是否实际发生重排，均登记文末元数据节点，避免后续空行规则与之拉扯。
@@ -277,7 +277,7 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
 
         const finalParts = compactParts(bodyParts);
         const nextCode = finalParts
-            .map((part) => (typeof part === 'string' ? part : part.toString()))
+            .map(part => (typeof part === 'string' ? part : part.toString()))
             .join('');
         if (nextCode === originalCode) {
             return false;

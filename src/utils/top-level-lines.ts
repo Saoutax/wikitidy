@@ -42,7 +42,7 @@ export const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
 /** 检查文档中是否存在 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 嵌入控制标签。 */
 export const hasIncludeControlTag = (root: Token): boolean => {
     let found = false;
-    walkTokens(root, (token) => {
+    walkTokens(root, token => {
         if (INCLUDE_CONTROL_TYPES.has(token.type)) {
             found = true;
             return false;
@@ -107,7 +107,7 @@ const isOtherItem = <TKind extends string>(item: LineItem<TKind>): item is Other
 
 /** 判断逻辑行是否仅含水平空白或完全为空（不区分是否以换行结束）。 */
 export const isBlankOrEmptyLine = <TKind extends string>(line: LogicalLine<TKind>): boolean =>
-    line.items.every((item) => isTextItem(item) && isHorizontalWhitespaceOnly(item.value));
+    line.items.every(item => isTextItem(item) && isHorizontalWhitespaceOnly(item.value));
 
 /** 判断逻辑行是否为以换行符结束的空行/纯水平空白行。 */
 export const isBlankLine = <TKind extends string>(line: LogicalLine<TKind>): boolean =>
@@ -115,7 +115,7 @@ export const isBlankLine = <TKind extends string>(line: LogicalLine<TKind>): boo
 
 /** 判断逻辑行是否以 ASCII 空格开头（触发 MediaWiki 缩进 `<pre>` 块）。 */
 export const isPreformattedLine = <TKind extends string>(line: LogicalLine<TKind>): boolean => {
-    const first = line.items.find((item) => !(isOtherItem(item) && item.token.type === 'comment'));
+    const first = line.items.find(item => !(isOtherItem(item) && item.token.type === 'comment'));
     return first !== undefined && isTextItem(first) && first.value.startsWith(' ');
 };
 

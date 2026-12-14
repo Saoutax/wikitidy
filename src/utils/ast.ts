@@ -1,5 +1,4 @@
-import Parser from 'wikiparser-node';
-import type { AST, Config } from 'wikiparser-node';
+import Parser, { type AST, type Config } from 'wikiparser-node';
 import type { Token } from '../core/types.js';
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
@@ -101,9 +100,9 @@ export const isProtectedContentNode = (token: Token): boolean =>
  */
 export const isWhitespaceOnlyHtmlAttrs = (attrs: Token): boolean =>
     attrs.childNodes.every(
-        (child) =>
+        child =>
             child.type === 'html-attr-dirty' &&
-            child.childNodes.every((node) => node.type === 'text' && /^\s*$/u.test(node.data)),
+            child.childNodes.every(node => node.type === 'text' && /^\s*$/u.test(node.data)),
     );
 
 /**
@@ -233,7 +232,7 @@ export const walkNodeRanges = (
  */
 export const collectProtectedContentSpans = (root: Token): Array<readonly [number, number]> => {
     let hasProtected = false;
-    walkTokens(root, (token) => {
+    walkTokens(root, token => {
         if (token !== root && isProtectedContentNode(token)) {
             hasProtected = true;
             return false;
@@ -281,5 +280,5 @@ export const hasAncestorAtIndex = (
     if (target === undefined) {
         return false;
     }
-    return types.has(target.type) || target.getAncestors().some((node) => types.has(node.type));
+    return types.has(target.type) || target.getAncestors().some(node => types.has(node.type));
 };

@@ -1,8 +1,8 @@
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import type { AstText } from '../../utils/ast.js';
 import {
+    type AstText,
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
     readNodeConfig,
@@ -154,7 +154,7 @@ export const redundantTemplatePrefix = defineRule({
         const config = readNodeConfig(root);
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }

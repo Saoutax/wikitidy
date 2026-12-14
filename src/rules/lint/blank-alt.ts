@@ -21,6 +21,6 @@ export const blankAlt = defineRule({
         defaultEnabled: false,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'blank-alt');
+        return collectLintFixes(errors, error => error.rule === 'blank-alt');
     },
 });

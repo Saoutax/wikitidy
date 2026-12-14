@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress';
 import { computed, nextTick, ref, useId } from 'vue';
-import { getLocalePrefix, type DocLocale } from '../../shared/rule-meta.js';
+import { type DocLocale, getLocalePrefix } from '../../shared/rule-meta.js';
 
 type ShowcaseTabId = 'style' | 'lint' | 'hygiene' | 'protected';
 
@@ -194,7 +194,7 @@ const linePrefix = (kind: DiffLine['kind']): string => {
                     v-for="(scenario, index) in SCENARIOS"
                     :id="tabId(scenario.id)"
                     :key="scenario.id"
-                    :ref="(el) => setTabRef(scenario.id, el)"
+                    :ref="el => setTabRef(scenario.id, el)"
                     type="button"
                     role="tab"
                     class="wt-showcase__tab"

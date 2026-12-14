@@ -4,8 +4,7 @@ import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
 import { runAstPhase, runTidy } from '../../src/core/engine.js';
 import { applyPatches, overlapsSortedSpans, selectPatches } from '../../src/core/patch.js';
 import type { AstRule, LintFixRule } from '../../src/core/types.js';
-import type { TidyOptions } from '../../src/index.js';
-import { createTidier, tidy, tidyAst } from '../../src/index.js';
+import { createTidier, tidy, tidyAst, type TidyOptions } from '../../src/index.js';
 
 const makeAstRule = (
     id: string,

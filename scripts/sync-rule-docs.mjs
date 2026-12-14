@@ -1,11 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { format } from 'oxfmt';
 import { createServer } from 'vite';
 
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OXFMTRC_PATH = path.join(ROOT_DIR, '.oxfmtrc.json');
+const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 
 const TABLE_START_MARKER = '<!-- rules-table:start -->';
 const TABLE_END_MARKER = '<!-- rules-table:end -->';
@@ -33,8 +31,7 @@ const DOC_LOCALES = [
     },
 ];
 
-const loadOxfmtOptions = async () => {
-    const raw = JSON.parse(await fs.readFile(OXFMTRC_PATH, 'utf8'));
+const extractOxfmtOptions = raw => {
     const {
         $schema: _schema,
         associations: _associations,
@@ -45,7 +42,7 @@ const loadOxfmtOptions = async () => {
     return options;
 };
 
-const loadSourceRules = async () => {
+const loadProjectContext = async () => {
     const server = await createServer({
         root: ROOT_DIR,
         server: { middlewareMode: true },
@@ -55,11 +52,16 @@ const loadSourceRules = async () => {
     });
 
     try {
-        const [{ rules }, { DEFAULT_CATEGORIES }] = await Promise.all([
+        const [{ rules }, { DEFAULT_CATEGORIES }, { default: oxfmtConfig }] = await Promise.all([
             server.ssrLoadModule('/src/rules/index.ts'),
             server.ssrLoadModule('/src/core/config.ts'),
+            server.ssrLoadModule('/oxfmt.config.ts'),
         ]);
-        return { rules, defaultCategories: DEFAULT_CATEGORIES };
+        return {
+            rules,
+            defaultCategories: DEFAULT_CATEGORIES,
+            oxfmtOptions: extractOxfmtOptions(oxfmtConfig),
+        };
     } finally {
         await server.close();
     }
@@ -94,7 +96,7 @@ const replaceFrontmatter = (content, frontmatter) => {
     return `${frontmatter}\n\n${body}`;
 };
 
-const escapeRegex = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+const escapeRegex = text => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 const extractSummary = (content, summaryHeading, relPath) => {
     const normalized = content.replaceAll('\r\n', '\n');
@@ -106,7 +108,7 @@ const extractSummary = (content, summaryHeading, relPath) => {
     return match[1].trim().replaceAll('|', String.raw`\|`);
 };
 
-const sortRules = (rules) =>
+const sortRules = rules =>
     [...rules].sort((a, b) => {
         const byCat = CATEGORY_ORDER[a.meta.category] - CATEGORY_ORDER[b.meta.category];
         if (byCat !== 0) {
@@ -126,7 +128,7 @@ const buildRulesTable = (entries, localeConfig) => {
         ];
     });
 
-    const formatRow = (cols) => `| ${cols.join(' | ')} |`;
+    const formatRow = cols => `| ${cols.join(' | ')} |`;
     const separator = header.map(() => '---');
     return [formatRow(header), formatRow(separator), ...rows.map(formatRow)].join('\n');
 };
@@ -171,7 +173,7 @@ const syncFile = async (filePath, nextContent, oxfmtOptions, isCheck, staleFiles
 };
 
 /** 递归收集指定语言规则目录下除 README 外的全部规则文档相对路径（`<category>/<name>.md`）。 */
-const collectRuleDocPaths = async (rulesDir) => {
+const collectRuleDocPaths = async rulesDir => {
     const docPaths = [];
     for (const dirEntry of await fs.readdir(rulesDir, { withFileTypes: true })) {
         if (!dirEntry.isDirectory()) {
@@ -223,14 +225,14 @@ const syncLocaleDocs = async (
     // 孤儿文档检测：注册表中不存在的规则留下的文档不应被长期遗漏。
     const expectedDocPaths = new Set(sortedRules.map(({ meta }) => `${meta.id}.md`));
     const orphanDocs = (await collectRuleDocPaths(localeConfig.rulesDir)).filter(
-        (docPath) => !expectedDocPaths.has(docPath),
+        docPath => !expectedDocPaths.has(docPath),
     );
     if (orphanDocs.length > 0) {
         const rulesRelDir = path.relative(ROOT_DIR, localeConfig.rulesDir).replaceAll('\\', '/');
         const message = `Orphan ${localeConfig.code} rule docs without a registered rule: ${orphanDocs.join(', ')}`;
         if (isCheck) {
             console.error(message);
-            staleFiles.push(...orphanDocs.map((docPath) => `${rulesRelDir}/${docPath}`));
+            staleFiles.push(...orphanDocs.map(docPath => `${rulesRelDir}/${docPath}`));
         } else {
             console.warn(`[warn] ${message}`);
         }
@@ -245,10 +247,7 @@ const syncLocaleDocs = async (
 
 const main = async () => {
     const isCheck = process.argv.includes('--check');
-    const [{ rules, defaultCategories }, oxfmtOptions] = await Promise.all([
-        loadSourceRules(),
-        loadOxfmtOptions(),
-    ]);
+    const { rules, defaultCategories, oxfmtOptions } = await loadProjectContext();
     const sortedRules = sortRules(rules);
     const staleFiles = [];
 

@@ -1,7 +1,7 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstText } from '../../utils/ast.js';
 import {
+    type AstText,
     isAsciiWhitespaceOnly,
     isHorizontalWhitespaceOnly,
     isProtectedContentNode,
@@ -14,16 +14,14 @@ import {
     readEnumOption,
     readIntOption,
 } from '../../utils/options.js';
-import type {
-    CompiledTemplateFilter,
-    ParsedTemplateMatcherList,
-    TemplateMatcher,
-} from '../../utils/template.js';
 import {
+    type CompiledTemplateFilter,
     compileTemplateFilter,
     isTemplateAllowed,
     normalizeTemplateTitle,
+    type ParsedTemplateMatcherList,
     readTemplateMatcherList,
+    type TemplateMatcher,
 } from '../../utils/template.js';
 
 export type { TemplateMatcher } from '../../utils/template.js';
@@ -383,9 +381,7 @@ const analyzeParam = (
 };
 
 const isWhitespaceOnlyContainer = (container: Token): boolean =>
-    container.childNodes.every(
-        (child) => child.type === 'text' && isAsciiWhitespaceOnly(child.data),
-    );
+    container.childNodes.every(child => child.type === 'text' && isAsciiWhitespaceOnly(child.data));
 
 const replaceWhitespaceOnlyContainer = (container: Token, nextText: string): boolean => {
     if (container.toString() === nextText) {
@@ -629,9 +625,7 @@ const formatCustomParam = (
     const trailingSiblings = valContainer.childNodes.slice(currentSepIndex + 1);
     const rightIsEmpty =
         isAsciiWhitespaceOnly(rightText) &&
-        trailingSiblings.every(
-            (child) => child.type === 'text' && isAsciiWhitespaceOnly(child.data),
-        );
+        trailingSiblings.every(child => child.type === 'text' && isAsciiWhitespaceOnly(child.data));
 
     let nextRight: string;
     if (rightIsEmpty) {
@@ -763,7 +757,7 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
 
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root) {
                 if (isProtectedContentNode(token)) {
                     return false;

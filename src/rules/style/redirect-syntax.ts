@@ -8,9 +8,7 @@ const CANONICAL_REDIRECT_SYNTAX = '#REDIRECT ';
 
 /** 判断当前站点配置是否支持标准英文 `#redirect`（大小写不敏感）重定向魔术字。 */
 const supportsCanonicalRedirect = (config: Config): boolean =>
-    config.redirection.some(
-        (keyword) => keyword.toLowerCase() === CANONICAL_REDIRECT_KEYWORD_LOWER,
-    );
+    config.redirection.some(keyword => keyword.toLowerCase() === CANONICAL_REDIRECT_KEYWORD_LOWER);
 
 /**
  * 规范化 MediaWiki 重定向语法前缀为标准的 `#REDIRECT `（全大写、无冒号、与目标链接间保留单个空格）。

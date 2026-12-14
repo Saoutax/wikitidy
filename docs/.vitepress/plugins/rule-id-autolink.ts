@@ -15,8 +15,8 @@ const HTML_LINK_CLOSE_RE = /^<\/a\s*>$/iu;
  */
 export const createRuleIdAutolinkPlugin =
     (knownRuleIds: ReadonlySet<string>): ((md: MarkdownRenderer) => void) =>
-    (md) => {
-        md.core.ruler.push('wikitidy-rule-id-autolink', (state) => {
+    md => {
+        md.core.ruler.push('wikitidy-rule-id-autolink', state => {
             const locale = extractLocaleFromEnv(state.env);
             const localePrefix = getLocalePrefix(locale);
             const currentRuleId = extractRuleIdFromEnv(state.env);

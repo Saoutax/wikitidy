@@ -64,14 +64,14 @@ export const buildDiffRows = (input: string, output: string): readonly DiffRow[]
                             removedRows.push({
                                 kind: 'del',
                                 parts: chars
-                                    .filter((char) => !char.added)
-                                    .map((char) => ({ text: char.value, mark: char.removed })),
+                                    .filter(char => !char.added)
+                                    .map(char => ({ text: char.value, mark: char.removed })),
                             });
                             addedRows.push({
                                 kind: 'add',
                                 parts: chars
-                                    .filter((char) => !char.removed)
-                                    .map((char) => ({ text: char.value, mark: char.added })),
+                                    .filter(char => !char.removed)
+                                    .map(char => ({ text: char.value, mark: char.added })),
                             });
                             continue;
                         }

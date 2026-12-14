@@ -71,8 +71,8 @@ const resolveConverterFlags = (converter: ConverterToken): Set<string> => {
     const unknown = flagNodes.getUnknownFlags();
     const flags = new Set([
         ...flagNodes.childNodes
-            .map((node) => node.text().trim())
-            .filter((flag) => DEFINED_CONVERTER_FLAGS.has(flag)),
+            .map(node => node.text().trim())
+            .filter(flag => DEFINED_CONVERTER_FLAGS.has(flag)),
         ...unknown,
     ]);
 
@@ -190,7 +190,7 @@ export const prepareBrowserParser = (
     });
     addMethods(Object.getPrototypeOf(template) as object, {
         getAllArgs(this: TranscludeToken): ParameterToken[] {
-            const index = this.childNodes.findIndex((child) => child.type === 'parameter');
+            const index = this.childNodes.findIndex(child => child.type === 'parameter');
             return index < 0 ? [] : (this.childNodes.slice(index) as ParameterToken[]);
         },
     });

@@ -1,12 +1,12 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import { nodeEndsWithNewline, replaceChildrenInPlace } from '../../utils/ast.js';
-import type { LineItem } from '../../utils/top-level-lines.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
     hasIncludeControlTag,
     isPreformattedLine,
+    type LineItem,
     pruneLogicalLines,
     serializeLogicalLines,
     splitTopLevelLines,
@@ -44,7 +44,7 @@ const extractCategoryKeyAndSortKey = (
     const target = token.firstChild;
     if (
         target.childNodes.length === 0 ||
-        !target.childNodes.every((child) => child.type === 'text')
+        !target.childNodes.every(child => child.type === 'text')
     ) {
         return undefined;
     }
@@ -58,7 +58,7 @@ const extractCategoryKeyAndSortKey = (
     let sortKey: SortKeyInfo;
     if (sortNode === undefined || sortNode.childNodes.length === 0) {
         sortKey = { kind: 'empty', value: '' };
-    } else if (sortNode.childNodes.every((child) => child.type === 'text')) {
+    } else if (sortNode.childNodes.every(child => child.type === 'text')) {
         // 利用 `CategoryToken.sortkey` 做 HTML 实体解码，且保留空格（如 `| ` 置顶排序）不做 trim。
         const decoded = token.sortkey ?? '';
         sortKey =
@@ -170,13 +170,13 @@ export const duplicateCategory = defineRule({
     run({ root }): boolean {
         if (
             root.type !== 'root' ||
-            !root.childNodes.some((child) => child.type === 'category') ||
+            !root.childNodes.some(child => child.type === 'category') ||
             hasIncludeControlTag(root)
         ) {
             return false;
         }
 
-        const lines = splitTopLevelLines<'category'>(root, (token) =>
+        const lines = splitTopLevelLines<'category'>(root, token =>
             token.is('category') ? 'category' : 'other',
         );
 
@@ -223,7 +223,7 @@ export const duplicateCategory = defineRule({
             root.lastChild !== undefined && nodeEndsWithNewline(root.lastChild);
         const { keptLines, removedTrailingLine } = pruneLogicalLines(
             lines,
-            (item) => item.kind === 'category' && tokensToRemove.has(item.token),
+            item => item.kind === 'category' && tokensToRemove.has(item.token),
         );
 
         // 仅当文档最末尾确实有纯分类行被移除时，收口因此新露出的末尾孤立空行。

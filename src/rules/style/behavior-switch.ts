@@ -1,5 +1,4 @@
-import Parser from 'wikiparser-node';
-import type { Config } from 'wikiparser-node';
+import Parser, { type Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
@@ -67,7 +66,7 @@ const pickInsensitiveTarget = (
     if (aliases.length === 0) {
         return undefined;
     }
-    const exact = aliases.find((alias) => alias.toLowerCase() === canonical);
+    const exact = aliases.find(alias => alias.toLowerCase() === canonical);
     if (exact !== undefined) {
         return `__${exact.toUpperCase()}__`;
     }
@@ -85,15 +84,15 @@ const pickSensitiveTarget = (canonical: string, aliases: readonly string[]): str
     if (aliases.length === 0) {
         return undefined;
     }
-    const exactMatches = aliases.filter((alias) => alias.toLowerCase() === canonical);
+    const exactMatches = aliases.filter(alias => alias.toLowerCase() === canonical);
     if (exactMatches.length > 0) {
-        const upperExact = exactMatches.find((alias) => alias === alias.toUpperCase());
+        const upperExact = exactMatches.find(alias => alias === alias.toUpperCase());
         const [chosen] =
             upperExact !== undefined ? [upperExact] : [...exactMatches].sort(compareAliases);
         return chosen === undefined ? undefined : `__${chosen}__`;
     }
 
-    const upperAliases = aliases.filter((alias) => alias === alias.toUpperCase());
+    const upperAliases = aliases.filter(alias => alias === alias.toUpperCase());
     const candidates = upperAliases.length > 0 ? upperAliases : aliases;
     const [chosen] = [...candidates].sort(compareAliases);
     return chosen === undefined ? undefined : `__${chosen}__`;
@@ -249,7 +248,7 @@ export const behaviorSwitch = defineRule({
         let lookup: TargetLookup | undefined;
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (
                 token !== root &&
                 (isProtectedContentNode(token) || SKIPPED_CONTAINER_TYPES.has(token.type))

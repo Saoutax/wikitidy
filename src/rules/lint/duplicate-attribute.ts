@@ -21,6 +21,6 @@ export const duplicateAttribute = defineRule({
         defaultEnabled: true,
     },
     fix({ errors }): TextPatch[] {
-        return collectLintFixes(errors, (error) => error.rule === 'no-duplicate');
+        return collectLintFixes(errors, error => error.rule === 'no-duplicate');
     },
 });

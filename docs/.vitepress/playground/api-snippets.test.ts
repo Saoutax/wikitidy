@@ -1,7 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { tidy } from '../../../src/index.js';
-import type { TidyOptions } from '../../../src/index.js';
+import { tidy, type TidyOptions } from '../../../src/index.js';
 import { loadRuleDocs } from '../shared/rule-docs.js';
 import { getPlaygroundSnippets } from './api-snippets.js';
 import { getDefaultRuleIds, getPlaygroundOptions } from './rules.js';

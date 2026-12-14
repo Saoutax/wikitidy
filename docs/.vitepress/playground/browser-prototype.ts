@@ -15,9 +15,8 @@ export const getBrowserGetter = <T extends object, Value>(
     sample: T,
     key: string,
 ): ((this: T) => Value) => {
-    const descriptor = Object.getOwnPropertyDescriptor(findPrototype(sample, key), key) as
-        | { readonly get?: (this: T) => Value }
-        | undefined;
+    const descriptor: { readonly get?: (this: T) => Value } | undefined =
+        Object.getOwnPropertyDescriptor(findPrototype(sample, key), key);
     const getter = descriptor?.get;
     if (!getter) {
         throw new Error(`Browser parser getter unavailable: ${key}`);

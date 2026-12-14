@@ -1,5 +1,9 @@
-import type { ConfigurableRuleId, EditableOptions, OptionField } from './option-fields.js';
-import { optionFields } from './option-fields.js';
+import {
+    type ConfigurableRuleId,
+    type EditableOptions,
+    type OptionField,
+    optionFields,
+} from './option-fields.js';
 
 export interface StringRow {
     readonly key: number;
@@ -83,7 +87,7 @@ export const createOptionDraft = (
                     name,
                     definition,
                     kind: 'matchers',
-                    rows: ((value ?? []) as ReadonlyArray<string | RegExp>).map((matcher) =>
+                    rows: ((value ?? []) as ReadonlyArray<string | RegExp>).map(matcher =>
                         typeof matcher === 'string'
                             ? { ...stringRow(matcher), kind: 'name', flags: '' }
                             : { ...stringRow(matcher.source), kind: 'regex', flags: matcher.flags },
@@ -120,8 +124,8 @@ const readStrings = (field: Extract<FieldDraft, { kind: 'strings' }>): FieldResu
     if (field.definition.separator) {
         return values.every(isSeparator) ? { value: values } : { error: 'separator' };
     }
-    const prefixes = values.map((value) => value.trim());
-    return prefixes.every((value) => value && !value.includes(':'))
+    const prefixes = values.map(value => value.trim());
+    return prefixes.every(value => value && !value.includes(':'))
         ? { value: prefixes }
         : { error: 'prefix' };
 };
@@ -184,9 +188,8 @@ const readField = (field: FieldDraft): FieldResult => {
             return readSeparatorMap(field.rows);
         case 'choice':
             return {
-                value: field.definition.choices.find(
-                    (option) => String(option.value) === field.value,
-                )?.value,
+                value: field.definition.choices.find(option => String(option.value) === field.value)
+                    ?.value,
             };
         case 'integer': {
             const { value, definition } = field;

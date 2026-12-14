@@ -1,7 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
-import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import { type AstChild, isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-space';
@@ -98,7 +97,7 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
         const spacing = (parsedOptions as HeadingSpaceSpacing | undefined) ?? parseOptions(options);
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }
@@ -106,7 +105,7 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
                 const title = token.firstChild;
                 // 标题只有空白和注释时，增删空格都可能改变标题层级。
                 if (
-                    title.childNodes.some((c) =>
+                    title.childNodes.some(c =>
                         c.type === 'text' ? c.data.trim() !== '' : c.type !== 'comment',
                     ) &&
                     normalizeTitleSpacing(title, spacing)

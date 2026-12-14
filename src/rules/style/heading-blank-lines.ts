@@ -1,7 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstChild } from '../../utils/ast.js';
-import { countTrailingNewlines, isAsciiWhitespaceOnly } from '../../utils/ast.js';
+import { type AstChild, countTrailingNewlines, isAsciiWhitespaceOnly } from '../../utils/ast.js';
 import { readBlankLineCountOption, readBooleanOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-blank-lines';

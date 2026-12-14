@@ -19,7 +19,7 @@ const pkg = JSON.parse(
 
 const enRuleDocs = loadRuleDocs('en');
 const zhRuleDocs = loadRuleDocs('zh');
-const knownRuleIds = new Set([...enRuleDocs, ...zhRuleDocs].map((entry) => entry.meta.id));
+const knownRuleIds = new Set([...enRuleDocs, ...zhRuleDocs].map(entry => entry.meta.id));
 
 const REPO_URL = 'https://github.com/Saoutax/wikitidy';
 const NPM_URL = 'https://www.npmjs.com/package/wikitidy';
@@ -42,7 +42,7 @@ export default defineConfig({
     },
 
     markdown: {
-        config: (md) => {
+        config: md => {
             md.use(wikitextVPrePlugin);
             md.use(createRuleIdAutolinkPlugin(knownRuleIds));
             md.use(ruleMetaInjectPlugin);

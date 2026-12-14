@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useData, useRoute } from 'vitepress';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { data as previewMap, type LinkPreviewItem } from '../../data/link-preview.data.js';
+import { type LinkPreviewItem, data as previewMap } from '../../data/link-preview.data.js';
 import RuleBadge from './RuleBadge.vue';
 
 const SHOW_DELAY_MS = 300;

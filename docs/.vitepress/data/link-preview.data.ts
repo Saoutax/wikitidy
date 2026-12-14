@@ -128,7 +128,7 @@ const extractPlainText = (token: MarkdownToken | undefined): string => {
     }
     const safeChildren = sanitizeInlineChildren(token.children);
     return safeChildren
-        .map((child) => {
+        .map(child => {
             if (child.type === 'text' || child.type === 'code_inline') {
                 return child.content;
             }
@@ -270,7 +270,7 @@ export default defineLoader({
                 }
             }
 
-            const h1 = headings.find((heading) => heading.level === 1);
+            const h1 = headings.find(heading => heading.level === 1);
             const pageTitleHtml = h1?.titleHtml ?? frontmatter.title ?? route;
             const pagePlainTitle = h1?.plainText ?? frontmatter.title ?? route;
 
@@ -278,14 +278,13 @@ export default defineLoader({
             let pageSummaryHtml = '';
             if (ruleMeta) {
                 const descHeadingIdx = headings.findIndex(
-                    (heading) =>
-                        heading.level === 2 && RULE_SUMMARY_HEADINGS.has(heading.plainText),
+                    heading => heading.level === 2 && RULE_SUMMARY_HEADINGS.has(heading.plainText),
                 );
                 if (descHeadingIdx !== -1) {
                     const start = headings[descHeadingIdx].index + 3;
                     const nextHeading = headings
                         .slice(descHeadingIdx + 1)
-                        .find((heading) => heading.level <= 2);
+                        .find(heading => heading.level <= 2);
                     const end = nextHeading ? nextHeading.index : tokens.length;
                     pageSummaryHtml = extractFirstSummaryHtml(tokens, start, end, md, env);
                 }
@@ -309,7 +308,7 @@ export default defineLoader({
                 }
                 const nextBoundary = headings
                     .slice(idx + 1)
-                    .find((candidate) => candidate.level <= heading.level);
+                    .find(candidate => candidate.level <= heading.level);
                 const sectionEnd = nextBoundary ? nextBoundary.index : tokens.length;
                 const sectionSummary = extractFirstSummaryHtml(
                     tokens,

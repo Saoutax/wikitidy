@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, useId, watch } from 'vue';
-import type { DraftError } from '../../playground/option-draft.js';
 import {
     createOptionDraft,
+    type DraftError,
     optionSignature,
     readOptionDraft,
 } from '../../playground/option-draft.js';
@@ -102,7 +102,7 @@ const removeRow = async (
     key: number,
     focusId: string,
 ): Promise<void> => {
-    const index = rows.findIndex((row) => row.key === key);
+    const index = rows.findIndex(row => row.key === key);
     rows.splice(index, 1);
     await focusAfterRender(focusId);
 };

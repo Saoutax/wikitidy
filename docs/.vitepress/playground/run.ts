@@ -1,5 +1,4 @@
-import { tidy } from '../../../src/index.js';
-import type { TidyResult } from '../../../src/index.js';
+import { tidy, type TidyResult } from '../../../src/index.js';
 import type { DiffRow } from './diff.js';
 import type { PlaygroundRuleOptions } from './option-fields.js';
 import { getPlaygroundOptions } from './rules.js';

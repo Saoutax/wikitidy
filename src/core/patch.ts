@@ -92,7 +92,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         }
 
         if (start === end) {
-            const idx = lowerBound(nonEmpty, (span) => span.end > start);
+            const idx = lowerBound(nonEmpty, span => span.end > start);
             const hit = nonEmpty[idx];
             if (hit !== undefined && hit.start <= start) {
                 warnings.push(
@@ -110,7 +110,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
                     zeroPoints.push(entry);
                 } else {
                     zeroPoints.splice(
-                        lowerBound(zeroPoints, (point) => point.offset >= start),
+                        lowerBound(zeroPoints, point => point.offset >= start),
                         0,
                         entry,
                     );
@@ -125,7 +125,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         const spanInsertIdx =
             lastSpan === undefined || lastSpan.end <= start
                 ? nonEmpty.length
-                : lowerBound(nonEmpty, (span) => span.end > start);
+                : lowerBound(nonEmpty, span => span.end > start);
 
         for (let i = spanInsertIdx; i < nonEmpty.length; i++) {
             const other = nonEmpty[i];
@@ -138,7 +138,7 @@ export const selectPatches = (patches: readonly RulePatch[], source: string): Pa
         }
 
         if (zeroPoints.length > 0) {
-            const ptStartIdx = lowerBound(zeroPoints, (point) => point.offset >= start);
+            const ptStartIdx = lowerBound(zeroPoints, point => point.offset >= start);
             for (let j = ptStartIdx; j < zeroPoints.length; j++) {
                 const pt = zeroPoints[j];
                 if (pt === undefined || pt.offset >= end) {

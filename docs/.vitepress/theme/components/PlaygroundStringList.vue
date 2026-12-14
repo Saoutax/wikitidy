@@ -23,11 +23,11 @@ const add = async (): Promise<void> => {
 
 const update = (key: number, event: Event): void => {
     const { value } = event.target as HTMLInputElement;
-    rows.value = rows.value.map((row) => (row.key === key ? { key, value } : row));
+    rows.value = rows.value.map(row => (row.key === key ? { key, value } : row));
 };
 
 const remove = (key: number): void => {
-    rows.value = rows.value.filter((row) => row.key !== key);
+    rows.value = rows.value.filter(row => row.key !== key);
     addButton.value?.focus();
 };
 </script>

@@ -2,7 +2,7 @@
 import { useData, withBase } from 'vitepress';
 import { computed } from 'vue';
 import { data as ruleStats } from '../../data/rule-stats.data.js';
-import { getLocalePrefix, type DocLocale, type RuleCategory } from '../../shared/rule-meta.js';
+import { type DocLocale, getLocalePrefix, type RuleCategory } from '../../shared/rule-meta.js';
 
 interface CategoryCard {
     readonly id: RuleCategory;

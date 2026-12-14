@@ -23,13 +23,9 @@ describe('试用页规则选项草稿', () => {
             { minParams: 2, include: [/Tpl$/i], customSeparators: ['::'] },
             () => ++key,
         );
-        const minimum = draft.find(
-            (field) => field.kind === 'integer' && field.name === 'minParams',
-        );
-        const include = draft.find(
-            (field) => field.kind === 'matchers' && field.name === 'include',
-        );
-        const separators = draft.find((field) => field.kind === 'strings');
+        const minimum = draft.find(field => field.kind === 'integer' && field.name === 'minParams');
+        const include = draft.find(field => field.kind === 'matchers' && field.name === 'include');
+        const separators = draft.find(field => field.kind === 'strings');
         const matcher = include?.kind === 'matchers' ? include.rows[0] : undefined;
         const separator = separators?.rows[0];
         if (minimum?.kind !== 'integer' || !matcher || !separator) {

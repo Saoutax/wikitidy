@@ -1,7 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import type { AstText } from '../../utils/ast.js';
-import { countTrailingNewlines } from '../../utils/ast.js';
+import { type AstText, countTrailingNewlines } from '../../utils/ast.js';
 import { readIntOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/max-blank-lines';

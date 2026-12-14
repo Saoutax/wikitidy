@@ -172,6 +172,9 @@ importers:
 
   .:
     devDependencies:
+      '@saoutax/config':
+        specifier: ^0.1.0
+        version: 0.1.0(oxfmt@0.81.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -1056,6 +1059,24 @@ packages:
     resolution: {integrity: sha512-ejNOwS5znjb+RDwxFUs5TEbegNKJKdjOIshIdfkrOwCFnbkANohWViT/7b3FNNimvaW13eevzrzFZrmBJ2IPIg==}
     cpu: [x64]
     os: [win32]
+
+  '@saoutax/config@0.1.0':
+    resolution: {integrity: sha512-5uQdUysk7mtT4Wqa+npe5sCoH3mLI6ZDqQT0gPT7grfSyXzGEJHrLXbLA+eaoeCCvyOIT/eoegfikVHgDOUUBA==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      oxfmt: '>=0.82.0'
+      oxlint: ^1.97.0
+      oxlint-tsgolint: '>=7.0.2009'
+      typescript: '>=6.0.0'
+    peerDependenciesMeta:
+      oxfmt:
+        optional: true
+      oxlint:
+        optional: true
+      oxlint-tsgolint:
+        optional: true
+      typescript:
+        optional: true
 
   '@shikijs/core@2.5.0':
     resolution: {integrity: sha512-uu/8RExTKtavlpH7XqnVYBrfBkUc20ngXiX9NSrBhOVZYv/7XQRKUyhtkeflY5QsxC0GbJThCerruZfsUaSldg==}
@@ -2451,6 +2472,13 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.70.0':
     optional: true
+
+  '@saoutax/config@0.1.0(oxfmt@0.81.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)':
+    optionalDependencies:
+      oxfmt: 0.81.0
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint: 7.0.2009
+      typescript: 7.0.2
 
   '@shikijs/core@2.5.0':
     dependencies:

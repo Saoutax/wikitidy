@@ -12,7 +12,7 @@ const RULE_ID = 'hygiene/redundant-link-pipe';
 const DISPLAY_SENSITIVE = /[%|]/u;
 
 const isPlainText = (token: Token): boolean =>
-    token.childNodes.length > 0 && token.childNodes.every((child) => child.type === 'text');
+    token.childNodes.length > 0 && token.childNodes.every(child => child.type === 'text');
 
 const isRedundantPipe = (linkToken: Token, target: Token, text: Token): boolean => {
     if (target.childNodes.length !== 1 || text.childNodes.length !== 1) {
@@ -72,7 +72,7 @@ export const redundantLinkPipe = defineRule({
     run({ root }): boolean {
         let changed = false;
 
-        walkTokens(root, (token) => {
+        walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }

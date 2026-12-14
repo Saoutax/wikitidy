@@ -26,7 +26,7 @@ export const wikilinkInExtlink = defineRule({
     fix({ source, errors }): TextPatch[] {
         return collectLintFixes(
             errors,
-            (error) => error.rule === 'nested-link' && source.startsWith('[[', error.startIndex),
+            error => error.rule === 'nested-link' && source.startsWith('[[', error.startIndex),
         );
     },
 });

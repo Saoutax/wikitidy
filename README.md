@@ -95,7 +95,7 @@ const tidier = createTidier({
 });
 
 const pages = ['==One==', '==Two=='];
-const results = pages.map((text) => tidier.tidy(text));
+const results = pages.map(text => tidier.tidy(text));
 ```
 
 ## Documentation

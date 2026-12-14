@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import Parser from 'wikiparser-node';
-import type { ConfigData } from 'wikiparser-node';
+import Parser, { type ConfigData } from 'wikiparser-node';
 import { tidy, tidyAst } from '../../../src/index.js';
 import { redirectSyntax } from '../../../src/rules/style/redirect-syntax.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
