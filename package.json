@@ -45,11 +45,14 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "prepublishOnly": "pnpm docs:check && pnpm fmt:check && pnpm lint && pnpm test && pnpm build",
+    "release": "bumpp",
     "test": "vitest run"
   },
   "devDependencies": {
     "@saoutax/config": "^0.1.0",
     "@types/node": "^26.6.11",
+    "bumpp": "^12.3.0",
+    "changelogen": "^0.6.2",
     "diff": "^9.0.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.96.0",

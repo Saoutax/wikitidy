@@ -2,56 +2,43 @@ name: Publish
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to retry publishing (e.g. v0.1.0)
+        description: Existing release tag to retry publishing (e.g. v0.3.0)
         required: true
         type: string
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: write
-  pull-requests: write
-  issues: write
+  id-token: write
 
 jobs:
-  release-please:
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-    steps:
-      - uses: googleapis/release-please-action@v5
-        id: release
-        with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-
   publish:
-    needs: release-please
-    if: >-
-      ${{ !cancelled() && (
-        (github.event_name == 'push' && needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-        (github.event_name == 'workflow_dispatch' && inputs.tag != '')
-      ) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
-      id-token: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Verify release tag matches package.json
+        run: |
+          PKG_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
+          if [ "$RELEASE_TAG" != "v$PKG_VERSION" ]; then
+            echo "Tag $RELEASE_TAG does not match package.json version v$PKG_VERSION" >&2
+            exit 1
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -89,10 +76,15 @@ jobs:
         if: github.event_name == 'push'
         run: npm publish --provenance --access public
 
+      - name: Sync GitHub Release
+        run: pnpm exec changelogen gh release "$RELEASE_TAG"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       - name: Pack release tarball
         run: pnpm pack
 
       - name: Upload assets to GitHub Release
-        run: gh release upload "${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}" *.tgz --clobber
+        run: gh release upload "$RELEASE_TAG" *.tgz --clobber
         env:
           GH_TOKEN: ${{ github.token }}
