@@ -10,7 +10,15 @@ export default defineConfig({
     execute(operation) {
         execFileSync(
             'pnpm',
-            ['exec', 'changelogen', '--output', 'CHANGELOG.md', '-r', operation.state.newVersion],
+            [
+                'exec',
+                'changelogen',
+                '--output',
+                'CHANGELOG.md',
+                '--noAuthors',
+                '-r',
+                operation.state.newVersion,
+            ],
             {
                 cwd: operation.options.cwd,
                 stdio: 'inherit',

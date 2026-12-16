@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.4.0
+
+[compare changes](https://github.com/Saoutax/wikitidy/compare/v0.3.0...v0.4.0)
+
+### 🚀 Enhancements
+
+- **rules:** Add lint/closing-void-tag rule ([c096216](https://github.com/Saoutax/wikitidy/commit/c096216))
+- **rules:** Add hygiene/duplicate-template-arg rule ([6fe1aae](https://github.com/Saoutax/wikitidy/commit/6fe1aae))
+- **rules:** Add style/max-blank-lines rule ([2c5aecd](https://github.com/Saoutax/wikitidy/commit/2c5aecd))
+
+### 🩹 Fixes
+
+- **ci:** Resume release uploads after npm publish ([#7](https://github.com/Saoutax/wikitidy/pull/7))
+- **rules:** Preserve formatting boundaries and speed up whitespace cleanup ([fd0bd6c](https://github.com/Saoutax/wikitidy/commit/fd0bd6c))
+- Harden protected boundaries in tidyAst and top-level rules ([50d6773](https://github.com/Saoutax/wikitidy/commit/50d6773))
+
+### 📖 Documentation
+
+- Add an interactive wikitext playground ([#9](https://github.com/Saoutax/wikitidy/pull/9))
+- **playground:** Unify rule labels to English rule names ([3c18181](https://github.com/Saoutax/wikitidy/commit/3c18181))
+- **playground:** Support rule options and API snippet export ([8492032](https://github.com/Saoutax/wikitidy/commit/8492032))
+
+### 🏡 Chore
+
+- Migrate oxlint and oxfmt configs to TypeScript ([807009b](https://github.com/Saoutax/wikitidy/commit/807009b))
+- **release:** Migrate from release-please to bumpp and changelogen ([89285d4](https://github.com/Saoutax/wikitidy/commit/89285d4))
+
 ## [0.3.0](https://github.com/Saoutax/wikitidy/compare/v0.2.1...v0.3.0) (2026-12-10)
 
 
