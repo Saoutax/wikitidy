@@ -11,11 +11,12 @@ supportsTidyAst: false
 
 ## 规则说明
 
-移除 HTML 或扩展标签中空值或与前值相同的重复属性（例如 `<span id="a" id="a">`）。
+移除 HTML 和扩展标签中的冗余属性，以及 wikitext 表格中取值相同的重复属性。
 
 ## 设计动机与安全边界
 
-仅移除空值或与前值完全相同的重复属性；当同名属性存在不同取值时保持原样，避免擅自覆盖属性取值。
+- HTML 和扩展标签：移除取值为空或与另一同名项取值相同的重复属性。
+- wikitext 表格（行、表题、单元格）：同名属性每一项取值都相同时，仅保留最后一项；取值不一致时保留原样。
 
 > [!NOTE]
 > 本规则仅在使用 `tidy()`（或 `tidier.tidy()`）处理纯文本时生效；调用 `tidyAst()` 会跳过本规则并在 `warnings` 中提示。
@@ -52,9 +53,31 @@ tidy('<span id="a" id="a">x</span>', {
 <span  id="a">x</span>
 ```
 
+改写前：
+
+```wikitext
+{|
+|-example example class="x" class="x"
+| 单元格内容
+|}
+```
+
+改写后：
+
+```wikitext
+{|
+|-example example  class="x"
+| 单元格内容
+|}
+```
+
 ### 不会触发的边界情况
 
 ```wikitext
 <span class="a" class="b">x</span>
 <nowiki><span id="a" id="a">x</span></nowiki>
+{|
+|-example example
+| class="x" class="y" | 单元格内容
+|}
 ```

@@ -11,11 +11,12 @@ supportsTidyAst: false
 
 ## Rule Details
 
-Removes duplicate attributes in HTML or extension tags that have an empty value or match an earlier value (for example, `<span id="a" id="a">`).
+Removes redundant attributes in HTML and extension tags, and deduplicates same-name attributes with identical values in wikitext tables.
 
 ## Motivation & Safety
 
-Only duplicate attributes with an empty value or the exact same value as a preceding attribute are removed. When attributes with the same name have different values, they are left untouched to avoid silently overriding an attribute value.
+- HTML and extension tags: removes duplicate attributes with an empty value or a value shared by another occurrence.
+- Wikitext tables (rows, captions, cells): when the same attribute name has the same value everywhere, only the last occurrence is kept. Conflicting values are preserved.
 
 > [!NOTE]
 > This rule only takes effect when processing plain text with `tidy()` (or `tidier.tidy()`); calling `tidyAst()` skips this rule and emits a message in `warnings`.
@@ -52,9 +53,31 @@ After:
 <span  id="a">x</span>
 ```
 
+Before:
+
+```wikitext
+{|
+|-example example class="x" class="x"
+| Cell content
+|}
+```
+
+After:
+
+```wikitext
+{|
+|-example example  class="x"
+| Cell content
+|}
+```
+
 ### Edge Cases (Not Triggered)
 
 ```wikitext
 <span class="a" class="b">x</span>
 <nowiki><span id="a" id="a">x</span></nowiki>
+{|
+|-example example
+| class="x" class="y" | Cell content
+|}
 ```

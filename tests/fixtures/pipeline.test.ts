@@ -134,6 +134,17 @@ describe('three-phase pipeline fixture', () => {
 });
 
 describe('multi-rule interaction and conflict regression', () => {
+    it('拆分表格单元格并修复重复属性时保留表格行文字', () => {
+        const input =
+            '{|\n|-cory cory of sdsu class=x class=x\n| <span id="a" id="a">x</span>\nb || c\n|}';
+        const options = {
+            rules: { 'lint/duplicate-attribute': 'on', 'lint/inline-table-pipe': 'on' },
+        } as const;
+        expect(tidyIdempotently(input, options)).toBe(
+            '{|\n|-cory cory of sdsu  class=x\n| <span  id="a">x</span>\nb\n| c\n|}',
+        );
+    });
+
     it('keeps category sort order and preformatted text after comments', () => {
         const options: TidyOptions = {
             categories: { hygiene: 'on' },
