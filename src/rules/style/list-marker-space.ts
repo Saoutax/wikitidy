@@ -19,7 +19,6 @@ const parseOptions = (options: RuleOptions): boolean =>
     readBooleanOption(options.includeDefinition, 'includeDefinition', RULE_ID, true);
 
 const isEmptyListRange = (range: Token): boolean =>
-    range.childNodes.length === 0 ||
     range.childNodes.every(
         child => child.type === 'text' && isHorizontalWhitespaceOnly(child.data),
     );
