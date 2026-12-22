@@ -22,10 +22,10 @@ export type RuleOptions = Readonly<Record<string, unknown>>;
 /** 规则基础开关取值。 */
 export type RuleSwitch = 'on' | 'off';
 
-/** 单条规则的配置项格式：`"on" | "off" | ["on", options]`。 */
-export type RuleConfig<TOptions extends object = RuleOptions> =
-    | RuleSwitch
-    | readonly ['on', TOptions];
+/** 单条规则的配置项格式：有选项规则支持 `"on" | "off" | ["on", options]`，无选项规则（`never`）仅允许 `"on" | "off"`。 */
+export type RuleConfig<TOptions extends object = RuleOptions> = [TOptions] extends [never]
+    ? RuleSwitch
+    : RuleSwitch | readonly ['on', TOptions];
 
 /** 按规则 ID 映射的配置覆盖表。 */
 export type RulesConfig<TRules extends Record<string, object> = Record<string, RuleOptions>> = {

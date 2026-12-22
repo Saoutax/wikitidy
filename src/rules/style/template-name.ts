@@ -8,7 +8,7 @@ import {
     readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
-import { getParsedOptions, readBooleanOption, readEnumOption } from '../../utils/options.js';
+import { readBooleanOption, readEnumOption } from '../../utils/options.js';
 import {
     type CompiledTemplateFilter,
     compileTemplateFilter,
@@ -449,9 +449,8 @@ export const templateName = defineRule<TemplateNameOptions>()({
         order: 0,
         defaultEnabled: false,
     },
-    parseOptions: (options): unknown => parseOptions(options),
-    run({ root, options, parsedOptions }): boolean {
-        const opts = getParsedOptions(parsedOptions, options, parseOptions);
+    parseOptions,
+    run({ root, parsedOptions: opts }): boolean {
         const config = readNodeConfig(root);
         const hasFilters = hasTemplateMatchers(opts.include) || hasTemplateMatchers(opts.exclude);
         let templateFilter: CompiledTemplateFilter | undefined;

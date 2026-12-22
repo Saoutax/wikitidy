@@ -1,4 +1,4 @@
-import type { Config } from 'wikiparser-node';
+import type { Config, HtmlToken } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
@@ -66,8 +66,6 @@ const trimTrailingHorizontalWhitespace = (attrs: Token): void => {
         }
     }
 };
-
-type HtmlToken = Extract<ReturnType<Token['createElement']>, { readonly type: 'html' }>;
 
 /**
  * 将单个非法自闭合 HTML 标签原地展开为成对空标签，保留原属性与原开始标签大小写。

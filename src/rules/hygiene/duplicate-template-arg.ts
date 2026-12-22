@@ -2,7 +2,7 @@ import type { TranscludeToken } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { isProtectedContentNode, readNodeConfig, someToken, walkTokens } from '../../utils/ast.js';
-import { getParsedOptions, readEnumOption } from '../../utils/options.js';
+import { readEnumOption } from '../../utils/options.js';
 import { hasTransclusionModifier } from '../../utils/template.js';
 
 const RULE_ID = 'hygiene/duplicate-template-arg';
@@ -109,8 +109,7 @@ export const duplicateTemplateArg = defineRule<DuplicateTemplateArgOptions>()({
         order: 10,
     },
     parseOptions,
-    run({ root, options, parsedOptions }): boolean {
-        const mode = getParsedOptions(parsedOptions, options, parseOptions);
+    run({ root, parsedOptions: mode }): boolean {
         const templates: TranscludeToken[] = [];
         const [, , , subst] = readNodeConfig(root).parserFunction;
         walkTokens(root, token => {

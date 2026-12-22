@@ -2,6 +2,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import Parser from 'wikiparser-node';
 import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
+import { defineRule } from '../../src/core/define-rule.js';
 import { runAstPhase, runTidy } from '../../src/core/engine.js';
 import { applyPatches, overlapsSortedSpans, selectPatches } from '../../src/core/patch.js';
 import type { AstRule, LintFixRule } from '../../src/core/types.js';
@@ -314,8 +315,63 @@ describe('config resolution', () => {
             'on' | 'off' | readonly ['on', { readonly spacing?: 'always' | 'never' }] | undefined
         >();
         expectTypeOf<Rules['lint/self-closing-end-tag']>().toEqualTypeOf<
-            'on' | 'off' | readonly ['on', Record<string, never>] | undefined
+            'on' | 'off' | undefined
         >();
+    });
+
+    it('propagates parsedOptions types and falls back to parseOptions on direct run()', () => {
+        let received = 0;
+        const customRule = defineRule<{ readonly count?: number }>()({
+            meta: {
+                id: 'style/custom-parsed',
+                category: 'style',
+                safety: 'safe',
+                phase: 'ast-format',
+                defaultEnabled: false,
+            },
+            parseOptions: options => (typeof options.count === 'number' ? options.count : 1),
+            run({ parsedOptions }) {
+                expectTypeOf(parsedOptions).toEqualTypeOf<number>();
+                received = parsedOptions;
+                return false;
+            },
+        });
+
+        const root = Parser.parse('text');
+        customRule.run({ root, options: { count: 3 } });
+        expect(received).toBe(3);
+
+        customRule.run({ root, options: {}, parsedOptions: 7 });
+        expect(received).toBe(7);
+    });
+
+    it('rejects mismatched meta.id prefix and default-enabled unsafe rules at compile time', () => {
+        const badPrefix = defineRule({
+            meta: {
+                // @ts-expect-error id 前缀须与 category 一致
+                id: 'lint/wrong-prefix',
+                category: 'style',
+                safety: 'safe',
+                phase: 'ast-format',
+                defaultEnabled: false,
+            },
+            run: () => false,
+        });
+
+        const badUnsafe = defineRule({
+            // @ts-expect-error unsafe 规则必须 defaultEnabled: false
+            meta: {
+                id: 'style/unsafe-default-on',
+                category: 'style',
+                safety: 'unsafe',
+                phase: 'ast-format',
+                defaultEnabled: true,
+            },
+            run: () => false,
+        });
+
+        expect(badPrefix.meta.id).toBe('lint/wrong-prefix');
+        expect(badUnsafe.meta.safety).toBe('unsafe');
     });
 });
 

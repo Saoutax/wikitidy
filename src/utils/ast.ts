@@ -1,11 +1,10 @@
-import type { AST, Config } from 'wikiparser-node';
+import type { AST, AstNodes, Config, TokenTypes } from 'wikiparser-node';
 import type { Token } from '../core/types.js';
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
-export type AstChild = Token['childNodes'][number];
+export type AstChild = AstNodes;
 
-/** `Token.childNodes` 中的纯文本节点类型（`AstText`）。 */
-export type AstText = Extract<AstChild, { readonly type: 'text' }>;
+export type { AstText } from 'wikiparser-node';
 
 interface ConfigBearer {
     getAttribute(key: 'config'): Config;
@@ -23,7 +22,7 @@ export const INCLUDE_CONTROL_TYPES: ReadonlySet<string> = new Set([
     'include',
     'noinclude',
     'onlyinclude',
-]);
+] satisfies readonly TokenTypes[]);
 
 /** 内部文本与格式不应被通用空白/列表规则改写的受保护或非普通文本容器节点类型。 */
 export const PROTECTED_CONTAINER_TYPES: ReadonlySet<string> = new Set([
@@ -36,7 +35,7 @@ export const PROTECTED_CONTAINER_TYPES: ReadonlySet<string> = new Set([
     'ext-attrs',
     'html-attrs',
     'translate-attr',
-]);
+] satisfies readonly TokenTypes[]);
 
 /**
  * 文档契约承诺不改写其内部内容的受保护扩展标签名（小写）。
@@ -70,7 +69,7 @@ const NON_NEWLINE_TERMINATED_TYPES: ReadonlySet<string> = new Set([
     'quote',
     'list',
     'dd',
-]);
+] satisfies readonly TokenTypes[]);
 
 /** 判断字符串是否仅包含 ASCII 水平空白（空格与制表符）。 */
 export const isHorizontalWhitespaceOnly = (text: string): boolean => /^[ \t]*$/u.test(text);

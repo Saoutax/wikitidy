@@ -1,26 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import type { RuleOptionsOf } from '../../src/core/define-rule.js';
 import type { Rule, RuleOptions, TidyOptions } from '../../src/core/types.js';
 import { tidy } from '../../src/index.js';
 
+type CaseOptions<TOptions> = [TOptions] extends [never]
+    ? { readonly options?: never }
+    : { readonly options?: TOptions };
+
 /** 单条规则的正向（无需修改）测试用例。 */
-export interface ValidCase {
+export type ValidCase<TOptions = RuleOptions> = {
     readonly input: string;
-    readonly options?: RuleOptions;
-}
+} & CaseOptions<TOptions>;
 
 /** 单条规则的反向（期望被修改）测试用例。 */
-export interface InvalidCase {
+export type InvalidCase<TOptions = RuleOptions> = {
     readonly input: string;
     readonly output: string;
-    readonly options?: RuleOptions;
     /** 期望的 `warnings`（默认为空数组：规则补丁不应被引擎过滤）。 */
     readonly expectedWarnings?: readonly string[];
-}
+} & CaseOptions<TOptions>;
 
 /** 单条规则的完整测试集。 */
-export interface RuleCases {
-    readonly valid?: ReadonlyArray<string | ValidCase>;
-    readonly invalid?: readonly InvalidCase[];
+export interface RuleCases<TOptions = RuleOptions> {
+    readonly valid?: ReadonlyArray<string | ValidCase<TOptions>>;
+    readonly invalid?: ReadonlyArray<InvalidCase<TOptions>>;
 }
 
 /** 仅启用当前被测规则，屏蔽分类与安全性默认过滤策略。 */
@@ -41,12 +44,15 @@ const optionsFor = (rule: Rule, ruleOptions?: RuleOptions): TidyOptions => ({
  *   `warnings` 与 `expectedWarnings`（默认空）一致；
  * - 所有 `invalid` 产出必须满足二次执行幂等性。
  */
-export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
+export const runRuleTests = <TRule extends Rule>(
+    rule: TRule,
+    cases: RuleCases<RuleOptionsOf<TRule>>,
+): void => {
     describe(rule.meta.id, () => {
         for (const raw of cases.valid ?? []) {
-            const testCase: ValidCase = typeof raw === 'string' ? { input: raw } : raw;
+            const testCase = typeof raw === 'string' ? { input: raw } : raw;
             it(`valid: ${JSON.stringify(testCase.input)}`, () => {
-                const config = optionsFor(rule, testCase.options);
+                const config = optionsFor(rule, testCase.options as RuleOptions | undefined);
                 const result = tidy(testCase.input, config);
                 expect(result.code).toBe(testCase.input);
                 expect(result.changed).toBe(false);
@@ -64,7 +70,7 @@ export const runRuleTests = (rule: Rule, cases: RuleCases): void => {
         for (const invalidCase of cases.invalid ?? []) {
             const { input, output, options, expectedWarnings = [] } = invalidCase;
             it(`invalid: ${JSON.stringify(input)} -> ${JSON.stringify(output)}`, () => {
-                const config = optionsFor(rule, options);
+                const config = optionsFor(rule, options as RuleOptions | undefined);
                 const first = tidy(input, config);
                 expect(first.code).toBe(output);
                 expect(first.changed).toBe(true);

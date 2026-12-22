@@ -10,6 +10,8 @@ import type {
     TidyOptions,
 } from './types.js';
 
+const RULE_CATEGORIES: readonly RuleCategory[] = ['style', 'lint', 'hygiene'];
+
 /** 零配置默认策略：仅启用纯格式化（`style`）分类。 */
 export const DEFAULT_CATEGORIES: Readonly<Record<RuleCategory, RuleSwitch>> = {
     style: 'on',
@@ -76,7 +78,7 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
             );
         }
         const unknownCategoryKeys = Object.keys(categoriesInput).filter(
-            key => key !== 'style' && key !== 'lint' && key !== 'hygiene',
+            key => !Object.hasOwn(DEFAULT_CATEGORIES, key),
         );
         if (unknownCategoryKeys.length > 0) {
             throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
@@ -84,7 +86,7 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
     }
     const categories = { ...DEFAULT_CATEGORIES };
     if (categoriesInput !== undefined) {
-        for (const category of Object.keys(DEFAULT_CATEGORIES) as RuleCategory[]) {
+        for (const category of RULE_CATEGORIES) {
             if (Object.hasOwn(categoriesInput, category)) {
                 categories[category] = readCategorySwitch(category, categoriesInput[category]);
             }

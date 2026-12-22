@@ -1,7 +1,7 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { type AstChild, isProtectedContentNode, walkTokens } from '../../utils/ast.js';
-import { getParsedOptions, readEnumOption } from '../../utils/options.js';
+import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-space';
 const SPACING_VALUES = ['always', 'never'] as const;
@@ -93,8 +93,7 @@ export const headingSpace = defineRule<HeadingSpaceOptions>()({
         defaultEnabled: true,
     },
     parseOptions,
-    run({ root, options, parsedOptions }): boolean {
-        const spacing = getParsedOptions(parsedOptions, options, parseOptions);
+    run({ root, parsedOptions: spacing }): boolean {
         let changed = false;
 
         walkTokens(root, token => {

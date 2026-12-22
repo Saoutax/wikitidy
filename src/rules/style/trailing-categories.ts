@@ -6,7 +6,7 @@ import {
     nodeEndsWithNewline,
     replaceChildrenInPlace,
 } from '../../utils/ast.js';
-import { getParsedOptions, readBlankLineCountOption, readEnumOption } from '../../utils/options.js';
+import { readBlankLineCountOption, readEnumOption } from '../../utils/options.js';
 import {
     compactParts,
     findProtectedPrefixEnd,
@@ -160,9 +160,8 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         order: -10,
         defaultEnabled: false,
     },
-    parseOptions: (options): unknown => parseOptions(options),
-    run({ root, options, parsedOptions, trailingMetadataNodes }): boolean {
-        const opts = getParsedOptions(parsedOptions, options, parseOptions);
+    parseOptions,
+    run({ root, parsedOptions: opts, trailingMetadataNodes }): boolean {
         if (
             root.type !== 'root' ||
             !root.childNodes.some(

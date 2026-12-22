@@ -1,3 +1,4 @@
+import type { FileToken, ImageParameterToken, TokenTypes } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
@@ -8,12 +9,6 @@ import {
 } from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/duplicate-image-option';
-
-/** 包含图片选项列表的节点类型（`file`、`gallery-image`、`imagemap-image` 均继承自 `FileToken`）。 */
-type ImageToken = Token['images'][number];
-
-/** 单个图片选项参数节点类型（`ImageParameterToken`）。 */
-type ImageParameter = ReturnType<ImageToken['getAllArgs']>[number];
 
 /** 非内置选项或解析失败的参数名，永不参与去重。 */
 const SKIPPED_PARAM_NAMES: ReadonlySet<string> = new Set(['caption', 'invalid']);
@@ -31,18 +26,16 @@ const CONFLICT_GROUPS: ReadonlyArray<ReadonlySet<string>> = [
 
 /** 位于重复选项之间时可能展开为覆盖性选项的动态节点类型。 */
 const DYNAMIC_NODE_TYPES: ReadonlySet<string> = new Set([
-    'template',
-    'magic-word',
-    'arg',
+    ...(['template', 'magic-word', 'arg'] satisfies readonly TokenTypes[]),
     ...INCLUDE_CONTROL_TYPES,
 ]);
 
 interface ParamOccurrence {
     readonly index: number;
-    readonly token: ImageParameter;
+    readonly token: ImageParameterToken;
 }
 
-const isImageToken = (token: Token): token is ImageToken =>
+const isImageToken = (token: Token): token is FileToken =>
     token.is('file') || token.is('gallery-image') || token.is('imagemap-image');
 
 /** 判断节点子树中是否包含模板、魔术字、参数或嵌入控制标签。 */
@@ -54,7 +47,7 @@ const hasDynamicDescendant = (token: Token): boolean =>
  *
  * 若某互斥组在参数列表中出现超过 1 种不同参数名，则将该组全部参数名标记为冲突并整组跳过。
  */
-const collectConflictedNames = (args: readonly ImageParameter[]): Set<string> => {
+const collectConflictedNames = (args: readonly ImageParameterToken[]): Set<string> => {
     const conflicted = new Set<string>();
     for (const group of CONFLICT_GROUPS) {
         const seen = new Set<string>();
@@ -80,7 +73,7 @@ const collectConflictedNames = (args: readonly ImageParameter[]): Set<string> =>
  *   （如 `200pxpx`），返回 `trim()` 后的精确字面量；
  * - 任一条件不满足时返回 `undefined`，使该参数整组跳过。
  */
-const extractSafeOptionValue = (param: ImageParameter): string | true | undefined => {
+const extractSafeOptionValue = (param: ImageParameterToken): string | true | undefined => {
     const value = param.getValue();
     if (value === true) {
         return param.childNodes.length === 0 ? true : undefined;
@@ -98,7 +91,7 @@ const extractSafeOptionValue = (param: ImageParameter): string | true | undefine
  * 清理单个图片节点（`file`、`gallery-image`、`imagemap-image`）中安全等价的重复选项，
  * 保留首次出现并移除后续重复项。
  */
-const deduplicateImageOptions = (imageToken: ImageToken): boolean => {
+const deduplicateImageOptions = (imageToken: FileToken): boolean => {
     const args = imageToken.getAllArgs();
     if (args.length < 2) {
         return false;
@@ -126,7 +119,7 @@ const deduplicateImageOptions = (imageToken: ImageToken): boolean => {
     }
 
     let dynamicFlags: boolean[] | undefined;
-    const toRemove: ImageParameter[] = [];
+    const toRemove: ImageParameterToken[] = [];
 
     for (const occurrences of groups.values()) {
         if (occurrences.length < 2) {

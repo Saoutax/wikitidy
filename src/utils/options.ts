@@ -1,5 +1,3 @@
-import type { RuleOptions } from '../core/types.js';
-
 /** 判断值是否为普通键值对象（兼容 `Object.create(null)` 与跨 realm 普通对象）。 */
 export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> => {
     if (typeof value !== 'object' || value === null) {
@@ -94,10 +92,3 @@ export const readBlankLineCountOption = (
     }
     throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${describeOptionValue(value)}`);
 };
-
-/** 读取执行计划为当前规则预解析的选项，直接调用规则时按同一解析器校验。 */
-export const getParsedOptions = <T>(
-    parsedOptions: unknown,
-    options: RuleOptions,
-    parseOptions: (options: RuleOptions) => T,
-): T => (parsedOptions as T | undefined) ?? parseOptions(options);

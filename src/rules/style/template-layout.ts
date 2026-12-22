@@ -1,3 +1,4 @@
+import type { ParameterToken, TokenTypes } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import {
@@ -9,7 +10,6 @@ import {
 } from '../../utils/ast.js';
 import { countCodePoints, getEastAsianDisplayWidth } from '../../utils/display-width.js';
 import {
-    getParsedOptions,
     isPlainObject,
     readBooleanOption,
     readEnumOption,
@@ -117,21 +117,15 @@ interface ResolvedOptions {
     readonly closingNewline: boolean;
 }
 
-interface ParamToken extends Token {
-    readonly anon: boolean;
-    readonly firstChild: Token;
-    readonly lastChild: Token;
-}
-
 type AnalyzedParam =
     | {
           readonly kind: 'ast-equal';
-          readonly param: ParamToken;
+          readonly param: ParameterToken;
           readonly keyWidth: number;
       }
     | {
           readonly kind: 'custom';
-          readonly param: ParamToken;
+          readonly param: ParameterToken;
           readonly sep: string;
           readonly sepNode: AstText;
           readonly sepOffset: number;
@@ -139,7 +133,7 @@ type AnalyzedParam =
       }
     | {
           readonly kind: 'anonymous';
-          readonly param: ParamToken;
+          readonly param: ParameterToken;
       }
     | {
           readonly kind: 'multiline-key';
@@ -165,7 +159,7 @@ const SINGLE_LINE_CONTAINER_TYPES: ReadonlySet<string> = new Set([
     'ext-attrs',
     'table-attrs',
     'translate-attr',
-]);
+] satisfies readonly TokenTypes[]);
 
 const LEADING_WS_OR_NL = /^[ \t\n]+/u;
 const TRAILING_WS_OR_NL = /[ \t\n]+$/u;
@@ -299,7 +293,7 @@ const trimAsciiWsAndNl = (text: string): string =>
  * 同一最小偏移处优先选择更长的分隔符，并要求分隔符左侧修剪空白后非空且不含换行。
  */
 const findCustomSeparator = (
-    param: ParamToken,
+    param: ParameterToken,
     customSeparators: readonly string[],
     widthMode: TemplateKeyWidthMode,
 ): AnalyzedParam => {
@@ -362,7 +356,7 @@ const findCustomSeparator = (
 };
 
 const analyzeParam = (
-    param: ParamToken,
+    param: ParameterToken,
     customSeparators: readonly string[],
     widthMode: TemplateKeyWidthMode,
 ): AnalyzedParam => {
@@ -512,7 +506,7 @@ const setValueLeadingWhitespace = (container: Token, spaceAfterSep: string): boo
 };
 
 const formatAstEqualParam = (
-    param: ParamToken,
+    param: ParameterToken,
     keyWidth: number,
     maxKeyWidth: number,
     expectedTail: string,
@@ -561,7 +555,7 @@ const formatAstEqualParam = (
 };
 
 const formatCustomParam = (
-    param: ParamToken,
+    param: ParameterToken,
     sep: string,
     sepNode: AstText,
     sepOffset: number,
@@ -661,7 +655,7 @@ const formatCustomParam = (
  * 规范化普通匿名参数末尾换行与下一行缩进：
  * 不改写参数本体文本与前导空白，仅替换末尾 `\n[ \t]*$`（或按需追加）。
  */
-const formatAnonymousParam = (param: ParamToken, expectedTail: string): boolean => {
+const formatAnonymousParam = (param: ParameterToken, expectedTail: string): boolean => {
     const valContainer = param.lastChild;
     const last = valContainer.lastChild;
     if (last === undefined) {
@@ -733,9 +727,8 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
         order: 5,
         defaultEnabled: false,
     },
-    parseOptions: (options): unknown => parseOptions(options),
-    run({ root, options, parsedOptions }): boolean {
-        const opts = getParsedOptions(parsedOptions, options, parseOptions);
+    parseOptions,
+    run({ root, parsedOptions: opts }): boolean {
         let filters: NormalizedTemplateFilters | undefined;
 
         let changed = false;

@@ -5,7 +5,7 @@ import {
     PROTECTED_CONTAINER_TYPES,
     walkTokens,
 } from '../../utils/ast.js';
-import { getParsedOptions, readBooleanOption } from '../../utils/options.js';
+import { readBooleanOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/list-marker-space';
 
@@ -108,8 +108,7 @@ export const listMarkerSpace = defineRule<ListMarkerSpaceOptions>()({
         defaultEnabled: true,
     },
     parseOptions,
-    run({ root, options, parsedOptions }): boolean {
-        const includeDefinition = getParsedOptions(parsedOptions, options, parseOptions);
+    run({ root, parsedOptions: includeDefinition }): boolean {
         let changed = false;
 
         walkTokens(root, token => {
