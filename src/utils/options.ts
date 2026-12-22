@@ -1,6 +1,17 @@
-/** 判断值是否为非数组、非 `null` 的普通键值对象。 */
-export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+/** 判断值是否为普通键值对象（兼容 `Object.create(null)` 与跨 realm 普通对象）。 */
+export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> => {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto === null) {
+        return true;
+    }
+    return (
+        Object.getPrototypeOf(proto) === null &&
+        Object.prototype.toString.call(value) === '[object Object]'
+    );
+};
 
 /** 读取可选布尔配置项，非法值抛出 `TypeError`。 */
 export const readBooleanOption = (

@@ -161,8 +161,11 @@ const getCanonicalMagicWord = (
     return undefined;
 };
 
-/** 判断模板原修饰符是否属于 `raw` 类别（如 `msg:`、`raw:` 及其站点本地化别名）。 */
-const isRawTransclusionModifier = (modifier: string, rawModifiers: readonly string[]): boolean => {
+/** 判断模板引用修饰符是否属于指定类别（如 `raw`/`msg` 或 `subst`/`safesubst` 及其站点本地化别名）。 */
+export const hasTransclusionModifier = (
+    modifier: string,
+    allowedModifiers: readonly string[],
+): boolean => {
     if (modifier.length === 0) {
         return false;
     }
@@ -171,7 +174,7 @@ const isRawTransclusionModifier = (modifier: string, rawModifiers: readonly stri
         return false;
     }
     const keyword = cleaned.slice(0, -1).toLowerCase();
-    return rawModifiers.includes(keyword);
+    return allowedModifiers.includes(keyword);
 };
 
 /**
@@ -255,7 +258,7 @@ export const conflictsWithMagicWordOrModifier = (
         return false;
     }
 
-    if (isRawTransclusionModifier(modifier, rawModifiers)) {
+    if (hasTransclusionModifier(modifier, rawModifiers)) {
         return false;
     }
 

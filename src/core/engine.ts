@@ -55,7 +55,8 @@ export const runAstPhase = (
 const runLintFixPhase = (
     lintFixRules: readonly LintFixEntry[],
     source: string,
-): { root: Token; code: string; appliedRules: string[]; warnings: string[] } => {
+    reparse: boolean,
+): { root: Token | undefined; code: string; appliedRules: string[]; warnings: string[] } => {
     const root = Parser.parse(source);
     const rawErrors = root.lint();
     const protectedSpans = rawErrors.length > 0 ? collectProtectedContentSpans(root) : [];
@@ -82,14 +83,14 @@ const runLintFixPhase = (
 
     const { accepted, warnings } = selectPatches(collected, source);
     if (accepted.length === 0) {
-        return { root, code: source, appliedRules: [], warnings };
+        return { root: reparse ? root : undefined, code: source, appliedRules: [], warnings };
     }
 
     const nextSource = applyPatches(source, accepted);
     const acceptedIds = new Set(accepted.map(patch => patch.ruleId));
 
     return {
-        root: Parser.parse(nextSource),
+        root: reparse ? Parser.parse(nextSource) : undefined,
         code: nextSource,
         appliedRules: lintFixRules
             .map(({ rule }) => rule.meta.id)
@@ -105,7 +106,8 @@ const normalizeInput = (source: string): string =>
 /** 基于预编译执行计划整理纯文本 wikitext。 */
 export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResult => {
     const cleanInput = normalizeInput(wikitext);
-    if (plan.lintFixRules.length === 0 && plan.astRules.length === 0) {
+    const hasAstRules = plan.astRules.length > 0;
+    if (plan.lintFixRules.length === 0 && !hasAstRules) {
         return {
             code: cleanInput,
             changed: cleanInput !== wikitext,
@@ -116,8 +118,17 @@ export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResul
 
     const lintFix =
         plan.lintFixRules.length > 0
-            ? runLintFixPhase(plan.lintFixRules, cleanInput)
+            ? runLintFixPhase(plan.lintFixRules, cleanInput, hasAstRules)
             : { root: Parser.parse(cleanInput), code: cleanInput, appliedRules: [], warnings: [] };
+
+    if (!hasAstRules || lintFix.root === undefined) {
+        return {
+            code: lintFix.code,
+            changed: lintFix.code !== wikitext,
+            appliedRules: lintFix.appliedRules,
+            warnings: lintFix.warnings,
+        };
+    }
 
     const ast = runAstPhase(plan.astRules, lintFix.root);
     const code = ast.appliedRules.length > 0 ? lintFix.root.toString() : lintFix.code;

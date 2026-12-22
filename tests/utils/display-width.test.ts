@@ -35,5 +35,24 @@ describe('display-width utils', () => {
         // 零宽空格 U+200B / 控制字符计 0 列
         expect(getEastAsianDisplayWidth('a\u200Bb')).toBe(2);
         expect(getEastAsianDisplayWidth('a\t\nb')).toBe(2);
+        // 星界零宽字符（如变体选择符 U+E0100..U+E01EF）计 0 列
+        expect(getEastAsianDisplayWidth('\u{E0100}')).toBe(0);
+        expect(getEastAsianDisplayWidth('\u{E01EF}')).toBe(0);
+        expect(getEastAsianDisplayWidth('字\u{E0100}')).toBe(2);
+        expect(getEastAsianDisplayWidth('a\u{E0100}b\u{E01EF}')).toBe(2);
+    });
+
+    it('handles astral wide characters and lone surrogates consistently', () => {
+        // 星界宽字符及其与 ASCII、星界零宽字符混排
+        expect(getEastAsianDisplayWidth('\u{20000}')).toBe(2);
+        expect(getEastAsianDisplayWidth('\u{20000}a')).toBe(3);
+        expect(getEastAsianDisplayWidth('\u{20000}\u{E0100}')).toBe(2);
+        // 孤立高/低代理按单个非宽可见字符计 1 列，且不吞掉紧随其后的正常字符或代理对
+        expect(getEastAsianDisplayWidth('\ud800')).toBe(1);
+        expect(getEastAsianDisplayWidth('\udc00')).toBe(1);
+        expect(getEastAsianDisplayWidth('\ud800a')).toBe(2);
+        expect(getEastAsianDisplayWidth('\udc00\ud800')).toBe(2);
+        expect(getEastAsianDisplayWidth('a\ud800\udc00b')).toBe(3);
+        expect(getEastAsianDisplayWidth('\ud800\u{20000}')).toBe(3);
     });
 });

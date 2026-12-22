@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import Parser from 'wikiparser-node';
 import { DEFAULT_CATEGORIES, resolveRules } from '../../src/core/config.js';
@@ -189,6 +190,87 @@ describe('config resolution', () => {
                 allowUnsafe: 'true' as unknown as boolean,
             }),
         ).toThrow(RangeError);
+    });
+
+    it('rejects non-plain-object categories and rules with RangeError in tidy and createTidier', () => {
+        for (const badOptions of [
+            { categories: null as never },
+            { categories: [] as never },
+            { categories: new Map() as never },
+            { categories: /re/ as never },
+            { rules: null as never },
+            { rules: [] as never },
+            { rules: new Map() as never },
+            { rules: new Set() as never },
+            { rules: { 'style/heading-space': ['on', new Map() as never] } },
+        ]) {
+            expect(() => tidy('== x ==', badOptions)).toThrow(RangeError);
+            expect(() => createTidier(badOptions)).toThrow(RangeError);
+        }
+
+        const nullProtoCategories = Object.assign(Object.create(null) as object, {
+            style: 'on',
+        }) as TidyOptions['categories'];
+        const nullProtoRuleOptions = Object.assign(Object.create(null) as object, {
+            spacing: 'never',
+        });
+        const nullProtoRules = Object.assign(Object.create(null) as object, {
+            'style/heading-space': ['on', nullProtoRuleOptions],
+        }) as TidyOptions['rules'];
+        const nullProtoConfig: TidyOptions = {
+            categories: nullProtoCategories,
+            rules: nullProtoRules,
+        };
+        expect(tidy('== x ==', nullProtoConfig).code).toBe('==x==');
+        expect(createTidier(nullProtoConfig).tidy('== x ==').code).toBe('==x==');
+    });
+
+    it('ignores Object.prototype keys when resolving custom rule registries', () => {
+        const toStringRule = makeAstRule('toString');
+        const customRule = makeAstRule('style/custom', { defaultEnabled: false });
+        const enabled = resolveRules({ rules: { 'style/custom': 'on' } }, [
+            toStringRule,
+            customRule,
+        ]);
+        expect(enabled.map(({ rule }) => rule.meta.id)).toEqual(['style/custom', 'toString']);
+
+        const disabledToString = resolveRules(
+            { rules: { toString: 'off', 'style/custom': 'on' } },
+            [toStringRule, customRule],
+        );
+        expect(disabledToString.map(({ rule }) => rule.meta.id)).toEqual(['style/custom']);
+    });
+
+    it('accepts cross-realm plain objects from node:vm and rejects cross-realm built-in instances', () => {
+        const crossRealmOptions = runInNewContext(`({
+            categories: { style: 'off', lint: 'off', hygiene: 'off' },
+            rules: { 'style/heading-space': ['on', { spacing: 'never' }] },
+        })`) as TidyOptions;
+
+        expect(tidy('== x ==', crossRealmOptions)).toEqual({
+            code: '==x==',
+            changed: true,
+            appliedRules: ['style/heading-space'],
+            warnings: [],
+        });
+        expect(createTidier(crossRealmOptions).tidy('== x ==')).toEqual({
+            code: '==x==',
+            changed: true,
+            appliedRules: ['style/heading-space'],
+            warnings: [],
+        });
+
+        for (const expr of ['new Map()', 'new Set()', '/re/']) {
+            const badCrossRealm = runInNewContext(expr) as never;
+            for (const badOptions of [
+                { categories: badCrossRealm },
+                { rules: badCrossRealm },
+                { rules: { 'style/heading-space': ['on', badCrossRealm] } },
+            ]) {
+                expect(() => tidy('== x ==', badOptions)).toThrow(RangeError);
+                expect(() => createTidier(badOptions)).toThrow(RangeError);
+            }
+        }
     });
 
     it('infers exact rule ids and per-rule option types on TidyOptions', () => {

@@ -387,25 +387,7 @@ const replaceWhitespaceOnlyContainer = (container: Token, nextText: string): boo
     if (container.toString() === nextText) {
         return false;
     }
-    const { childNodes } = container;
-    if (childNodes.length === 0) {
-        container.append(nextText);
-        return true;
-    }
-    const [first] = childNodes;
-    if (first?.type === 'text') {
-        for (let i = childNodes.length - 1; i >= 1; i--) {
-            childNodes[i]?.remove();
-        }
-        first.replaceData(nextText);
-        return true;
-    }
-    for (let i = childNodes.length - 1; i >= 0; i--) {
-        childNodes[i]?.remove();
-    }
-    if (nextText.length > 0) {
-        container.append(nextText);
-    }
+    container.replaceChildren(nextText);
     return true;
 };
 

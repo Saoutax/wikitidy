@@ -185,6 +185,65 @@ describe('静态试用页', () => {
         });
     });
 
+    it('含 interwiki 配置时多次解析 category.link 并协同去重与整理文末分类', () => {
+        const baseConfig = Parser.getConfig();
+        const options = {
+            rules: {
+                'hygiene/duplicate-category': 'on',
+                'style/trailing-categories': 'on',
+            },
+        } as const;
+
+        // 同一 interwiki 配置下多个无前缀分类：多次读取 category.link 均正确去重并移至文末
+        const plainConfig = { ...baseConfig, interwiki: ['fr', 'ja'] };
+        const plainRoot = Parser.parse(
+            '[[Category:A]]\n正文\n[[Category:A]]\n[[Category:B]]\n[[分类:B]]',
+            false,
+            undefined,
+            plainConfig,
+        );
+        const plainCategories = plainRoot.querySelectorAll('category');
+        expect(
+            plainCategories.map(cat => (cat.is('category') ? cat.link.interwiki : undefined)),
+        ).toEqual(['', '', '', '']);
+        expect(
+            plainCategories.map(cat => (cat.is('category') ? cat.link.interwiki : undefined)),
+        ).toEqual(['', '', '', '']);
+        expect(tidyAst(plainRoot, options)).toEqual({
+            code: '正文\n\n[[Category:A]]\n[[Category:B]]',
+            changed: true,
+            appliedRules: ['hygiene/duplicate-category', 'style/trailing-categories'],
+            warnings: [],
+        });
+        expect(tidyAst(plainRoot, options)).toEqual({
+            code: '正文\n\n[[Category:A]]\n[[Category:B]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        // 切换含 category 的新 interwiki 配置：跨维基分类保留重复，普通别名分类正常去重，且二者均移至文末
+        const mixedConfig = { ...baseConfig, interwiki: ['fr', 'category'] };
+        const mixedInput = '[[Category:A]]\n正文\n[[Category:A]]\n[[分类:B]]\n[[分类:B]]';
+        const mixedRoot = Parser.parse(mixedInput, false, undefined, mixedConfig);
+        const mixedCategories = mixedRoot.querySelectorAll('category');
+        expect(
+            mixedCategories.map(cat => (cat.is('category') ? cat.link.interwiki : undefined)),
+        ).toEqual(['category', 'category', '', '']);
+        expect(tidyAst(mixedRoot, options)).toEqual({
+            code: '正文\n\n[[Category:A]]\n[[Category:A]]\n[[分类:B]]',
+            changed: true,
+            appliedRules: ['hygiene/duplicate-category', 'style/trailing-categories'],
+            warnings: [],
+        });
+        expect(tidyAst(mixedRoot, options)).toEqual({
+            code: '正文\n\n[[Category:A]]\n[[Category:A]]\n[[分类:B]]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('保留被注释分隔的全局语言转换标记及其加粗文本', () => {
         const ruleIds = ['hygiene/redundant-heading-bold'];
         for (const flag of ['A<!-- 保留 -->', '<!-- 保留 -->H']) {

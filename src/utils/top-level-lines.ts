@@ -3,7 +3,7 @@ import {
     INCLUDE_CONTROL_TYPES,
     isHorizontalWhitespaceOnly,
     nodeEndsWithNewline,
-    walkTokens,
+    someToken,
 } from './ast.js';
 
 /** 逻辑行中的纯文本片段项。 */
@@ -40,17 +40,8 @@ export interface LogicalLine<TKind extends string = never> {
 export const LINE_START_BLOCK_SYNTAX = /^(?:[*#;:=]|----|\{\|)/u;
 
 /** 检查文档中是否存在 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 嵌入控制标签。 */
-export const hasIncludeControlTag = (root: Token): boolean => {
-    let found = false;
-    walkTokens(root, token => {
-        if (INCLUDE_CONTROL_TYPES.has(token.type)) {
-            found = true;
-            return false;
-        }
-        return !found;
-    });
-    return found;
-};
+export const hasIncludeControlTag = (root: Token): boolean =>
+    someToken(root, token => INCLUDE_CONTROL_TYPES.has(token.type), true);
 
 /**
  * 将 `root.childNodes` 按顶层 `\n` 切分为逻辑行。

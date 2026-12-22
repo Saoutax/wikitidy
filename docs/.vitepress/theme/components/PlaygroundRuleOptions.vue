@@ -103,7 +103,9 @@ const removeRow = async (
     focusId: string,
 ): Promise<void> => {
     const index = rows.findIndex(row => row.key === key);
-    rows.splice(index, 1);
+    if (index !== -1) {
+        rows.splice(index, 1);
+    }
     await focusAfterRender(focusId);
 };
 

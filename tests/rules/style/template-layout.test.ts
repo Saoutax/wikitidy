@@ -44,6 +44,12 @@ runRuleTests(templateLayout, {
             input: '{{Example\n|a=1\n|bc=2\n}}',
             options: { minParams: 2, style: 'compact' },
         },
+        // 空键名命名参数未达阈值或已满足 compact 格式时保留 `=` 号
+        '{{Example|=1|ab=2}}',
+        {
+            input: '{{Example\n|=1\n|ab=2\n}}',
+            options: { minParams: 2, style: 'compact' },
+        },
         // 默认（allowAnonymous: false）遇到含普通匿名参数的模板跳过
         {
             input: '{{Example|foo|a=1|b=2}}',
@@ -382,6 +388,22 @@ runRuleTests(templateLayout, {
             input: '{{Example|=1|ab=2}}',
             output: '{{Example\n|   = 1\n|ab = 2\n}}',
             options: { minParams: 2, style: 'aligned' },
+        },
+        // 空键名命名参数在 compact 及去空选项下保留 `=` 号，不退化为匿名参数
+        {
+            input: '{{Example| =1|ab=2}}',
+            output: '{{Example\n|=1\n|ab=2\n}}',
+            options: { minParams: 2, style: 'compact' },
+        },
+        {
+            input: '{{Example| =1|ab=2}}',
+            output: '{{Example\n|= 1\n|ab= 2\n}}',
+            options: { minParams: 2, spaceBeforeSeparator: 0, spaceAfterPipe: false },
+        },
+        {
+            input: '{{Example| =1| =2}}',
+            output: '{{Example\n|= 1\n|= 2\n}}',
+            options: { minParams: 2, style: 'aligned', spaceBeforeSeparator: 0 },
         },
         // 重复参数名正常排版不删除
         {

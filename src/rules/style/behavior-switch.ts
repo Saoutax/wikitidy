@@ -29,15 +29,19 @@ interface TargetLookup {
     readonly sensitiveAliases: Readonly<Record<string, string>>;
 }
 
-/** 按长度降序、再按字典序升序比较候选别名，保证多英文别名时选择结果确定且优先完整写法。 */
-const compareAliases = (a: string, b: string): number => {
-    if (b.length !== a.length) {
-        return b.length - a.length;
+/** 按长度降序、再按字典序升序，单遍选出候选列表中的最佳别名，保证多英文别名时选择结果确定且优先完整写法。 */
+const pickBestAlias = (aliases: readonly string[]): string | undefined => {
+    let best: string | undefined;
+    for (const alias of aliases) {
+        if (
+            best === undefined ||
+            alias.length > best.length ||
+            (alias.length === best.length && alias < best)
+        ) {
+            best = alias;
+        }
     }
-    if (a < b) {
-        return -1;
-    }
-    return a > b ? 1 : 0;
+    return best;
 };
 
 /** 从别名映射表中按规范名（小写）分组收集全部纯 ASCII 半角别名。 */
@@ -70,7 +74,7 @@ const pickInsensitiveTarget = (
     if (exact !== undefined) {
         return `__${exact.toUpperCase()}__`;
     }
-    const [chosen] = [...aliases].sort(compareAliases);
+    const chosen = pickBestAlias(aliases);
     return chosen === undefined ? undefined : `__${chosen.toUpperCase()}__`;
 };
 
@@ -87,14 +91,13 @@ const pickSensitiveTarget = (canonical: string, aliases: readonly string[]): str
     const exactMatches = aliases.filter(alias => alias.toLowerCase() === canonical);
     if (exactMatches.length > 0) {
         const upperExact = exactMatches.find(alias => alias === alias.toUpperCase());
-        const [chosen] =
-            upperExact !== undefined ? [upperExact] : [...exactMatches].sort(compareAliases);
+        const chosen = upperExact ?? pickBestAlias(exactMatches);
         return chosen === undefined ? undefined : `__${chosen}__`;
     }
 
     const upperAliases = aliases.filter(alias => alias === alias.toUpperCase());
     const candidates = upperAliases.length > 0 ? upperAliases : aliases;
-    const [chosen] = [...candidates].sort(compareAliases);
+    const chosen = pickBestAlias(candidates);
     return chosen === undefined ? undefined : `__${chosen}__`;
 };
 
@@ -126,6 +129,32 @@ const buildTargetLookup = (config: Config): TargetLookup => {
     };
 };
 
+const readAliasCanonical = (
+    aliases: Readonly<Record<string, string>>,
+    key: string,
+): string | undefined => (Object.hasOwn(aliases, key) ? aliases[key] : undefined);
+
+const resolveFromGroup = (
+    raw: string,
+    innerText: string,
+    canonical: string,
+    targets: ReadonlyMap<string, string>,
+    aliases: Readonly<Record<string, string>>,
+    innerKey: string,
+): string | undefined => {
+    const target = targets.get(canonical);
+    if (target !== undefined) {
+        return target;
+    }
+    if (
+        raw.startsWith('＿＿') &&
+        readAliasCanonical(aliases, innerKey)?.toLowerCase() === canonical
+    ) {
+        return `__${innerText}__`;
+    }
+    return undefined;
+};
+
 /**
  * 解析单个状态开关节点的目标规范写法：
  * - 优先映射到站点配置中的标准英文半角写法（不敏感开关统一全大写，敏感开关保留配置精确大小写）；
@@ -139,39 +168,39 @@ const resolveTargetSwitch = (
     lookup: TargetLookup,
 ): string | undefined => {
     const { insensitiveTargets, sensitiveTargets, insensitiveAliases, sensitiveAliases } = lookup;
+    const canonicalKey = canonical.toLowerCase();
     const innerLower = innerText.toLowerCase();
     const rawLower = raw.toLowerCase();
 
-    const isSensitive =
-        sensitiveAliases[innerText]?.toLowerCase() === canonical ||
-        sensitiveAliases[raw]?.toLowerCase() === canonical;
-    const isInsensitive =
-        insensitiveAliases[innerLower]?.toLowerCase() === canonical ||
-        insensitiveAliases[rawLower]?.toLowerCase() === canonical;
-
-    if (isSensitive) {
-        const target = sensitiveTargets.get(canonical);
-        if (target !== undefined) {
-            return target;
-        }
-        if (raw.startsWith('＿＿') && sensitiveAliases[innerText]?.toLowerCase() === canonical) {
-            return `__${innerText}__`;
-        }
-        return undefined;
+    if (
+        readAliasCanonical(sensitiveAliases, innerText)?.toLowerCase() === canonicalKey ||
+        readAliasCanonical(sensitiveAliases, raw)?.toLowerCase() === canonicalKey
+    ) {
+        return resolveFromGroup(
+            raw,
+            innerText,
+            canonicalKey,
+            sensitiveTargets,
+            sensitiveAliases,
+            innerText,
+        );
     }
 
-    if (isInsensitive) {
-        const target = insensitiveTargets.get(canonical);
-        if (target !== undefined) {
-            return target;
-        }
-        if (raw.startsWith('＿＿') && insensitiveAliases[innerLower]?.toLowerCase() === canonical) {
-            return `__${innerText}__`;
-        }
-        return undefined;
+    if (
+        readAliasCanonical(insensitiveAliases, innerLower)?.toLowerCase() === canonicalKey ||
+        readAliasCanonical(insensitiveAliases, rawLower)?.toLowerCase() === canonicalKey
+    ) {
+        return resolveFromGroup(
+            raw,
+            innerText,
+            canonicalKey,
+            insensitiveTargets,
+            insensitiveAliases,
+            innerLower,
+        );
     }
 
-    return insensitiveTargets.get(canonical) ?? sensitiveTargets.get(canonical);
+    return insensitiveTargets.get(canonicalKey) ?? sensitiveTargets.get(canonicalKey);
 };
 
 /** 收集紧邻节点左侧连续文本节点的末行内容（不含换行符）。 */

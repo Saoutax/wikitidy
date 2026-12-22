@@ -58,32 +58,36 @@ export const createOptionDraft = (
 ): FieldDraft[] => {
     const values = new Map<string, unknown>(Object.entries(options ?? {}));
     const stringRow = (value: string): StringRow => ({ key: nextKey(), value });
-    return Object.entries<OptionField>(optionFields[id]).map(([name, definition]) => {
+    return Object.entries<OptionField>(optionFields[id]).map(([name, definition]): FieldDraft => {
         const value = values.get(name);
+        let draft: FieldDraft;
         switch (definition.kind) {
             case 'choice':
-                return {
+                draft = {
                     name,
                     definition,
                     kind: 'choice',
                     value: value === undefined ? '' : String(value),
                 };
+                break;
             case 'integer':
-                return {
+                draft = {
                     name,
                     definition,
                     kind: 'integer',
                     value: value === undefined ? '' : String(value),
                 };
+                break;
             case 'strings':
-                return {
+                draft = {
                     name,
                     definition,
                     kind: 'strings',
                     rows: ((value ?? []) as string[]).map(stringRow),
                 };
+                break;
             case 'matchers':
-                return {
+                draft = {
                     name,
                     definition,
                     kind: 'matchers',
@@ -93,8 +97,9 @@ export const createOptionDraft = (
                             : { ...stringRow(matcher.source), kind: 'regex', flags: matcher.flags },
                     ),
                 };
+                break;
             case 'separator-map':
-                return {
+                draft = {
                     name,
                     definition,
                     kind: 'separator-map',
@@ -109,8 +114,9 @@ export const createOptionDraft = (
                         }),
                     ),
                 };
+                break;
         }
-        throw new TypeError('无法创建未知类型的规则选项字段。');
+        return draft;
     });
 };
 
@@ -179,31 +185,38 @@ const readSeparatorMap = (rows: readonly SeparatorRow[]): FieldResult => {
 };
 
 const readField = (field: FieldDraft): FieldResult => {
+    let result: FieldResult;
     switch (field.kind) {
         case 'strings':
-            return readStrings(field);
+            result = readStrings(field);
+            break;
         case 'matchers':
-            return readMatchers(field.rows);
+            result = readMatchers(field.rows);
+            break;
         case 'separator-map':
-            return readSeparatorMap(field.rows);
+            result = readSeparatorMap(field.rows);
+            break;
         case 'choice':
-            return {
+            result = {
                 value: field.definition.choices.find(option => String(option.value) === field.value)
                     ?.value,
             };
+            break;
         case 'integer': {
             const { value, definition } = field;
             if (!value) {
-                return {};
+                result = {};
+                break;
             }
             const number = Number(value);
-            if (!/^\d+$/u.test(value) || !Number.isSafeInteger(number) || number < definition.min) {
-                return { error: 'integer' };
-            }
-            return { value: number };
+            result =
+                !/^\d+$/u.test(value) || !Number.isSafeInteger(number) || number < definition.min
+                    ? { error: 'integer' }
+                    : { value: number };
+            break;
         }
     }
-    throw new TypeError('无法读取未知类型的规则选项字段。');
+    return result;
 };
 
 export const readOptionDraft = (

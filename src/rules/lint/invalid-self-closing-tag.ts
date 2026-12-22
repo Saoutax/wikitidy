@@ -2,6 +2,7 @@ import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
+    type AstChild,
     INCLUDE_CONTROL_TYPES,
     isProtectedContentNode,
     isWhitespaceOnlyHtmlAttrs,
@@ -66,14 +67,12 @@ const trimTrailingHorizontalWhitespace = (attrs: Token): void => {
     }
 };
 
+type HtmlToken = Extract<ReturnType<Token['createElement']>, { readonly type: 'html' }>;
+
 /**
  * 将单个非法自闭合 HTML 标签原地展开为成对空标签，保留原属性与原开始标签大小写。
  */
-const expandSelfClosingTag = (token: Token): boolean => {
-    if (!token.is('html')) {
-        return false;
-    }
-
+const expandSelfClosingTag = (token: HtmlToken): boolean => {
     const rawTagMatch = RAW_OPEN_TAG_NAME.exec(token.toString());
     const rawTagName = rawTagMatch?.[1] ?? token.name;
 
@@ -138,24 +137,23 @@ export const invalidSelfClosingTag = defineRule({
             // `wikiparser-node` 在变更子节点时会替换 `childNodes` 引用，此处持有的数组可安全迭代。
             const { childNodes } = container;
             const openCounts = new Map<string, number>();
+            const clearOpenCountsOnNewline = (child: AstChild): void => {
+                if (openCounts.size > 0 && nodeContainsNewline(child)) {
+                    openCounts.clear();
+                }
+            };
             let containerChanged = false;
 
             for (const child of childNodes) {
-                const isHtml = child.type !== 'text' && child.is('html');
-                if (!isHtml) {
-                    if (openCounts.size > 0 && nodeContainsNewline(child)) {
-                        openCounts.clear();
-                    }
+                if (child.type === 'text' || !child.is('html')) {
+                    clearOpenCountsOnNewline(child);
                     continue;
                 }
 
-                const hasNewline = nodeContainsNewline(child);
                 const tagName = child.name.toLowerCase();
 
                 if (!child.closing && !child.selfClosing) {
-                    if (hasNewline) {
-                        openCounts.clear();
-                    }
+                    clearOpenCountsOnNewline(child);
                     openCounts.set(tagName, (openCounts.get(tagName) ?? 0) + 1);
                     continue;
                 }
@@ -167,16 +165,12 @@ export const invalidSelfClosingTag = defineRule({
                     } else {
                         openCounts.set(tagName, count - 1);
                     }
-                    if (hasNewline) {
-                        openCounts.clear();
-                    }
+                    clearOpenCountsOnNewline(child);
                     continue;
                 }
 
                 if (child.closing) {
-                    if (hasNewline) {
-                        openCounts.clear();
-                    }
+                    clearOpenCountsOnNewline(child);
                     continue;
                 }
 
@@ -198,9 +192,7 @@ export const invalidSelfClosingTag = defineRule({
                     }
                 }
 
-                if (hasNewline) {
-                    openCounts.clear();
-                }
+                clearOpenCountsOnNewline(child);
             }
 
             return containerChanged;

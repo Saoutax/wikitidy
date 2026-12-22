@@ -11,19 +11,7 @@ const RULE_ID = 'hygiene/redundant-link-pipe';
  */
 const DISPLAY_SENSITIVE = /[%|]/u;
 
-const isPlainText = (token: Token): boolean =>
-    token.childNodes.length > 0 && token.childNodes.every(child => child.type === 'text');
-
-const isRedundantPipe = (linkToken: Token, target: Token, text: Token): boolean => {
-    if (target.childNodes.length !== 1 || text.childNodes.length !== 1) {
-        return false;
-    }
-    if (!isPlainText(target) || !isPlainText(text)) {
-        return false;
-    }
-
-    const targetRaw = target.text();
-    const textRaw = text.text();
+const isRedundantPipe = (linkToken: Token, targetRaw: string, textRaw: string): boolean => {
     if (targetRaw.length === 0 || textRaw !== textRaw.trim()) {
         return false;
     }
@@ -81,16 +69,23 @@ export const redundantLinkPipe = defineRule({
                 if (
                     target !== undefined &&
                     text !== undefined &&
-                    isRedundantPipe(token, target, text)
+                    target.childNodes.length === 1 &&
+                    text.childNodes.length === 1
                 ) {
-                    const textRaw = text.text();
-                    const firstTargetChild = target.firstChild;
-                    if (target.text() !== textRaw && firstTargetChild?.type === 'text') {
-                        firstTargetChild.replaceData(textRaw);
+                    const targetChild = target.firstChild;
+                    const textChild = text.firstChild;
+                    if (
+                        targetChild?.type === 'text' &&
+                        textChild?.type === 'text' &&
+                        isRedundantPipe(token, targetChild.data, textChild.data)
+                    ) {
+                        if (targetChild.data !== textChild.data) {
+                            targetChild.replaceData(textChild.data);
+                        }
+                        text.remove();
+                        changed = true;
+                        return false;
                     }
-                    text.remove();
-                    changed = true;
-                    return false;
                 }
             }
             return true;

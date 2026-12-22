@@ -23,6 +23,8 @@ const PHASE_ORDER: Readonly<Record<RulePhase, number>> = {
     'ast-format': 2,
 };
 
+const DEFAULT_RULE_IDS: ReadonlySet<string> = new Set(defaultRules.map(rule => rule.meta.id));
+
 /** 按阶段优先级优先、同阶段权重次之、规则 ID 字典序最后的顺序比较两条已启用规则。 */
 const compareRules = (a: EnabledRule, b: EnabledRule): number => {
     const byPhase = PHASE_ORDER[a.rule.meta.phase] - PHASE_ORDER[b.rule.meta.phase];
@@ -62,29 +64,45 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
     options: TidyOptions<TRules> = {},
     registry: readonly Rule[] = defaultRules,
 ): EnabledRule[] => {
-    const categoriesInput: Partial<Record<RuleCategory, RuleSwitch>> = options.categories ?? {};
-    const unknownCategoryKeys = Object.keys(categoriesInput).filter(
-        key => key !== 'style' && key !== 'lint' && key !== 'hygiene',
-    );
-    if (unknownCategoryKeys.length > 0) {
-        throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
+    const categoriesInput: unknown = options.categories;
+    if (categoriesInput !== undefined) {
+        if (!isPlainObject(categoriesInput)) {
+            throw new RangeError(`Invalid "categories" option: ${JSON.stringify(categoriesInput)}`);
+        }
+        const unknownCategoryKeys = Object.keys(categoriesInput).filter(
+            key => key !== 'style' && key !== 'lint' && key !== 'hygiene',
+        );
+        if (unknownCategoryKeys.length > 0) {
+            throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
+        }
     }
     const categories: Record<RuleCategory, RuleSwitch> = {
-        style: readCategorySwitch('style', categoriesInput.style),
-        lint: readCategorySwitch('lint', categoriesInput.lint),
-        hygiene: readCategorySwitch('hygiene', categoriesInput.hygiene),
+        style: readCategorySwitch('style', categoriesInput?.style),
+        lint: readCategorySwitch('lint', categoriesInput?.lint),
+        hygiene: readCategorySwitch('hygiene', categoriesInput?.hygiene),
     };
     const allowUnsafeValue: unknown = options.allowUnsafe;
     if (allowUnsafeValue !== undefined && typeof allowUnsafeValue !== 'boolean') {
         throw new RangeError(`Invalid "allowUnsafe" option: ${JSON.stringify(allowUnsafeValue)}`);
     }
     const allowUnsafe = allowUnsafeValue ?? false;
-    const overrides: Readonly<Record<string, unknown>> = options.rules ?? {};
+    const rulesInput: unknown = options.rules;
+    if (rulesInput !== undefined && !isPlainObject(rulesInput)) {
+        throw new RangeError(`Invalid "rules" option: ${JSON.stringify(rulesInput)}`);
+    }
+    const overrides: Readonly<Record<string, unknown>> = rulesInput ?? {};
 
-    const knownIds = new Set(registry.map(rule => rule.meta.id));
-    for (const id of Object.keys(overrides)) {
-        if (!knownIds.has(id)) {
-            throw new RangeError(`Unknown rule: ${id}`);
+    const overrideKeys = Object.keys(overrides);
+    const hasOverrides = overrideKeys.length > 0;
+    if (hasOverrides) {
+        const knownIds =
+            registry === defaultRules
+                ? DEFAULT_RULE_IDS
+                : new Set(registry.map(rule => rule.meta.id));
+        for (const id of overrideKeys) {
+            if (!knownIds.has(id)) {
+                throw new RangeError(`Unknown rule: ${id}`);
+            }
         }
     }
 
@@ -95,26 +113,30 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
             categories[category] === 'on' && (safety === 'safe' || allowUnsafe) && defaultEnabled;
         let ruleOptions: RuleOptions = {};
 
-        const override = overrides[id];
-        if (override === 'on') {
-            isEnabled = true;
-        } else if (override === 'off') {
-            isEnabled = false;
-        } else if (Array.isArray(override)) {
-            if (override.length > 2 || override[0] !== 'on') {
+        if (hasOverrides) {
+            const override = Object.hasOwn(overrides, id) ? overrides[id] : undefined;
+            if (override === 'on') {
+                isEnabled = true;
+            } else if (override === 'off') {
+                isEnabled = false;
+            } else if (Array.isArray(override)) {
+                if (override.length > 2 || override[0] !== 'on') {
+                    throw new RangeError(
+                        `Invalid rule config for "${id}": array form must be ["on"] or ["on", options].`,
+                    );
+                }
+                const rawOptions: unknown = override[1];
+                if (rawOptions !== undefined && !isPlainObject(rawOptions)) {
+                    throw new RangeError(`Invalid rule options for "${id}": expected an object.`);
+                }
+                isEnabled = true;
+                // 浅拷贝，避免外部修改 options 影响后续调用。
+                ruleOptions = rawOptions === undefined ? {} : { ...rawOptions };
+            } else if (override !== undefined) {
                 throw new RangeError(
-                    `Invalid rule config for "${id}": array form must be ["on"] or ["on", options].`,
+                    `Invalid rule config for "${id}": ${JSON.stringify(override)}`,
                 );
             }
-            const rawOptions: unknown = override[1];
-            if (rawOptions !== undefined && !isPlainObject(rawOptions)) {
-                throw new RangeError(`Invalid rule options for "${id}": expected an object.`);
-            }
-            isEnabled = true;
-            // 浅拷贝，避免外部修改 options 影响后续调用。
-            ruleOptions = rawOptions === undefined ? {} : { ...rawOptions };
-        } else if (override !== undefined) {
-            throw new RangeError(`Invalid rule config for "${id}": ${JSON.stringify(override)}`);
         }
 
         if (isEnabled) {

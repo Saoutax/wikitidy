@@ -46,17 +46,34 @@ export const countCodePoints = (text: string): number => {
  */
 export const getEastAsianDisplayWidth = (text: string): number => {
     let width = 0;
-    for (const char of text) {
-        const codePoint = char.codePointAt(0);
-        if (
-            codePoint === undefined ||
-            codePoint <= 0x1f ||
-            (codePoint >= 0x7f && codePoint <= 0x9f) ||
-            ZERO_WIDTH_CHAR.test(char)
-        ) {
+    for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        if (code >= 0x20 && code <= 0x7e) {
+            width += 1;
             continue;
         }
-        width += isEastAsianWide(codePoint) ? 2 : 1;
+        if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+            continue;
+        }
+        if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+            const next = text.charCodeAt(i + 1);
+            if (next >= 0xdc00 && next <= 0xdfff) {
+                const codePoint = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+                i++;
+                if (isEastAsianWide(codePoint)) {
+                    width += 2;
+                    continue;
+                }
+                if (!ZERO_WIDTH_CHAR.test(text.slice(i - 1, i + 1))) {
+                    width += 1;
+                }
+                continue;
+            }
+        }
+        if (ZERO_WIDTH_CHAR.test(text.charAt(i))) {
+            continue;
+        }
+        width += isEastAsianWide(code) ? 2 : 1;
     }
     return width;
 };

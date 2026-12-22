@@ -1,6 +1,11 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { INCLUDE_CONTROL_TYPES, isProtectedContentNode, walkTokens } from '../../utils/ast.js';
+import {
+    INCLUDE_CONTROL_TYPES,
+    isProtectedContentNode,
+    someToken,
+    walkTokens,
+} from '../../utils/ast.js';
 
 const RULE_ID = 'hygiene/duplicate-image-option';
 
@@ -41,20 +46,8 @@ const isImageToken = (token: Token): token is ImageToken =>
     token.is('file') || token.is('gallery-image') || token.is('imagemap-image');
 
 /** 判断节点子树中是否包含模板、魔术字、参数或嵌入控制标签。 */
-const hasDynamicDescendant = (token: Token): boolean => {
-    let found = false;
-    walkTokens(token, node => {
-        if (found) {
-            return false;
-        }
-        if (node !== token && DYNAMIC_NODE_TYPES.has(node.type)) {
-            found = true;
-            return false;
-        }
-        return true;
-    });
-    return found;
-};
+const hasDynamicDescendant = (token: Token): boolean =>
+    someToken(token, node => DYNAMIC_NODE_TYPES.has(node.type));
 
 /**
  * 收集当前图片节点中存在冲突的互斥组参数名集合。

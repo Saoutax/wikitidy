@@ -1,7 +1,9 @@
+import type { TranscludeToken } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
-import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, readNodeConfig, someToken, walkTokens } from '../../utils/ast.js';
 import { readEnumOption } from '../../utils/options.js';
+import { hasTransclusionModifier } from '../../utils/template.js';
 
 const RULE_ID = 'hygiene/duplicate-template-arg';
 const MODES = ['identical', 'last'] as const;
@@ -19,24 +21,15 @@ const parseOptions = (options: RuleOptions): DuplicateTemplateArgMode =>
     readEnumOption(options.mode, 'mode', RULE_ID, MODES, 'identical');
 
 /** 检查整个待删除参数，包括嵌套模板和参数名。 */
-const containsProtectedContent = (arg: Token): boolean => {
-    let found = false;
-    walkTokens(arg, node => {
-        if (
-            isProtectedContentNode(node) ||
-            (node.is('template') && node.modifier.includes('<!--'))
-        ) {
-            found = true;
-        }
-        return !found;
-    });
-    return found;
-};
+const containsProtectedContent = (arg: Token): boolean =>
+    someToken(
+        arg,
+        node =>
+            isProtectedContentNode(node) || (node.is('template') && node.modifier.includes('<!--')),
+        true,
+    );
 
-const deduplicate = (token: Token, mode: DuplicateTemplateArgMode): boolean => {
-    if (!token.is('template')) {
-        return false;
-    }
+const deduplicate = (token: TranscludeToken, mode: DuplicateTemplateArgMode): boolean => {
     const args = token.getAllArgs();
     const groups = new Map<string, typeof args>();
     for (const arg of args) {
@@ -51,10 +44,11 @@ const deduplicate = (token: Token, mode: DuplicateTemplateArgMode): boolean => {
 
     let changed = false;
     for (const [name, group] of groups) {
-        const last = group.at(-1);
+        const lastIndex = group.length - 1;
+        const last = group[lastIndex];
         if (
             !name ||
-            group.length < 2 ||
+            lastIndex < 1 ||
             !last ||
             group.some(
                 arg =>
@@ -66,18 +60,32 @@ const deduplicate = (token: Token, mode: DuplicateTemplateArgMode): boolean => {
         ) {
             continue;
         }
-        const earlier = group.slice(0, -1);
         if (mode === 'identical') {
             const value = last.lastChild.toString();
-            if (earlier.some(arg => arg.lastChild.toString() !== value)) {
+            let allIdentical = true;
+            for (let i = 0; i < lastIndex; i++) {
+                if (group[i]?.lastChild.toString() !== value) {
+                    allIdentical = false;
+                    break;
+                }
+            }
+            if (!allIdentical) {
                 continue;
             }
         }
-        if (earlier.some(containsProtectedContent)) {
+        let hasProtected = false;
+        for (let i = 0; i < lastIndex; i++) {
+            const arg = group[i];
+            if (arg !== undefined && containsProtectedContent(arg)) {
+                hasProtected = true;
+                break;
+            }
+        }
+        if (hasProtected) {
             continue;
         }
-        for (const arg of earlier) {
-            arg.remove();
+        for (let i = 0; i < lastIndex; i++) {
+            group[i]?.remove();
         }
         changed = true;
     }
@@ -104,15 +112,14 @@ export const duplicateTemplateArg = defineRule<DuplicateTemplateArgOptions>()({
     run({ root, options, parsedOptions }): boolean {
         const mode =
             (parsedOptions as DuplicateTemplateArgMode | undefined) ?? parseOptions(options);
-        const templates: Token[] = [];
+        const templates: TranscludeToken[] = [];
         const [, , , subst] = readNodeConfig(root).parserFunction;
         walkTokens(root, token => {
             if (isProtectedContentNode(token)) {
                 return false;
             }
             if (token.is('template')) {
-                const modifier = token.modifier.replaceAll(/<!--[\s\S]*?(?:-->|$)/gu, '').trim();
-                if (modifier && subst.includes(modifier.slice(0, -1).toLowerCase())) {
+                if (hasTransclusionModifier(token.modifier, subst)) {
                     return false;
                 }
                 templates.push(token);
@@ -122,8 +129,9 @@ export const duplicateTemplateArg = defineRule<DuplicateTemplateArgOptions>()({
 
         // 由内向外比较，避免内层去重后外层需要再运行一次。
         let changed = false;
-        for (const token of templates.reverse()) {
-            if (deduplicate(token, mode)) {
+        for (let i = templates.length - 1; i >= 0; i--) {
+            const token = templates[i];
+            if (token !== undefined && deduplicate(token, mode)) {
                 changed = true;
             }
         }

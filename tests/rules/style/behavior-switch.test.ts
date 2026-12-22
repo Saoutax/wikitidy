@@ -276,4 +276,42 @@ describe('style/behavior-switch 额外行为', () => {
             warnings: [],
         });
     });
+
+    it('normalizes insensitive switches whose doubleUnderscore[2] canonical value has mixed case', () => {
+        const base = Parser.getConfig();
+        const customConfig: ConfigData = {
+            ...base,
+            doubleUnderscore: [
+                [...base.doubleUnderscore[0], 'tostring'],
+                [...base.doubleUnderscore[1]],
+                {
+                    ...base.doubleUnderscore[2],
+                    tostring: 'toString',
+                    TOSTRING: 'toString',
+                },
+                { ...base.doubleUnderscore[3] },
+            ],
+        };
+
+        const options = {
+            categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
+            rules: { 'style/behavior-switch': 'on' } as const,
+        };
+        const root = Parser.parse('__tostring__', false, undefined, customConfig);
+        const first = tidyAst(root, options);
+        expect(first).toEqual({
+            code: '__TOSTRING__',
+            changed: true,
+            appliedRules: ['style/behavior-switch'],
+            warnings: [],
+        });
+
+        const second = tidyAst(root, options);
+        expect(second).toEqual({
+            code: '__TOSTRING__',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
 });

@@ -121,10 +121,7 @@ export const nodeEndsWithNewline = (node: AstChild): boolean => {
         const last = node.lastChild.lastChild;
         return last !== undefined && nodeEndsWithNewline(last);
     }
-    if (node.is('table')) {
-        return node.closed ? false : node.toString().endsWith('\n');
-    }
-    if (node.is('comment')) {
+    if (node.is('table') || node.is('comment')) {
         return node.closed ? false : node.toString().endsWith('\n');
     }
     if (node.is('ext')) {
@@ -166,11 +163,35 @@ export const replaceChildrenInPlace = (
     container: Token,
     parts: ReadonlyArray<Token | string>,
 ): void => {
-    for (let i = container.childNodes.length - 1; i >= 0; i--) {
-        container.childNodes[i]?.remove();
-    }
-    container.append(...parts);
+    container.replaceChildren(...parts);
     container.normalize();
+};
+
+/**
+ * 深度优先查找 `root` 下是否存在满足 `predicate` 的非文本节点，命中即刻短路终止遍历。
+ *
+ * 默认仅检查子孙节点（不含 `root` 本身）；将 `includeRoot` 设为 `true` 时同时检查 `root`。
+ */
+export const someToken = (
+    root: Token,
+    predicate: (token: Token) => boolean,
+    includeRoot = false,
+): boolean => {
+    const stack: Token[] = [root];
+
+    for (let token = stack.pop(); token !== undefined; token = stack.pop()) {
+        if ((includeRoot || token !== root) && predicate(token)) {
+            return true;
+        }
+        const { childNodes } = token;
+        for (let i = childNodes.length - 1; i >= 0; i--) {
+            const child = childNodes[i];
+            if (child !== undefined && child.type !== 'text') {
+                stack.push(child);
+            }
+        }
+    }
+    return false;
 };
 
 /**
@@ -231,15 +252,7 @@ export const walkNodeRanges = (
  * 借助 `root.json()` 提供的偏移收集区间。
  */
 export const collectProtectedContentSpans = (root: Token): Array<readonly [number, number]> => {
-    let hasProtected = false;
-    walkTokens(root, token => {
-        if (token !== root && isProtectedContentNode(token)) {
-            hasProtected = true;
-            return false;
-        }
-        return !hasProtected;
-    });
-    if (!hasProtected) {
+    if (!someToken(root, isProtectedContentNode)) {
         return [];
     }
 

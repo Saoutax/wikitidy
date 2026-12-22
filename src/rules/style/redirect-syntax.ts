@@ -51,6 +51,6 @@ export const redirectSyntax = defineRule({
         }
 
         syntaxToken.replaceChildren(CANONICAL_REDIRECT_SYNTAX);
-        return syntaxToken.toString() !== raw;
+        return true;
     },
 });

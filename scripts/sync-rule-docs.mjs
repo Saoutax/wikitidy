@@ -157,9 +157,9 @@ const formatMarkdown = async (filePath, content, oxfmtOptions) => {
     return result.code;
 };
 
-const syncFile = async (filePath, nextContent, oxfmtOptions, isCheck, staleFiles) => {
+const syncFile = async (filePath, prevRaw, nextContent, oxfmtOptions, isCheck, staleFiles) => {
     const formatted = await formatMarkdown(filePath, nextContent, oxfmtOptions);
-    const prevContent = (await fs.readFile(filePath, 'utf8')).replaceAll('\r\n', '\n');
+    const prevContent = prevRaw.replaceAll('\r\n', '\n');
     if (prevContent === formatted) {
         return;
     }
@@ -213,7 +213,7 @@ const syncLocaleDocs = async (
         }
         const frontmatter = buildFrontmatter(meta, defaultCategories);
         const nextContent = replaceFrontmatter(raw, frontmatter);
-        await syncFile(docPath, nextContent, oxfmtOptions, isCheck, staleFiles);
+        await syncFile(docPath, raw, nextContent, oxfmtOptions, isCheck, staleFiles);
 
         tableEntries.push({
             meta,
@@ -242,7 +242,7 @@ const syncLocaleDocs = async (
     const indexRaw = await fs.readFile(localeConfig.indexPath, 'utf8');
     const table = buildRulesTable(tableEntries, localeConfig);
     const nextIndex = replaceRulesTable(indexRaw, table, indexRelPath);
-    await syncFile(localeConfig.indexPath, nextIndex, oxfmtOptions, isCheck, staleFiles);
+    await syncFile(localeConfig.indexPath, indexRaw, nextIndex, oxfmtOptions, isCheck, staleFiles);
 };
 
 const main = async () => {

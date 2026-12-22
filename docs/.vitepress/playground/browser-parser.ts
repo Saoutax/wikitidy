@@ -39,6 +39,18 @@ interface BrowserCategory extends CategoryToken {
     getAttribute(key: 'config'): Config;
 }
 
+const interwikiPatternCache = new WeakMap<readonly string[], RegExp>();
+
+/** 按配置中的跨维基前缀数组引用缓存编译后的前缀匹配正则。 */
+const getInterwikiPattern = (interwiki: readonly string[]): RegExp => {
+    let pattern = interwikiPatternCache.get(interwiki);
+    if (!pattern) {
+        pattern = new RegExp(`^(${interwiki.join('|')})\\s*:`, 'iu');
+        interwikiPatternCache.set(interwiki, pattern);
+    }
+    return pattern;
+};
+
 /** 给分类链接恢复跨维基前缀，匹配当前解析配置中的别名和空白规则。 */
 const prepareCategoryTitles = (sample: CategoryToken): void => {
     const readLink = getBrowserGetter<CategoryToken, CategoryToken['link']>(sample, 'link');
@@ -54,7 +66,7 @@ const prepareCategoryTitles = (sample: CategoryToken): void => {
                         .toString()
                         .replaceAll('_', ' ')
                         .replace(/^\s*:?\s*/u, '');
-                    const match = new RegExp(`^(${interwiki.join('|')})\\s*:`, 'iu').exec(target);
+                    const match = getInterwikiPattern(interwiki).exec(target);
                     prefix = match?.[1]?.toLowerCase() ?? '';
                 }
                 link.interwiki = prefix;
