@@ -336,15 +336,101 @@ export const collectProtectedContentSpans = (root: Token): Array<readonly [numbe
     return spans;
 };
 
-/** 判断 `root` 中给定字符偏移 `index` 所在的节点及其祖先链是否包含指定类型的节点。 */
-export const hasAncestorAtIndex = (
+/**
+ * 创建基于单次 `root.json()` 快照的偏移定位器，等价于 `root.elementFromIndex(index)`，
+ * 但在同一只读 AST 上批量查询时将复杂度由 O(M * N) 降至 O(N + M * log N)。
+ *
+ * `root.json()` 延迟到首次查询时才构建；仅适用于未被原地修改的只读 AST（如 `lint-fix` 阶段）。
+ */
+export const createElementIndexLocator = (root: Token): ((index: number) => Token | undefined) => {
+    let jsonRoot: AST | undefined;
+
+    return (rawIndex: number): Token | undefined => {
+        jsonRoot ??= root.json();
+        const [baseOffset, rootEnd] = jsonRoot.range;
+        const length = rootEnd - baseOffset;
+        if (Math.abs(rawIndex) > length) {
+            return undefined;
+        }
+        const target = baseOffset + (rawIndex < 0 ? rawIndex + length : rawIndex);
+
+        let current: AstChild = root;
+        let jsonCurrent: AST = jsonRoot;
+
+        while (current.type !== 'text') {
+            const childNodes: readonly AstChild[] = current.childNodes;
+            const jsonChildren = jsonCurrent.childNodes;
+            if (jsonChildren === undefined || jsonChildren.length === 0) {
+                break;
+            }
+
+            // 二分查找首个 range[1] >= target 的子节点。
+            let lo = 0;
+            let hi = jsonChildren.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >>> 1;
+                const midNode = jsonChildren[mid];
+                if (midNode !== undefined && midNode.range[1] < target) {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+
+            let descended = false;
+            for (let i = lo; i < childNodes.length && i < jsonChildren.length; i++) {
+                const jsonChild = jsonChildren[i];
+                const child: AstChild | undefined = childNodes[i];
+                if (jsonChild === undefined || child === undefined) {
+                    break;
+                }
+                const [childStart, childEnd] = jsonChild.range;
+                if (childStart > target) {
+                    break;
+                }
+                if (childEnd > target) {
+                    current = child;
+                    jsonCurrent = jsonChild;
+                    descended = true;
+                    break;
+                }
+                if (childEnd === target && childEnd > childStart) {
+                    const nextSibling = child.nextSibling;
+                    if (
+                        nextSibling === undefined ||
+                        nextSibling.type === 'text' ||
+                        (child.type !== 'text' &&
+                            (child.toString().trim() !== '' ||
+                                nextSibling.toString().trim() === ''))
+                    ) {
+                        current = child;
+                        jsonCurrent = jsonChild;
+                        descended = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!descended) {
+                break;
+            }
+        }
+
+        return current.type === 'text' ? current.parentNode : current;
+    };
+};
+
+/** 创建基于 `createElementIndexLocator` 的祖先类型检查器，避免多次重复全树偏移扫描。 */
+export const createAncestorAtIndexChecker = (
     root: Token,
-    index: number,
     types: ReadonlySet<string>,
-): boolean => {
-    const target = root.elementFromIndex(index);
-    if (target === undefined) {
-        return false;
-    }
-    return types.has(target.type) || target.getAncestors().some(node => types.has(node.type));
+): ((index: number) => boolean) => {
+    const locate = createElementIndexLocator(root);
+    return (index: number): boolean => {
+        const target = locate(index);
+        if (target === undefined) {
+            return false;
+        }
+        return types.has(target.type) || target.getAncestors().some(node => types.has(node.type));
+    };
 };

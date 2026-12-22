@@ -1,5 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { TextPatch, Token } from '../../core/types.js';
+import { createElementIndexLocator } from '../../utils/ast.js';
 import { collectLintFixes } from './collect-lint-fixes.js';
 
 const RULE_ID = 'lint/duplicate-attribute';
@@ -35,6 +36,7 @@ export const duplicateAttribute = defineRule({
         defaultEnabled: true,
     },
     fix({ root, errors }): TextPatch[] {
+        const locateElement = createElementIndexLocator(root);
         return collectLintFixes(errors, (error, fix) => {
             if (
                 error.rule !== 'no-duplicate' ||
@@ -45,8 +47,7 @@ export const duplicateAttribute = defineRule({
                 return false;
             }
             // 诊断从属性名开始，最近的属性祖先即被删除的属性。
-            const attribute = root
-                .elementFromIndex(error.startIndex)
+            const attribute = locateElement(error.startIndex)
                 ?.getAncestors()
                 .find(
                     parent =>

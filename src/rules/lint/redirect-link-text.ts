@@ -1,6 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { TextPatch } from '../../core/types.js';
-import { hasAncestorAtIndex } from '../../utils/ast.js';
+import { createAncestorAtIndexChecker } from '../../utils/ast.js';
 import { collectLintFixes } from './collect-lint-fixes.js';
 
 const RULE_ID = 'lint/redirect-link-text';
@@ -23,6 +23,7 @@ export const redirectLinkText = defineRule({
         defaultEnabled: true,
     },
     fix({ source, root, errors }): TextPatch[] {
+        const isInRedirect = createAncestorAtIndexChecker(root, REDIRECT_CONTEXT_TYPES);
         return collectLintFixes(
             errors,
             (error, fix) =>
@@ -30,7 +31,7 @@ export const redirectLinkText = defineRule({
                 fix.text === '' &&
                 fix.range[1] > fix.range[0] &&
                 source[fix.range[0]] === '|' &&
-                hasAncestorAtIndex(root, fix.range[0], REDIRECT_CONTEXT_TYPES),
+                isInRedirect(fix.range[0]),
         );
     },
 });

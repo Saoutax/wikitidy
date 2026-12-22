@@ -1,6 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { TextPatch } from '../../core/types.js';
-import { hasAncestorAtIndex } from '../../utils/ast.js';
+import { createAncestorAtIndexChecker } from '../../utils/ast.js';
 import { collectLintFixes } from './collect-lint-fixes.js';
 
 const RULE_ID = 'lint/charinsert-whitespace';
@@ -22,13 +22,14 @@ export const charinsertWhitespace = defineRule({
         defaultEnabled: true,
     },
     fix({ source, root, errors }): TextPatch[] {
+        const isInCharinsert = createAncestorAtIndexChecker(root, CHARINSERT_CONTEXT_TYPES);
         return collectLintFixes(
             errors,
             (error, fix) =>
                 error.rule === 'no-ignored' &&
                 fix.text === '' &&
                 /^\s+$/u.test(source.slice(fix.range[0], fix.range[1])) &&
-                hasAncestorAtIndex(root, fix.range[0], CHARINSERT_CONTEXT_TYPES),
+                isInCharinsert(fix.range[0]),
         );
     },
 });

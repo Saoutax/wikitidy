@@ -1,6 +1,6 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { TextPatch } from '../../core/types.js';
-import { hasAncestorAtIndex } from '../../utils/ast.js';
+import { createAncestorAtIndexChecker } from '../../utils/ast.js';
 import { collectLintFixes } from './collect-lint-fixes.js';
 
 const RULE_ID = 'lint/useless-fragment';
@@ -28,6 +28,7 @@ export const uselessFragment = defineRule({
         defaultEnabled: true,
     },
     fix({ source, root, errors }): TextPatch[] {
+        const isInFragmentContext = createAncestorAtIndexChecker(root, FRAGMENT_CONTEXT_TYPES);
         return collectLintFixes(
             errors,
             (error, fix) =>
@@ -35,7 +36,7 @@ export const uselessFragment = defineRule({
                 fix.text === '' &&
                 fix.range[1] > fix.range[0] &&
                 source[fix.range[0]] === '#' &&
-                hasAncestorAtIndex(root, fix.range[0], FRAGMENT_CONTEXT_TYPES),
+                isInFragmentContext(fix.range[0]),
         );
     },
 });
