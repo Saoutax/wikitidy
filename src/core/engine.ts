@@ -172,11 +172,3 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
  */
 export const runTidy = (enabled: readonly EnabledRule[], wikitext: string): TidyResult =>
     runTidyWithPlan(compilePlan(enabled), wikitext);
-
-/**
- * 仅执行 AST 阶段整理（`ast-fix` -> `ast-format`）。
- *
- * 已启用的 `lint-fix` 规则因依赖源码偏移会被跳过并通过 `warnings` 提示。
- */
-export const runTidyAst = (enabled: readonly EnabledRule[], root: Token): TidyResult =>
-    runTidyAstWithPlan(compilePlan(enabled), root);

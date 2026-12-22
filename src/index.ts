@@ -1,16 +1,15 @@
 import { resolveRules } from './core/config.js';
-import {
-    compilePlan,
-    runTidy,
-    runTidyAst,
-    runTidyAstWithPlan,
-    runTidyWithPlan,
-} from './core/engine.js';
+import { compilePlan, runTidyAstWithPlan, runTidyWithPlan } from './core/engine.js';
 import type { TidyOptions as CoreTidyOptions, Tidier, TidyResult, Token } from './core/types.js';
 import type { RuleOptionsMap } from './rules/index.js';
 
 /** 面向外部调用方的顶层配置类型，已绑定所有内置规则的 ID 与参数类型。 */
 export type TidyOptions = CoreTidyOptions<RuleOptionsMap>;
+
+/** 零配置的内置规则和选项固定，可在各入口间复用执行计划。 */
+const defaultPlan = compilePlan(resolveRules());
+const planFor = (options: TidyOptions | undefined): ReturnType<typeof compilePlan> =>
+    options === undefined ? defaultPlan : compilePlan(resolveRules(options));
 
 /**
  * 使用内置规则整理 `wikitext` 文本。
@@ -19,11 +18,11 @@ export type TidyOptions = CoreTidyOptions<RuleOptionsMap>;
  * `Parser.parse()` 读取现有 `Parser.config`，不会对其进行任何修改。
  */
 export const tidy = (wikitext: string, options?: TidyOptions): TidyResult =>
-    runTidy(resolveRules(options), wikitext);
+    runTidyWithPlan(planFor(options), wikitext);
 
 /** 预解析并校验一次配置，返回可复用的 `tidy` / `tidyAst` 实例。 */
 export const createTidier = (options?: TidyOptions): Tidier => {
-    const plan = compilePlan(resolveRules(options));
+    const plan = planFor(options);
     return {
         tidy: (wikitext: string) => runTidyWithPlan(plan, wikitext),
         tidyAst: (root: Token) => runTidyAstWithPlan(plan, root),
@@ -37,7 +36,7 @@ export const createTidier = (options?: TidyOptions): Tidier => {
  * 会被跳过并通过 `warnings` 报告。
  */
 export const tidyAst = (root: Token, options?: TidyOptions): TidyResult =>
-    runTidyAst(resolveRules(options), root);
+    runTidyAstWithPlan(planFor(options), root);
 
 export type {
     RuleCategory,
