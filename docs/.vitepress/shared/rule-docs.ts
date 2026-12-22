@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { splitFrontmatter } from './markdown-frontmatter.mjs';
 import {
     CATEGORY_ORDER,
     type DocLocale,
@@ -46,7 +47,7 @@ export const loadRuleDocs = (locale: DocLocale = 'en'): RuleDocEntry[] => {
             }
             const filePath = path.join(categoryDir, dirent.name);
             const raw = fs.readFileSync(filePath, 'utf8');
-            const frontmatter = parseSimpleFrontmatter(raw);
+            const frontmatter = parseSimpleFrontmatter(splitFrontmatter(raw).frontmatter);
             const meta = parseRuleFrontmatter(frontmatter);
             if (!meta) {
                 continue;

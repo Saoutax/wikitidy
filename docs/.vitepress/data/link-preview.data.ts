@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createMarkdownRenderer, defineLoader, type MarkdownRenderer } from 'vitepress';
+import { splitFrontmatter } from '../shared/markdown-frontmatter.mjs';
 import { DOCS_ROOT } from '../shared/rule-docs.js';
 import {
     parseRuleFrontmatter,
@@ -66,14 +67,6 @@ const toCleanRoute = (relativePath: string): string => {
         return `/${rewritten.slice(0, -'index.md'.length)}`;
     }
     return `/${rewritten.slice(0, -'.md'.length)}`;
-};
-
-const stripFrontmatter = (raw: string): string => {
-    const normalized = raw.replaceAll('\r\n', '\n');
-    if (!normalized.startsWith('---\n')) {
-        return normalized;
-    }
-    return normalized.replace(/^---\n[\s\S]*?\n---\n*/u, '');
 };
 
 /** 过滤标题锚点链接与所有嵌套链接标签，仅保留安全的行内格式内容。 */
@@ -194,16 +187,7 @@ const extractFirstSummaryHtml = (
     return fallbackHtml;
 };
 
-const extractHomeHeroMeta = (raw: string): { name: string; tagline: string } | undefined => {
-    const normalized = raw.replaceAll('\r\n', '\n');
-    if (!normalized.startsWith('---\n')) {
-        return undefined;
-    }
-    const endIdx = normalized.indexOf('\n---', 4);
-    if (endIdx === -1) {
-        return undefined;
-    }
-    const block = normalized.slice(4, endIdx);
+const extractHomeHeroMeta = (block: string): { name: string; tagline: string } | undefined => {
     const nameMatch = /^\s*name:\s*(.+)$/mu.exec(block);
     const taglineMatch = /^\s*tagline:\s*(.+)$/mu.exec(block);
     const textMatch = /^\s*text:\s*(.+)$/mu.exec(block);
@@ -229,11 +213,12 @@ export default defineLoader({
             const fullPath = path.join(DOCS_ROOT, relativePath);
             const raw = await fs.readFile(fullPath, 'utf8');
             const route = toCleanRoute(relativePath);
-            const frontmatter = parseSimpleFrontmatter(raw);
+            const { frontmatter: block, body } = splitFrontmatter(raw);
+            const frontmatter = parseSimpleFrontmatter(block);
             const ruleMeta = parseRuleFrontmatter(frontmatter);
 
             if (frontmatter.layout === 'home') {
-                const hero = extractHomeHeroMeta(raw);
+                const hero = extractHomeHeroMeta(block);
                 if (hero) {
                     previews[route] = {
                         titleHtml: hero.name || 'wikitidy',
@@ -243,7 +228,6 @@ export default defineLoader({
                 continue;
             }
 
-            const body = stripFrontmatter(raw);
             const env: Record<string, unknown> = { relativePath };
             const tokens = md.parse(body, env);
 

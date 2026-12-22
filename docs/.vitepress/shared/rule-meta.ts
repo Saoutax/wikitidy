@@ -106,20 +106,10 @@ export const extractRuleIdFromEnv = (env: unknown): string | undefined => {
     return /^(?:zh\/)?rules\/((?:style|lint|hygiene)\/[^/]+)\.md$/u.exec(normalized)?.[1];
 };
 
-/** 从原始 Markdown 文本开头的 frontmatter 块解析简单标量键值对。 */
-export const parseSimpleFrontmatter = (markdown: string): Record<string, string> => {
-    const normalized = markdown.replaceAll('\r\n', '\n');
-    if (!normalized.startsWith('---\n')) {
-        return {};
-    }
-    const endIdx = normalized.indexOf('\n---', 4);
-    if (endIdx === -1) {
-        return {};
-    }
-
-    const block = normalized.slice(4, endIdx);
+/** 从已分离的 Markdown 元数据块中解析简单标量键值对。 */
+export const parseSimpleFrontmatter = (frontmatter: string): Record<string, string> => {
     const result: Record<string, string> = {};
-    for (const line of block.split('\n')) {
+    for (const line of frontmatter.split('\n')) {
         const colonIdx = line.indexOf(':');
         if (colonIdx === -1) {
             continue;

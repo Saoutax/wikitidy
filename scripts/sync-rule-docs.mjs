@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { format } from 'oxfmt';
 import { createServer } from 'vite';
+import { splitFrontmatter } from '../docs/.vitepress/shared/markdown-frontmatter.mjs';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 
@@ -88,11 +89,7 @@ const buildFrontmatter = (meta, defaultCategories) => {
 };
 
 const replaceFrontmatter = (content, frontmatter) => {
-    const normalized = content.replaceAll('\r\n', '\n');
-    // 仅当文档以 frontmatter 开头时才剥离，避免把正文首个 `---...---` 块误当 frontmatter。
-    const body = normalized.startsWith('---\n')
-        ? normalized.replace(/^---\n[\s\S]*?\n---\n*/u, '')
-        : normalized;
+    const { body } = splitFrontmatter(content);
     return `${frontmatter}\n\n${body}`;
 };
 
