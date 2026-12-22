@@ -10,6 +10,9 @@ runRuleTests(extlinkSpace, {
         '[https://example.com 示例链接]',
         '[https://example.com {{模板}} 文本]',
         '[https://example.com <!--注释-->文本]',
+        '[https://example.com\t] [https://example.org]',
+        '[https://example.com\t<!--注释-->] [https://example.org]',
+        '[https://example.com\t<nowiki/>]',
         '<nowiki>[https://example.com   不改写]</nowiki>',
         '<pre>[https://example.com   不改写]</pre>',
         '<pre format="wikitext">[https://example.com   不改写]</pre>',
@@ -34,6 +37,10 @@ runRuleTests(extlinkSpace, {
         {
             input: '[https://example.com   <!--注释-->文本]',
             output: '[https://example.com <!--注释-->文本]',
+        },
+        {
+            input: '[https://example.com  <!--注释-->] [https://example.org]',
+            output: '[https://example.com <!--注释-->] [https://example.org]',
         },
         {
             input: '[https://example.com   ]',

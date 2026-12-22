@@ -398,6 +398,26 @@ describe('pipeline', () => {
 
 describe('tidyAst', () => {
     it.each([
+        ['[https://example.com  示例]', { 'style/extlink-space': 'on' }],
+        ['__notoc__', { 'style/behavior-switch': 'on' }],
+        ['<br>', { 'style/void-tag-style': ['on', { style: 'xhtml' }] }],
+    ] as const)('原地整理 %s 时不替换调用方传入的根节点', (input, rules) => {
+        const options: TidyOptions = { categories: { style: 'off' }, rules };
+        const parent = Parser.parse(input);
+        const subtree = parent.firstChild;
+        if (!subtree || subtree.type === 'text') {
+            throw new Error('需要解析出可传入 tidyAst 的子节点');
+        }
+        const unchanged = { code: input, changed: false, appliedRules: [], warnings: [] };
+        expect(tidyAst(subtree, options)).toEqual(unchanged);
+        expect(parent.firstChild).toBe(subtree);
+        expect(parent.toString()).toBe(input);
+        subtree.remove();
+        expect(tidyAst(subtree, options)).toEqual(unchanged);
+        expect(tidy(input, options).changed).toBe(true);
+    });
+
+    it.each([
         ['<!--line  \n-->', 'comment'],
         ['<poem>line  \n</poem>', 'ext'],
         ['<nowiki>line  \n</nowiki>', 'ext-inner'],

@@ -93,6 +93,25 @@ runRuleTests(voidTagStyle, {
 });
 
 describe('style/void-tag-style 额外行为', () => {
+    it('保留站点配置中不属于空元素的同名 HTML 标签', () => {
+        const base = Parser.getConfig();
+        const root = Parser.parse('<WBR />文本', false, undefined, {
+            ...base,
+            html: [
+                base.html[0],
+                [...base.html[1], 'wbr'],
+                base.html[2].filter(tag => tag !== 'wbr'),
+            ],
+        });
+        expect(root.firstChild?.type).toBe('html');
+        expect(tidyAst(root, { rules: { 'style/void-tag-style': 'on' } })).toEqual({
+            code: '<WBR />文本',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
     it('零配置下默认关闭，不会改写空元素', () => {
         const result = tidy('甲<br />乙<hr/>丙');
         expect(result.code).toBe('甲<br />乙<hr/>丙');

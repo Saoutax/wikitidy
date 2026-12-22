@@ -1,5 +1,9 @@
 import Parser from 'wikiparser-node';
-import { collectProtectedContentSpans, isProtectedContentNode } from '../utils/ast.js';
+import {
+    collectProtectedContentSpans,
+    hasProtectedHtmlFallback,
+    isProtectedContentNode,
+} from '../utils/ast.js';
 import { applyPatches, overlapsSortedSpans, type RulePatch, selectPatches } from './patch.js';
 import {
     type AstEntry,
@@ -54,10 +58,10 @@ export const runAstPhase = (
  */
 const runLintFixPhase = (
     lintFixRules: readonly LintFixEntry[],
+    root: Token,
     source: string,
     reparse: boolean,
 ): { root: Token | undefined; code: string; appliedRules: string[]; warnings: string[] } => {
-    const root = Parser.parse(source);
     const rawErrors = root.lint();
     const protectedSpans = rawErrors.length > 0 ? collectProtectedContentSpans(root) : [];
     const errors =
@@ -107,7 +111,9 @@ const normalizeInput = (source: string): string =>
 export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResult => {
     const cleanInput = normalizeInput(wikitext);
     const hasAstRules = plan.astRules.length > 0;
-    if (plan.lintFixRules.length === 0 && !hasAstRules) {
+    const hasLintRules = plan.lintFixRules.length > 0;
+    const root = hasAstRules || hasLintRules ? Parser.parse(cleanInput) : undefined;
+    if (root === undefined || hasProtectedHtmlFallback(root)) {
         return {
             code: cleanInput,
             changed: cleanInput !== wikitext,
@@ -116,12 +122,15 @@ export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResul
         };
     }
 
-    const lintFix =
-        plan.lintFixRules.length > 0
-            ? runLintFixPhase(plan.lintFixRules, cleanInput, hasAstRules)
-            : { root: Parser.parse(cleanInput), code: cleanInput, appliedRules: [], warnings: [] };
+    const lintFix = hasLintRules
+        ? runLintFixPhase(plan.lintFixRules, root, cleanInput, hasAstRules)
+        : { root, code: cleanInput, appliedRules: [], warnings: [] };
 
-    if (!hasAstRules || lintFix.root === undefined) {
+    if (
+        !hasAstRules ||
+        lintFix.root === undefined ||
+        (lintFix.root !== root && hasProtectedHtmlFallback(lintFix.root))
+    ) {
         return {
             code: lintFix.code,
             changed: lintFix.code !== wikitext,
@@ -152,6 +161,7 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
 
     if (
         plan.astRules.length === 0 ||
+        hasProtectedHtmlFallback(root) ||
         (root.type !== 'root' &&
             (isProtectedContentNode(root) || root.getAncestors().some(isProtectedContentNode)))
     ) {

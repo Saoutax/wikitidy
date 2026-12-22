@@ -1,4 +1,4 @@
-import Parser, { type AST, type Config } from 'wikiparser-node';
+import type { AST, Config } from 'wikiparser-node';
 import type { Token } from '../core/types.js';
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
@@ -8,12 +8,12 @@ export type AstChild = Token['childNodes'][number];
 export type AstText = Extract<AstChild, { readonly type: 'text' }>;
 
 interface ConfigBearer {
-    getAttribute?(key: 'config'): Config | undefined;
+    getAttribute(key: 'config'): Config;
 }
 
-/** 优先读取当前节点绑定的解析配置，缺失时回退至全局 `Parser.getConfig()`。 */
+/** 读取解析时绑定到节点、但未在上游公开类型中声明的站点配置。 */
 export const readNodeConfig = (token: Token): Config =>
-    (token as ConfigBearer).getAttribute?.('config') ?? Parser.getConfig();
+    (token as Token & ConfigBearer).getAttribute('config');
 
 /** MediaWiki 模板命名空间 ID。 */
 export const TEMPLATE_NS = 10;
@@ -194,6 +194,26 @@ export const someToken = (
     return false;
 };
 
+/** 普通 HTML 开始标签与内容不构成子树，无法按扩展标签的方式隔离受保护内容。 */
+export const hasProtectedHtmlFallback = (root: Token): boolean => {
+    const document = root.getRootNode();
+    const { ext, html } = readNodeConfig(document);
+    for (const name of PROTECTED_EXT_TAGS) {
+        if (
+            !ext.includes(name) &&
+            (html[0].includes(name) || html[1].includes(name)) &&
+            someToken(
+                document,
+                token => token.is('html') && token.name === name && !token.closing,
+                true,
+            )
+        ) {
+            return true;
+        }
+    }
+    return false;
+};
+
 /**
  * 按文档顺序深度优先遍历 AST 中的非文本节点。
  *
@@ -215,6 +235,40 @@ export const walkTokens = (root: Token, visit: (token: Token) => boolean | void)
             }
         }
     }
+};
+
+/** 收集嵌入控制节点及其内容，包括解析为独立起止节点的标签之间的兄弟节点。 */
+export const collectIncludeControlContent = (root: Token): ReadonlySet<Token> => {
+    const blocked = new Set<Token>();
+    const opened = new Map<string, number>();
+    walkTokens(root.getRootNode(), token => {
+        if (token.type === 'noinclude') {
+            const raw = token.toString();
+            const match = /^<(\/?)(noinclude|includeonly|onlyinclude)(?=[\s/>])[^>]*>$/iu.exec(raw);
+            const name = match?.[2]?.toLowerCase();
+            if (name !== undefined && !raw.endsWith('/>')) {
+                const depth = opened.get(name) ?? 0;
+                if (match?.[1] === '/') {
+                    if (depth <= 1) {
+                        opened.delete(name);
+                    } else {
+                        opened.set(name, depth - 1);
+                    }
+                } else {
+                    opened.set(name, depth + 1);
+                }
+            }
+        }
+        if (
+            INCLUDE_CONTROL_TYPES.has(token.type) ||
+            opened.size > 0 ||
+            (token.parentNode !== undefined && blocked.has(token.parentNode))
+        ) {
+            blocked.add(token);
+        }
+        return !isProtectedContentNode(token);
+    });
+    return blocked;
 };
 
 /** 按文档顺序遍历节点及其相对根节点的 UTF-16 区间。返回 false 时跳过子树。 */

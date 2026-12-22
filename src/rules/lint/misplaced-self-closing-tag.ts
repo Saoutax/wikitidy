@@ -2,7 +2,7 @@ import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
     type AstChild,
-    INCLUDE_CONTROL_TYPES,
+    collectIncludeControlContent,
     isWhitespaceOnlyHtmlAttrs,
     nodeContainsNewline,
     walkTokens,
@@ -44,11 +44,7 @@ const INLINE_FORMAT_TAGS: ReadonlySet<string> = new Set([
 ]);
 
 /** 遇到这些受保护节点、注释或嵌入控制标签时跳过其内部扫描。 */
-const PROTECTED_NODE_TYPES: ReadonlySet<string> = new Set([
-    'ext',
-    'comment',
-    ...INCLUDE_CONTROL_TYPES,
-]);
+const PROTECTED_NODE_TYPES: ReadonlySet<string> = new Set(['ext', 'comment']);
 
 const hasSameLineClosingLater = (
     children: readonly AstChild[],
@@ -73,7 +69,7 @@ const hasSameLineClosingLater = (
     return false;
 };
 
-const fixContainer = (container: Token): boolean => {
+const fixContainer = (container: Token, includeContent: ReadonlySet<Token>): boolean => {
     const children = container.childNodes;
     const openCounts = new Map<string, number>();
     let changed = false;
@@ -81,6 +77,10 @@ const fixContainer = (container: Token): boolean => {
     for (let i = 0; i < children.length; i++) {
         const child = children[i];
         if (child === undefined) {
+            continue;
+        }
+        if (child.type !== 'text' && includeContent.has(child)) {
+            openCounts.clear();
             continue;
         }
         const isHtml = child.type !== 'text' && child.is('html');
@@ -157,13 +157,14 @@ export const misplacedSelfClosingTag = defineRule({
         defaultEnabled: false,
     },
     run({ root }): boolean {
+        const includeContent = collectIncludeControlContent(root);
         let changed = false;
 
         walkTokens(root, token => {
-            if (PROTECTED_NODE_TYPES.has(token.type)) {
+            if (PROTECTED_NODE_TYPES.has(token.type) || includeContent.has(token)) {
                 return false;
             }
-            if (token.childNodes.length > 0 && fixContainer(token)) {
+            if (token.childNodes.length > 0 && fixContainer(token, includeContent)) {
                 changed = true;
             }
             return true;

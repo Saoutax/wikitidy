@@ -287,6 +287,9 @@ export const behaviorSwitch = defineRule({
             if (!token.is('double-underscore')) {
                 return true;
             }
+            if (token === root) {
+                return false;
+            }
 
             lookup ??= buildTargetLookup(config);
             const raw = token.toString();

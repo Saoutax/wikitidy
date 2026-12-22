@@ -50,6 +50,8 @@ runRuleTests(duplicateCategory, {
         '<!-- 注释 --> 代码 [[Category:A]]\n<!-- 注释 --> 代码 [[Category:A]]',
         '[[Category:A]]*item\n[[Category:A|X]]',
         '[[Category:A]]==标题==\n[[Category:A|X]]',
+        '==标题==[[Category:A|X]]\n==另一个标题==[[Category:A|X]]',
+        '前缀{[[Category:A]]{模板}}\n前缀{[[Category:A]]{另一模板}}',
         '<!-- c -->[[Category:A]] #item\n[[Category:A|X]]',
         '[[Category:A]] {{stub}}\n[[Category:A|X]]',
         '[[Category:A]] {{#if:1|x}}\n[[Category:A|X]]',

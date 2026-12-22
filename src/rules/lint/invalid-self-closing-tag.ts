@@ -3,7 +3,7 @@ import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
 import {
     type AstChild,
-    INCLUDE_CONTROL_TYPES,
+    collectIncludeControlContent,
     isProtectedContentNode,
     isWhitespaceOnlyHtmlAttrs,
     nodeContainsNewline,
@@ -120,6 +120,7 @@ export const invalidSelfClosingTag = defineRule({
         defaultEnabled: false,
     },
     run({ root }): boolean {
+        const includeContent = collectIncludeControlContent(root);
         let cachedConfig: Config | undefined;
         let cachedSets: HtmlTagSets | undefined;
         let changed = false;
@@ -145,6 +146,10 @@ export const invalidSelfClosingTag = defineRule({
             let containerChanged = false;
 
             for (const child of childNodes) {
+                if (child.type !== 'text' && includeContent.has(child)) {
+                    openCounts.clear();
+                    continue;
+                }
                 if (child.type === 'text' || !child.is('html')) {
                     clearOpenCountsOnNewline(child);
                     continue;
@@ -199,10 +204,7 @@ export const invalidSelfClosingTag = defineRule({
         };
 
         walkTokens(root, token => {
-            if (
-                token !== root &&
-                (isProtectedContentNode(token) || INCLUDE_CONTROL_TYPES.has(token.type))
-            ) {
+            if (isProtectedContentNode(token) || includeContent.has(token)) {
                 return false;
             }
             if (token.childNodes.length > 0 && fixContainer(token)) {

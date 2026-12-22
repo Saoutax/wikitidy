@@ -15,7 +15,7 @@ Normalizes the writing style and tag-name casing of attributeless HTML void elem
 
 ## Motivation & Safety
 
-1. **Attributeless, non-closing void elements only**: Applies only to opening or self-closing forms of `br`, `hr`, and `wbr` (such as `<br>`, `<br/>`, `<br />`, `<BR  />`, and `<br\n/>`) and normalizes tag names to lowercase. Tags containing attributes, HTML comments, or templates/parameters (such as `<br class="clear" />`, `<br <!-- c --> />`, or `<br {{{1|}}} />`) are skipped.
+1. **Attributeless, non-closing void elements only**: Applies only to opening or self-closing forms of `br`, `hr`, and `wbr` when the site recognizes them as void elements (such as `<br>`, `<br/>`, `<br />`, `<BR  />`, and `<br\n/>`) and normalizes tag names to lowercase. Tags containing attributes, HTML comments, or templates/parameters (such as `<br class="clear" />`, `<br <!-- c --> />`, or `<br {{{1|}}} />`) are skipped.
 2. **Skips closing tag forms**: Closing forms such as `</br>`, `</br/>`, `</hr>`, and `</wbr>` are outside the scope of style normalization and are left unchanged to avoid altering rendering semantics or overstepping into syntax fixes.
 3. **Protects special contexts**: Automatically skips `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, and other extension tags as well as HTML comments.
 4. **Disabled by default**: Because wiki communities differ in their preference between HTML5 and XHTML style, this rule is disabled by default under zero configuration and must be explicitly enabled in `rules`.

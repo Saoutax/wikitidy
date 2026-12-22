@@ -134,6 +134,74 @@ describe('three-phase pipeline fixture', () => {
 });
 
 describe('multi-rule interaction and conflict regression', () => {
+    it('站点把受保护标签解析成普通 HTML 时跳过全文改写', () => {
+        const input = '<pre>\n正文  \n==标题==\n*条目\n[[Category:A#片段]]\n</pre>\n==外部标题==';
+        const options = { categories: { lint: 'on', hygiene: 'on' } } as const;
+        const previousConfig = Parser.config;
+        const base = Parser.getConfig();
+        const config = { ...base, ext: base.ext.filter(name => name !== 'pre') };
+
+        expect(tidyIdempotently(input, options)).toBe(
+            input.replace('==外部标题==', '== 外部标题 =='),
+        );
+        try {
+            Parser.config = config;
+            expect(tidy(input, options)).toEqual({
+                code: input,
+                changed: false,
+                appliedRules: [],
+                warnings: [],
+            });
+            expect(tidyIdempotently(input, options)).toBe(input);
+        } finally {
+            Parser.config = previousConfig;
+        }
+
+        const ast = Parser.parse(input, false, undefined, config);
+        expect(ast.firstChild?.type).toBe('html');
+        const heading = ast.querySelector('heading');
+        expect(heading).toBeDefined();
+        if (!heading) {
+            throw new Error('需要解析出普通 HTML 开始标签后的同级标题');
+        }
+        expect(tidyAst(heading)).toEqual({
+            code: '==标题==',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+        expect(ast.toString()).toBe(input);
+    });
+
+    it('移除分类时保留伪标题、行内标记边界和预格式化空格行', () => {
+        const input =
+            '==正常标题==\n==不是标题==[[Category:A]]\n{[[Category:B]]{模板}}\n 预格式化\n \n[[Category:C]]\n \n 后续\n[[Category:A]]';
+        const options = {
+            categories: { hygiene: 'on' },
+            rules: { 'style/heading-blank-lines': 'on', 'style/trailing-categories': 'on' },
+        } as const;
+        const output = tidyIdempotently(input, options);
+        expect(output).toBe(
+            '== 正常标题 ==\n==不是标题==[[Category:A]]\n{[[Category:B]]{模板}}\n 预格式化\n \n \n 后续\n\n[[Category:C]]',
+        );
+        expect(Parser.parse(output).querySelectorAll('heading')).toHaveLength(1);
+        expect(Parser.parse(output).querySelectorAll('template')).toHaveLength(0);
+    });
+
+    it('修复嵌入控制区外的自闭合标签，区内及跨界配对保持原样', () => {
+        const input =
+            '<noinclude><b>粗体<b/><span /></noinclude><onlyinclude>{{t|<span />}}</onlyinclude>\n==标题==\n<b>正文<b/><span />';
+        const options = {
+            rules: {
+                'lint/invalid-self-closing-tag': 'on',
+                'lint/misplaced-self-closing-tag': 'on',
+            },
+        } as const;
+        expect(tidyIdempotently(input, options)).toBe(
+            '<noinclude><b>粗体<b/><span /></noinclude><onlyinclude>{{t|<span />}}</onlyinclude>\n== 标题 ==\n<b>正文</b><span></span>',
+        );
+    });
+
     it('拆分表格单元格并修复重复属性时保留表格行文字', () => {
         const input =
             '{|\n|-cory cory of sdsu class=x class=x\n| <span id="a" id="a">x</span>\nb || c\n|}';

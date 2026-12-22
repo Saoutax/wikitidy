@@ -1,22 +1,17 @@
-import Parser, { type Config } from 'wikiparser-node';
+import Parser, { type Config, type ExtLinkToken } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
-import type { Token } from '../../core/types.js';
 import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/extlink-space';
+const LEADING_LABEL_SPACE = /^[ \t]+/u;
 
-const normalizeExtLink = (extLink: Token, config: Config): boolean => {
-    const urlNode = extLink.firstChild;
-    if (urlNode === undefined) {
-        return false;
-    }
-
+const normalizeExtLink = (extLink: ExtLinkToken, config: Config): boolean => {
+    const [urlNode, textNode] = extLink.childNodes;
     const raw = extLink.toString();
     const urlStr = urlNode.toString();
-    const hasText = extLink.childNodes.length > 1;
     const rest = raw.slice(1 + urlStr.length, -1);
 
-    if (!hasText) {
+    if (textNode === undefined) {
         if (rest.length === 0) {
             return false;
         }
@@ -25,15 +20,18 @@ const normalizeExtLink = (extLink: Token, config: Config): boolean => {
     }
 
     let nextSource: string;
-    if (!hasText) {
+    if (textNode === undefined) {
         nextSource = `[${urlStr}]`;
     } else {
-        const textNode = extLink.lastChild;
-        if (textNode === undefined || textNode.type === 'text') {
+        const label = textNode.toString();
+        // 制表符可以是标签本身。移除此类标签会使链接进入自动编号序列。
+        if (
+            LEADING_LABEL_SPACE.test(label) &&
+            !textNode.childNodes.some(child => child.type === 'text' && /[^ \t]/u.test(child.data))
+        ) {
             return false;
         }
-        const trimmed = textNode.toString().replace(/^[ \t]+/u, '');
-        nextSource = trimmed === '' ? `[${urlStr}]` : `[${urlStr} ${trimmed}]`;
+        nextSource = `[${urlStr} ${label.replace(LEADING_LABEL_SPACE, '')}]`;
     }
 
     if (raw === nextSource) {
@@ -42,7 +40,12 @@ const normalizeExtLink = (extLink: Token, config: Config): boolean => {
 
     const parsed = Parser.parse(nextSource, false, undefined, config);
     const replacement = parsed.firstChild;
-    if (parsed.childNodes.length !== 1 || replacement?.type !== 'ext-link') {
+    if (
+        parsed.childNodes.length !== 1 ||
+        !replacement?.is('ext-link') ||
+        replacement.firstChild.toString() !== urlStr ||
+        replacement.childNodes.length !== extLink.childNodes.length
+    ) {
         return false;
     }
 
@@ -56,6 +59,7 @@ const normalizeExtLink = (extLink: Token, config: Config): boolean => {
  * **安全边界（`safe`）**：
  * - 将 URL 与显示文本之间的多个空白（含制表符 `\t`）折叠为单个 ASCII 空格；
  * - 移除无显示文本的外部链接（如 `[https://example.com   ]`）中的尾随空白；
+ * - 若移除标签内的前导空白后无法确定仍有显示文本，则保留原文，避免改变自动编号；
  * - 跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>` 及 HTML 注释内部。
  */
 export const extlinkSpace = defineRule({
@@ -74,8 +78,8 @@ export const extlinkSpace = defineRule({
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }
-            if (token.type === 'ext-link') {
-                if (normalizeExtLink(token, config)) {
+            if (token.is('ext-link')) {
+                if (token !== root && normalizeExtLink(token, config)) {
                     changed = true;
                 }
                 return false;

@@ -10,6 +10,7 @@ import { readBlankLineCountOption, readEnumOption } from '../../utils/options.js
 import {
     compactParts,
     findProtectedPrefixEnd,
+    hasHazardousMetadataRemoval,
     hasIncludeControlTag,
     isPreformattedLine,
     type LineItem,
@@ -146,7 +147,7 @@ const hasOpenTail = (root: Token): boolean => {
  * - 跳过以行首空格开头的预格式化（`<pre>`）行上的节点，并在移走行首节点后剥离新露出的行首空格，
  *   防止意外触发 `<pre>`；
  * - 若移走逻辑行首（含仅前置 HTML 注释）节点后会露出 MediaWiki 行首块级语法或任意非文本节点
- *   （如模板、解析器函数、链接等），保守保留该行首前缀不动；
+ *   （如模板、解析器函数、链接等），保守保留该行首前缀不动；保留可能形成标题或引发行内语法粘连的元数据；
  * - 属于偏主观的页面排版规则（`defaultEnabled: false`），需在配置中显式开启。
  */
 export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
@@ -188,9 +189,10 @@ export const trailingCategories = defineRule<TrailingCategoriesOptions>()({
         const categories: Token[] = [];
         const langlinks: Token[] = [];
         for (const line of lines) {
-            const protectedEnd = isPreformattedLine(line)
-                ? line.items.length
-                : findProtectedPrefixEnd(line.items, isMovableItem);
+            const protectedEnd =
+                isPreformattedLine(line) || hasHazardousMetadataRemoval(line, isMovableItem)
+                    ? line.items.length
+                    : findProtectedPrefixEnd(line.items, isMovableItem);
             for (const [index, item] of line.items.entries()) {
                 if (!isMovableItem(item)) {
                     continue;

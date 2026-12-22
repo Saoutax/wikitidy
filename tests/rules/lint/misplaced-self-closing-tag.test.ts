@@ -36,8 +36,15 @@ runRuleTests(misplacedSelfClosingTag, {
         '<!-- <small>文本<small/> -->',
         // 嵌入控制标签容器内部跳过（非嵌入模式下 `<includeonly>` 形成 `include` 容器）。
         '<includeonly><small>文本<small/></includeonly>',
+        '<noinclude><small>文本<small/></noinclude>',
+        '<onlyinclude>{{t|<small>文本<small/>}}</onlyinclude>',
+        '<small><noinclude>文本</noinclude><small/>',
     ],
     invalid: [
+        {
+            input: '<noinclude><small>文本<small/></noinclude><small>正文<small/>',
+            output: '<noinclude><small>文本<small/></noinclude><small>正文</small>',
+        },
         {
             input: '《广州民国日报》<br/><small>第一百六四号（新闻报道）<small/>',
             output: '《广州民国日报》<br/><small>第一百六四号（新闻报道）</small>',
@@ -103,6 +110,7 @@ describe('lint/misplaced-self-closing-tag default safety', () => {
         for (const input of [
             '<noinclude><small>文本<small/></noinclude>',
             '<onlyinclude><small>文本<small/></onlyinclude>',
+            '<includeonly><small>文本<small/></includeonly>',
         ]) {
             const root = Parser.parse(input, true);
             const result = tidyAst(root, {

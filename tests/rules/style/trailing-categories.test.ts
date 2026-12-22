@@ -88,6 +88,11 @@ runRuleTests(trailingCategories, {
         '[[Category:A]];term:def',
         '[[Category:A]]:indent',
         '[[Category:A]]==标题==',
+        '==标题==[[Category:A]]',
+        '<!--前缀-->==标题==<!--末尾-->[[Category:A]]',
+        '前缀{[[Category:A]]{模板}}',
+        'https://example.com[[Category:A]]suffix',
+        'RF[[Category:A]]C 123',
         '[[Category:A]]----',
         '[[Category:A]]{|\n| a\n|}',
         '<!-- 注释 -->[[Category:A]]*item',
@@ -100,6 +105,10 @@ runRuleTests(trailingCategories, {
         '<!-- 注释 -->[[Category:A]] {{stub}}',
     ],
     invalid: [
+        {
+            input: '[[Category:A]]\n 预格式化\n \n',
+            output: ' 预格式化\n \n\n[[Category:A]]\n',
+        },
         {
             input: '[[Category:A|先]]\n [[Category:A|后]]\n[[Category:B]]\n正文',
             output: '[[Category:A|先]]\n [[Category:A|后]]\n正文\n\n[[Category:B]]',

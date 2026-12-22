@@ -50,8 +50,14 @@ runRuleTests(invalidSelfClosingTag, {
         '<ref name="a" />',
         // 嵌入控制标签容器内部跳过（非嵌入模式下 <includeonly> 形成 include 容器）。
         '<includeonly><div style="clear:both" /></includeonly>',
+        '<noinclude><span /></noinclude>',
+        '<onlyinclude>{{t|<span />}}</onlyinclude>',
     ],
     invalid: [
+        {
+            input: '<noinclude><span /></noinclude><span />',
+            output: '<noinclude><span /></noinclude><span></span>',
+        },
         {
             input: '<div style="clear:both" />',
             output: '<div style="clear:both"></div>',
@@ -169,6 +175,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
         for (const input of [
             '<noinclude><div style="clear:both" /></noinclude>',
             '<onlyinclude><span id="a" /></onlyinclude>',
+            '<includeonly><span /></includeonly>',
         ]) {
             const root = Parser.parse(input, true);
             const result = tidyAst(root, {

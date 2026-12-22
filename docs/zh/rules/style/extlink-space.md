@@ -18,7 +18,7 @@ supportsTidyAst: true
 在 MediaWiki 中，外部链接的网址与显示文本之间只需单个空格分隔；多余空格或制表符在渲染时通常被折叠，清理后可保持源码整洁且不改变链接目标与显示语义：
 
 1. **带文本外部链接**：将 `[https://example.com   示例]` 或 `[https://example.com\t示例]` 规范化为 `[https://example.com 示例]`，同时保留链接文本内部嵌套的模板、注释等节点。
-2. **无文本外部链接**：将 `[https://example.com   ]` 中的尾随空白移除，化简为 `[https://example.com]`。
+2. **无文本外部链接**：将 `[https://example.com   ]` 中的尾随空白移除，化简为 `[https://example.com]`；若显示标签仅含制表符等清理后会变空的内容，则予以保留以避免改变自动编号。
 3. **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`（含 `<pre format="wikitext">`）、`<syntaxhighlight>`、`<poem>`、`<math>` 以及 HTML 注释内部。
 
 ## 示例

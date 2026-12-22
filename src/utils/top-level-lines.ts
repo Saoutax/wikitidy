@@ -159,6 +159,53 @@ export const findProtectedPrefixEnd = <TKind extends string>(
     return LINE_START_BLOCK_SYNTAX.test(leadingTrimmed) ? i : 0;
 };
 
+/** 行内分隔符、实体与媒体维基魔术链接都可能在移除中间节点后跨边界匹配。 */
+const INLINE_SYNTAX_AT_END =
+    /[[\]{}'<>_~&:;/=-]$|&(?:#\w*|[a-z]\w*)$|(?:^|\W)(?:ISBN|ISB|IS|I|RFC|RF|R|PMID|PMI|PM|P)$/iu;
+const INLINE_SYNTAX_AT_START = /^[[\]{}'<>_~&:;/=-]/u;
+
+/** 判断移除元数据后是否会露出潜在标题，或把相邻片段粘成新的行内语法。 */
+export const hasHazardousMetadataRemoval = <TKind extends string>(
+    { items }: LogicalLine<TKind>,
+    isTarget: (item: LineItem<TKind>) => boolean,
+): boolean => {
+    let previous: LineItem<TKind> | undefined;
+    let removed = false;
+    let startsWithEquals = false;
+    let hasTarget = false;
+
+    for (const item of items) {
+        if (isTarget(item)) {
+            hasTarget = true;
+            removed = true;
+            continue;
+        }
+        if (isOtherItem(item) && item.token.type === 'comment') {
+            continue;
+        }
+        if (previous === undefined) {
+            startsWithEquals = isTextItem(item) && /^[ \t]*=/u.test(item.value);
+        } else if (removed) {
+            const left = isTextItem(previous) ? previous.value : undefined;
+            const right = isTextItem(item) ? item.value : undefined;
+            if (
+                !/[ \t]$/u.test(left ?? '') &&
+                !/^[ \t]/u.test(right ?? '') &&
+                (left === undefined ||
+                    right === undefined ||
+                    INLINE_SYNTAX_AT_END.test(left) ||
+                    INLINE_SYNTAX_AT_START.test(right))
+            ) {
+                return true;
+            }
+        }
+        previous = item;
+        removed = false;
+    }
+
+    return hasTarget && startsWithEquals;
+};
+
 /**
  * 从混合行中移除满足 `shouldRemove` 的节点，同时清理相邻水平空白：
  * - 节点两侧均有水平空白时合并为单个空格；
@@ -269,7 +316,10 @@ export const pruneLogicalLines = <TKind extends string>(
         if (!hasRemoved) {
             if (pendingCollapseAfterRemovedLine && isBlankLine(line)) {
                 const prevKept = keptLines.at(-1);
-                if (prevKept === undefined || isBlankLine(prevKept)) {
+                if (
+                    !isPreformattedLine(line) &&
+                    (prevKept === undefined || isBlankLine(prevKept))
+                ) {
                     pendingCollapseAfterRemovedLine = false;
                     continue;
                 }
@@ -305,7 +355,7 @@ export const trimTrailingBlankLines = <TKind extends string>(
 ): void => {
     while (lines.length > 0) {
         const last = lines.at(-1);
-        if (last !== undefined && isBlankOrEmptyLine(last)) {
+        if (last !== undefined && isBlankOrEmptyLine(last) && !isPreformattedLine(last)) {
             lines.pop();
         } else {
             break;

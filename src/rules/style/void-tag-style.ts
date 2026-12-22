@@ -52,7 +52,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
     parseOptions,
     run({ root, options, parsedOptions }): boolean {
         const style = (parsedOptions as VoidTagStyle | undefined) ?? parseOptions(options);
-        const config = style === 'xhtml' ? readNodeConfig(root) : undefined;
+        const config = readNodeConfig(root);
         let changed = false;
 
         walkTokens(root, token => {
@@ -62,7 +62,11 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
             if (!token.is('html')) {
                 return true;
             }
-            if (token.closing || !VOID_TAGS.has(token.name)) {
+            if (
+                token.closing ||
+                !VOID_TAGS.has(token.name) ||
+                !config.html[2].includes(token.name)
+            ) {
                 return false;
             }
             if (!isWhitespaceOnlyHtmlAttrs(token.firstChild)) {
@@ -81,10 +85,14 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
                     token.replaceTag(token.name);
                 }
             } else {
-                const replacement = Parser.parse(target, false, undefined, config).firstChild;
-                if (replacement !== undefined) {
-                    token.replaceWith(replacement);
+                if (token === root) {
+                    return false;
                 }
+                const replacement = Parser.parse(target, false, undefined, config).firstChild;
+                if (!replacement?.is('html')) {
+                    return false;
+                }
+                token.replaceWith(replacement);
             }
 
             changed = true;

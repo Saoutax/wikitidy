@@ -4,6 +4,7 @@ import { nodeEndsWithNewline, replaceChildrenInPlace } from '../../utils/ast.js'
 import {
     compactParts,
     findProtectedPrefixEnd,
+    hasHazardousMetadataRemoval,
     hasIncludeControlTag,
     isPreformattedLine,
     type LineItem,
@@ -157,7 +158,7 @@ const collectRemovableInGroup = (
  *   - 非空 `sortKey` 后再次出现无/空 `sortKey`，或存在多个不同非空 `sortKey`，或含动态目标/`sortKey` 时整组跳过；
  * - 仅处理顶层分类；整页含 `<noinclude>` / `<includeonly>` / `<onlyinclude>` 时整页跳过；
  * - 移除纯分类行时不留空行，仅在本次删除位置局部收口拼接出的多余空行或首尾孤立空行；
- *   保护 `<pre>` 行、行首块级语法以及移除后会暴露到逻辑行首的非文本节点（如模板、魔术字、链接等）。
+ *   保护 `<pre>` 行及其空格行，避免分类移除引发标题、行内语法粘连或暴露到逻辑行首的非文本节点。
  */
 export const duplicateCategory = defineRule({
     meta: {
@@ -182,10 +183,10 @@ export const duplicateCategory = defineRule({
 
         const groups = new Map<string, CategoryOccurrence[]>();
         for (const line of lines) {
-            const preformatted = isPreformattedLine(line);
-            const protectedPrefixEnd = preformatted
-                ? line.items.length
-                : findProtectedPrefixEnd(line.items, isCategoryItem);
+            const protectedPrefixEnd =
+                isPreformattedLine(line) || hasHazardousMetadataRemoval(line, isCategoryItem)
+                    ? line.items.length
+                    : findProtectedPrefixEnd(line.items, isCategoryItem);
 
             for (let i = 0; i < line.items.length; i++) {
                 const item = line.items[i];
@@ -199,7 +200,7 @@ export const duplicateCategory = defineRule({
                 const occurrence: CategoryOccurrence = {
                     token: item.token,
                     sortKey: info.sortKey,
-                    removable: !preformatted && i >= protectedPrefixEnd,
+                    removable: i >= protectedPrefixEnd,
                 };
                 const existing = groups.get(info.key);
                 if (existing !== undefined) {
