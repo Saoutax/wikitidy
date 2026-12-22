@@ -4,6 +4,10 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
     ...oxlintConfig,
     plugins: [...(oxlintConfig.plugins ?? []), 'vue'],
+    rules: {
+        ...oxlintConfig.rules,
+        'typescript/no-unsafe-type-assertion': 'off',
+    },
     ignorePatterns: [
         'dist/**',
         'node_modules/**',
@@ -12,6 +16,28 @@ export default defineConfig({
     ],
     overrides: [
         ...(oxlintConfig.overrides ?? []),
+        {
+            files: ['src/**'],
+            rules: {
+                'unicorn/no-array-sort': 'off',
+            },
+        },
+        {
+            files: ['docs/.vitepress/**'],
+            rules: {
+                'import/no-unassigned-import': ['warn', { allow: ['**/*.css'] }],
+            },
+        },
+        {
+            files: [
+                'docs/.vitepress/playground/client.ts',
+                'docs/.vitepress/playground/tidy.worker.ts',
+            ],
+            rules: {
+                'unicorn/prefer-add-event-listener': 'off',
+                'unicorn/require-post-message-target-origin': 'off',
+            },
+        },
         {
             files: ['docs/.vitepress/**/*.vue'],
             rules: {

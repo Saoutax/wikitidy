@@ -1,31 +1,27 @@
 import type Parser from 'wikiparser-node';
 import type { Config } from 'wikiparser-node';
 import type { HtmlToken } from 'wikiparser-node/dist/internal.js';
-import type { AstChild } from '../../../src/utils/ast.js';
+import { type AstChild, readNodeConfig } from '../../../src/utils/ast.js';
 import { getBrowserGetter } from './browser-prototype.js';
-
-interface BrowserHtmlTag extends HtmlToken {
-    getAttribute(key: 'config'): Config;
-}
 
 /** 补齐 Worker 内三条 HTML 规则用到的标签编辑操作。 */
 export const prepareBrowserHtmlTags = (parser: typeof Parser, sample: HtmlToken): void => {
     const prototype: object = Object.getPrototypeOf(sample);
-    const readClosing = getBrowserGetter<HtmlToken, boolean>(sample, 'closing');
-    const readSelfClosing = getBrowserGetter<HtmlToken, boolean>(sample, 'selfClosing');
+    const readClosing = getBrowserGetter(sample, 'closing');
+    const readSelfClosing = getBrowserGetter(sample, 'selfClosing');
     const serialize = Reflect.get(prototype, 'toString') as (
         this: HtmlToken,
         skip?: boolean,
     ) => string;
     const selfClosing = new WeakMap<HtmlToken, boolean>();
 
-    const parseTag = (source: string, config: Config): BrowserHtmlTag => {
+    const parseTag = (source: string, config: Config): HtmlToken => {
         const root = parser.parse(source, false, undefined, config);
         const tag = root.firstChild;
         if (root.childNodes.length !== 1 || !tag?.is('html') || tag.toString() !== source) {
             throw new Error(`Cannot parse the replacement HTML tag: ${source}`);
         }
-        return tag as BrowserHtmlTag;
+        return tag;
     };
 
     Object.defineProperties(prototype, {
@@ -35,11 +31,8 @@ export const prepareBrowserHtmlTags = (parser: typeof Parser, sample: HtmlToken)
             get(this: HtmlToken): boolean {
                 return selfClosing.get(this) ?? readSelfClosing.call(this);
             },
-            set(this: BrowserHtmlTag, value: boolean) {
-                if (
-                    value &&
-                    (this.closing || this.getAttribute('config').html[0].includes(this.name))
-                ) {
+            set(this: HtmlToken, value: boolean) {
+                if (value && (this.closing || readNodeConfig(this).html[0].includes(this.name))) {
                     throw new Error(`Cannot make <${this.name}> self-closing.`);
                 }
                 selfClosing.set(this, value);
@@ -50,30 +43,27 @@ export const prepareBrowserHtmlTags = (parser: typeof Parser, sample: HtmlToken)
             get(this: HtmlToken): boolean {
                 return readClosing.call(this);
             },
-            set(this: BrowserHtmlTag, value: boolean) {
+            set(this: HtmlToken, value: boolean) {
                 if (this.closing === value) {
                     return;
                 }
                 if (
                     value &&
-                    (this.selfClosing || this.getAttribute('config').html[2].includes(this.name))
+                    (this.selfClosing || readNodeConfig(this).html[2].includes(this.name))
                 ) {
                     throw new Error(`Cannot make <${this.name}> a closing tag.`);
                 }
                 // 配对算法也读取私有的闭合状态，因此改用真正的闭合标签节点。
                 const source = this.toString();
                 const next = value ? `</${source.slice(1)}` : `<${source.slice(2)}`;
-                this.safeReplaceWith(parseTag(next, this.getAttribute('config')));
+                this.safeReplaceWith(parseTag(next, readNodeConfig(this)));
             },
         },
         createElement: {
             configurable: true,
             writable: true,
-            value(this: BrowserHtmlTag, tag: string, options?: { closing?: boolean }): HtmlToken {
-                return parseTag(
-                    `<${options?.closing ? '/' : ''}${tag}>`,
-                    this.getAttribute('config'),
-                );
+            value(this: HtmlToken, tag: string, options?: { closing?: boolean }): HtmlToken {
+                return parseTag(`<${options?.closing ? '/' : ''}${tag}>`, readNodeConfig(this));
             },
         },
         replaceTag: {

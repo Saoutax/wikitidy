@@ -9,6 +9,7 @@ import {
 } from '../../utils/ast.js';
 import { countCodePoints, getEastAsianDisplayWidth } from '../../utils/display-width.js';
 import {
+    getParsedOptions,
     isPlainObject,
     readBooleanOption,
     readEnumOption,
@@ -734,7 +735,7 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
     },
     parseOptions: (options): unknown => parseOptions(options),
     run({ root, options, parsedOptions }): boolean {
-        const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
+        const opts = getParsedOptions(parsedOptions, options, parseOptions);
         let filters: NormalizedTemplateFilters | undefined;
 
         let changed = false;

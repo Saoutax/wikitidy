@@ -3,8 +3,8 @@
 import { buildDiffRows } from './diff.js';
 import { type PlaygroundRequest, type PlaygroundResponse, runPlayground } from './run.js';
 
-const worker = self as unknown as DedicatedWorkerGlobalScope;
-worker.onmessage = ({ data }: MessageEvent<PlaygroundRequest>): void => {
+declare const self: DedicatedWorkerGlobalScope;
+self.onmessage = ({ data }: MessageEvent<PlaygroundRequest>): void => {
     let response: PlaygroundResponse;
     try {
         const result = runPlayground(data);
@@ -12,5 +12,5 @@ worker.onmessage = ({ data }: MessageEvent<PlaygroundRequest>): void => {
     } catch (error) {
         response = { error: error instanceof Error ? error.message : String(error) };
     }
-    worker.postMessage(response);
+    self.postMessage(response);
 };

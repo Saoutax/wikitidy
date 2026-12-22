@@ -205,7 +205,7 @@ const resolveTargetSwitch = (
 
 /** 收集紧邻节点左侧连续文本节点的末行内容（不含换行符）。 */
 const getPrecedingTextLine = (token: Token): string => {
-    const chunks: string[] = [];
+    let line = '';
     for (
         let sibling = token.previousSibling;
         sibling?.type === 'text';
@@ -214,12 +214,11 @@ const getPrecedingTextLine = (token: Token): string => {
         const { data } = sibling;
         const nlIndex = data.lastIndexOf('\n');
         if (nlIndex !== -1) {
-            chunks.push(data.slice(nlIndex + 1));
-            break;
+            return data.slice(nlIndex + 1) + line;
         }
-        chunks.push(data);
+        line = data + line;
     }
-    return chunks.reverse().join('');
+    return line;
 };
 
 /**

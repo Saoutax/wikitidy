@@ -1,5 +1,4 @@
 import type Parser from 'wikiparser-node';
-import type { Config } from 'wikiparser-node';
 import type {
     CategoryToken,
     ConverterToken,
@@ -7,7 +6,7 @@ import type {
     QuoteToken,
     TranscludeToken,
 } from 'wikiparser-node/dist/internal.js';
-import type { AstChild } from '../../../src/utils/ast.js';
+import { type AstChild, readNodeConfig } from '../../../src/utils/ast.js';
 import { prepareBrowserHtmlTags } from './browser-html-tags.js';
 import { findPrototype, getBrowserGetter } from './browser-prototype.js';
 
@@ -35,10 +34,6 @@ const addMethods = (prototype: object, methods: Record<string, unknown>): void =
 
 const DEFINED_CONVERTER_FLAGS: ReadonlySet<string> = new Set(['A', 'T', 'R', 'D', '-', 'H', 'N']);
 
-interface BrowserCategory extends CategoryToken {
-    getAttribute(key: 'config'): Config;
-}
-
 const interwikiPatternCache = new WeakMap<readonly string[], RegExp>();
 
 /** 按配置中的跨维基前缀数组引用缓存编译后的前缀匹配正则。 */
@@ -53,13 +48,13 @@ const getInterwikiPattern = (interwiki: readonly string[]): RegExp => {
 
 /** 给分类链接恢复跨维基前缀，匹配当前解析配置中的别名和空白规则。 */
 const prepareCategoryTitles = (sample: CategoryToken): void => {
-    const readLink = getBrowserGetter<CategoryToken, CategoryToken['link']>(sample, 'link');
+    const readLink = getBrowserGetter(sample, 'link');
     Object.defineProperty(Object.getPrototypeOf(sample) as object, 'link', {
         configurable: true,
-        get(this: BrowserCategory): CategoryToken['link'] {
+        get(this: CategoryToken): CategoryToken['link'] {
             const link = readLink.call(this);
             if (!Object.hasOwn(link, 'interwiki')) {
-                const { interwiki } = this.getAttribute('config');
+                const { interwiki } = readNodeConfig(this);
                 let prefix = '';
                 if (interwiki.length > 0) {
                     const target = this.firstChild
@@ -202,8 +197,7 @@ export const prepareBrowserParser = (
     });
     addMethods(Object.getPrototypeOf(template) as object, {
         getAllArgs(this: TranscludeToken): ParameterToken[] {
-            const index = this.childNodes.findIndex(child => child.type === 'parameter');
-            return index < 0 ? [] : (this.childNodes.slice(index) as ParameterToken[]);
+            return this.childNodes.filter(child => child.type === 'parameter');
         },
     });
     addMethods(Object.getPrototypeOf(quote) as object, {

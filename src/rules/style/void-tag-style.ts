@@ -2,7 +2,7 @@ import Parser from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions } from '../../core/types.js';
 import { isWhitespaceOnlyHtmlAttrs, readNodeConfig, walkTokens } from '../../utils/ast.js';
-import { readEnumOption } from '../../utils/options.js';
+import { getParsedOptions, readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/void-tag-style';
 const STYLE_VALUES = ['html5', 'xhtml'] as const;
@@ -51,7 +51,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
     },
     parseOptions,
     run({ root, options, parsedOptions }): boolean {
-        const style = (parsedOptions as VoidTagStyle | undefined) ?? parseOptions(options);
+        const style = getParsedOptions(parsedOptions, options, parseOptions);
         const config = readNodeConfig(root);
         let changed = false;
 

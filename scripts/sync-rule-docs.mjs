@@ -106,13 +106,15 @@ const extractSummary = (content, summaryHeading, relPath) => {
 };
 
 const sortRules = rules =>
-    [...rules].sort((a, b) => {
+    rules.toSorted((a, b) => {
         const byCat = CATEGORY_ORDER[a.meta.category] - CATEGORY_ORDER[b.meta.category];
         if (byCat !== 0) {
             return byCat;
         }
         return a.meta.id < b.meta.id ? -1 : a.meta.id > b.meta.id ? 1 : 0;
     });
+
+const formatRow = cols => `| ${cols.join(' | ')} |`;
 
 const buildRulesTable = (entries, localeConfig) => {
     const header = localeConfig.tableHeaders;
@@ -125,7 +127,6 @@ const buildRulesTable = (entries, localeConfig) => {
         ];
     });
 
-    const formatRow = cols => `| ${cols.join(' | ')} |`;
     const separator = header.map(() => '---');
     return [formatRow(header), formatRow(separator), ...rows.map(formatRow)].join('\n');
 };

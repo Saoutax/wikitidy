@@ -23,6 +23,17 @@ const makeAstRule = (
     run,
 });
 
+const makeLintRule = (id: string, fix: LintFixRule['fix']): LintFixRule => ({
+    meta: {
+        id,
+        category: 'lint',
+        safety: 'safe',
+        phase: 'lint-fix',
+        defaultEnabled: true,
+    },
+    fix,
+});
+
 describe('default policy', () => {
     it('only enables pure formatting with zero config', () => {
         expect(DEFAULT_CATEGORIES).toEqual({ style: 'on', lint: 'off', hygiene: 'off' });
@@ -153,8 +164,8 @@ describe('config resolution', () => {
 
     it('ignores explicit undefined values in categories and rules', () => {
         const result = tidy('==x==', {
-            categories: { style: undefined } as unknown as TidyOptions['categories'],
-            rules: { 'style/heading-space': undefined } as unknown as TidyOptions['rules'],
+            categories: { style: undefined },
+            rules: { 'style/heading-space': undefined },
         });
         expect(result.code).toBe('== x ==');
         expect(result.appliedRules).toEqual(['style/heading-space']);
@@ -604,17 +615,6 @@ describe('patch handling', () => {
         ).toThrow(RangeError);
     });
     it('surfaces overlapping and out-of-range lint-fix warnings end-to-end through runTidy', () => {
-        const makeLintRule = (id: string, fix: LintFixRule['fix']): LintFixRule => ({
-            meta: {
-                id,
-                category: 'lint',
-                safety: 'safe',
-                phase: 'lint-fix',
-                defaultEnabled: true,
-            },
-            fix,
-        });
-
         const ruleA = makeLintRule('fake/a', () => [{ range: [0, 3], text: 'X' }]);
         const ruleB = makeLintRule('fake/b', () => [
             { range: [2, 5], text: 'Y' },

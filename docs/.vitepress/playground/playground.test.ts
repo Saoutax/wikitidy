@@ -44,13 +44,13 @@ describe('静态试用页', () => {
     });
 
     it('开放全部内置规则并拒绝未知 ID', () => {
-        const expected = rules.map(({ meta }) => meta.id).sort();
-        expect([...playgroundRuleIds].sort()).toEqual(expected);
+        const expected = rules.map(({ meta }) => meta.id).toSorted();
+        expect(playgroundRuleIds.toSorted()).toEqual(expected);
         for (const locale of ['en', 'zh'] as const) {
             expect(
                 loadRuleDocs(locale)
                     .map(({ meta }) => meta.id)
-                    .sort(),
+                    .toSorted(),
             ).toEqual(expected);
         }
         expect(() => runPlayground({ input: '', ruleIds: ['style/unknown'] })).toThrow(RangeError);

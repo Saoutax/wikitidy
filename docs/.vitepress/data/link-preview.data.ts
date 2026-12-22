@@ -187,15 +187,15 @@ const extractFirstSummaryHtml = (
     return fallbackHtml;
 };
 
+const cleanHeroValue = (value: string | undefined): string =>
+    value ? value.trim().replaceAll(/^['"]|['"]$/gu, '') : '';
+
 const extractHomeHeroMeta = (block: string): { name: string; tagline: string } | undefined => {
     const nameMatch = /^\s*name:\s*(.+)$/mu.exec(block);
     const taglineMatch = /^\s*tagline:\s*(.+)$/mu.exec(block);
     const textMatch = /^\s*text:\s*(.+)$/mu.exec(block);
-    const clean = (value: string | undefined): string =>
-        value ? value.trim().replaceAll(/^['"]|['"]$/gu, '') : '';
-
-    const name = clean(nameMatch?.[1]);
-    const tagline = clean(taglineMatch?.[1]) || clean(textMatch?.[1]);
+    const name = cleanHeroValue(nameMatch?.[1]);
+    const tagline = cleanHeroValue(taglineMatch?.[1]) || cleanHeroValue(textMatch?.[1]);
     if (!name && !tagline) {
         return undefined;
     }

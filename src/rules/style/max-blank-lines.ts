@@ -1,7 +1,7 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { type AstText, countTrailingNewlines } from '../../utils/ast.js';
-import { readIntOption } from '../../utils/options.js';
+import { getParsedOptions, readIntOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/max-blank-lines';
 
@@ -80,7 +80,7 @@ export const maxBlankLines = defineRule<MaxBlankLinesOptions>()({
         if (root.type !== 'root') {
             return false;
         }
-        const limit = ((parsedOptions as number | undefined) ?? parseOptions(options)) + 1;
+        const limit = getParsedOptions(parsedOptions, options, parseOptions) + 1;
         let changed = false;
         for (const child of root.childNodes) {
             if (child.type === 'text' && limitBlankLines(child, limit)) {

@@ -11,11 +11,11 @@ export const findPrototype = (sample: object, key: string): object => {
 };
 
 /** 保存原始 getter，兼容层可在对应节点上调用它。 */
-export const getBrowserGetter = <T extends object, Value>(
+export const getBrowserGetter = <T extends object, Key extends keyof T & string>(
     sample: T,
-    key: string,
-): ((this: T) => Value) => {
-    const descriptor: { readonly get?: (this: T) => Value } | undefined =
+    key: Key,
+): ((this: T) => T[Key]) => {
+    const descriptor: { readonly get?: (this: T) => T[Key] } | undefined =
         Object.getOwnPropertyDescriptor(findPrototype(sample, key), key);
     const getter = descriptor?.get;
     if (!getter) {

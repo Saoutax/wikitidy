@@ -1,7 +1,11 @@
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions, Token } from '../../core/types.js';
 import { type AstChild, countTrailingNewlines, isAsciiWhitespaceOnly } from '../../utils/ast.js';
-import { readBlankLineCountOption, readBooleanOption } from '../../utils/options.js';
+import {
+    getParsedOptions,
+    readBlankLineCountOption,
+    readBooleanOption,
+} from '../../utils/options.js';
 
 const RULE_ID = 'style/heading-blank-lines';
 
@@ -218,7 +222,7 @@ export const headingBlankLines = defineRule<HeadingBlankLinesOptions>()({
     },
     parseOptions: (options): unknown => parseOptions(options),
     run({ root, options, parsedOptions, trailingMetadataNodes }): boolean {
-        const opts = (parsedOptions as ResolvedOptions | undefined) ?? parseOptions(options);
+        const opts = getParsedOptions(parsedOptions, options, parseOptions);
         let changed = false;
 
         for (const child of root.childNodes) {
