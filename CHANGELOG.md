@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.4.1
+
+[compare changes](https://github.com/Saoutax/wikitidy/compare/v0.4.0...v0.4.1)
+
+### 🔥 Performance
+
+- **core:** Reuse the default execution plan ([6bc2f6b](https://github.com/Saoutax/wikitidy/commit/6bc2f6b))
+
+### 🩹 Fixes
+
+- **rules:** Keep last same-valued table attribute in duplicate-attribute ([13a393c](https://github.com/Saoutax/wikitidy/commit/13a393c))
+- **core:** Validate explicit configuration properties ([9fbb1e8](https://github.com/Saoutax/wikitidy/commit/9fbb1e8))
+- **rules:** Preserve parsing and AST boundaries ([509fd25](https://github.com/Saoutax/wikitidy/commit/509fd25))
+- **docs:** Preserve Markdown body after empty frontmatter ([97bbd76](https://github.com/Saoutax/wikitidy/commit/97bbd76))
+- **playground:** Show missing final newlines in diffs ([6ce04dd](https://github.com/Saoutax/wikitidy/commit/6ce04dd))
+
+### 💅 Refactors
+
+- Optimize hot paths, simplify rules, and harden validation ([65811b0](https://github.com/Saoutax/wikitidy/commit/65811b0))
+- **rules:** Simplify empty list range checks ([646684b](https://github.com/Saoutax/wikitidy/commit/646684b))
+- **core:** Tighten rule typing and reuse upstream token types ([c116ab4](https://github.com/Saoutax/wikitidy/commit/c116ab4))
+
+### 🏡 Chore
+
+- Resolve oxlint warnings and simplify rule helpers ([cbc5f1f](https://github.com/Saoutax/wikitidy/commit/cbc5f1f))
+
 ## v0.4.0
 
 [compare changes](https://github.com/Saoutax/wikitidy/compare/v0.3.0...v0.4.0)
