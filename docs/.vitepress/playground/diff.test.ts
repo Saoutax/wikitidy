@@ -38,6 +38,15 @@ describe('试用页差异', () => {
         expect(buildDiffRows('未变更\n', '未变更\n')).toEqual([]);
     });
 
+    it.each([
+        ['同一行\n', '同一行', 'add'],
+        ['同一行', '同一行\n', 'del'],
+        ['某行\n旧', '某行\n新\n', 'del'],
+    ])('标出仅一侧缺失的末尾换行 %#', (input, output, kind) => {
+        const missing = buildDiffRows(input, output)?.filter(row => row.missingNewline);
+        expect(missing).toEqual([expect.objectContaining({ kind })]);
+    });
+
     it('差异行数超出显示上限时跳过渲染', () => {
         const lines = '相同内容\n'.repeat(2000);
         expect(buildDiffRows(`${lines}旧`, `${lines}新`)).toBeUndefined();

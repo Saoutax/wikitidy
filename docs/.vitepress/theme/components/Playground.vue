@@ -56,6 +56,7 @@ const messages = {
         diff: 'Diff',
         example: 'Load an example…',
         noDiff: 'No differences.',
+        missingNewline: 'No newline at end of text',
         diffUnavailable: 'This diff is too large to display. Switch to Result to view the output.',
         placeholder: 'Paste wikitext here…',
         examples: [
@@ -108,6 +109,7 @@ const messages = {
         diff: '差异',
         example: '载入示例…',
         noDiff: '没有差异。',
+        missingNewline: '文本末尾无换行符',
         diffUnavailable: '差异过大，请切换到「结果」查看输出。',
         placeholder: '在此粘贴 wikitext…',
         examples: [
@@ -504,7 +506,9 @@ onBeforeUnmount(client.dispose);
                             ><template v-for="(part, i) in row.parts" :key="i"
                                 ><mark v-if="part.mark">{{ part.text }}</mark
                                 ><template v-else>{{ part.text }}</template></template
-                            ></span
+                            ><small v-if="row.missingNewline" class="pg-eof">{{
+                                messages.missingNewline
+                            }}</small></span
                         >
                     </div>
                 </div>
@@ -778,6 +782,11 @@ onBeforeUnmount(client.dispose);
 
 .pg-line {
     min-height: 1.6em;
+}
+
+.pg-eof {
+    margin-inline-start: 0.75em;
+    color: var(--vp-c-text-2);
 }
 
 .pg-row.add mark {

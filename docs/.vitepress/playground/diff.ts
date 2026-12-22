@@ -8,6 +8,7 @@ interface DiffPart {
 export interface DiffRow {
     readonly kind: 'same' | 'add' | 'del';
     readonly parts: readonly DiffPart[];
+    readonly missingNewline?: boolean;
 }
 
 const MAX_DIFF_ROWS = 2000;
@@ -94,6 +95,14 @@ export const buildDiffRows = (input: string, output: string): readonly DiffRow[]
             for (const text of lines) {
                 rows.push({ kind, parts: [{ text, mark: false }] });
             }
+        }
+    }
+    if (input.endsWith('\n') !== output.endsWith('\n')) {
+        const kind = input.endsWith('\n') ? 'add' : 'del';
+        const index = rows.findLastIndex(row => row.kind === kind);
+        const row = rows[index];
+        if (row !== undefined) {
+            rows[index] = { ...row, missingNewline: true };
         }
     }
     return rows;
