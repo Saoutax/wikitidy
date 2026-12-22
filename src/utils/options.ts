@@ -7,10 +7,23 @@ export const isPlainObject = (value: unknown): value is Readonly<Record<string, 
     if (proto === null) {
         return true;
     }
+    const constructor: unknown = Object.getOwnPropertyDescriptor(proto, 'constructor')?.value;
     return (
         Object.getPrototypeOf(proto) === null &&
+        typeof constructor === 'function' &&
+        Function.prototype.toString.call(constructor) ===
+            Function.prototype.toString.call(Object) &&
         Object.prototype.toString.call(value) === '[object Object]'
     );
+};
+
+/** 非法配置的错误信息不依赖该值能否序列化成 JSON。 */
+export const describeOptionValue = (value: unknown): string => {
+    try {
+        return JSON.stringify(value) ?? String(value);
+    } catch {
+        return typeof value;
+    }
 };
 
 /** 读取可选布尔配置项，非法值抛出 `TypeError`。 */
@@ -26,7 +39,7 @@ export const readBooleanOption = (
     if (typeof value === 'boolean') {
         return value;
     }
-    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${JSON.stringify(value)}`);
+    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${describeOptionValue(value)}`);
 };
 
 /** 读取可选枚举字符串配置项，非法值抛出 `TypeError`。 */
@@ -43,7 +56,7 @@ export const readEnumOption = <T extends string>(
     if (typeof value === 'string' && (allowed as readonly string[]).includes(value)) {
         return value as T;
     }
-    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${JSON.stringify(value)}`);
+    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${describeOptionValue(value)}`);
 };
 
 /** 读取可选整数配置项（要求不小于 `min`），非法值抛出 `TypeError`。 */
@@ -60,7 +73,7 @@ export const readIntOption = (
     if (typeof value === 'number' && Number.isInteger(value) && value >= min) {
         return value;
     }
-    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${JSON.stringify(value)}`);
+    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${describeOptionValue(value)}`);
 };
 
 /** 读取可选空行数配置项（仅允许 `0` 或 `1`），非法值抛出 `TypeError`。 */
@@ -76,5 +89,5 @@ export const readBlankLineCountOption = (
     if (value === 0 || value === 1) {
         return value;
     }
-    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${JSON.stringify(value)}`);
+    throw new TypeError(`Invalid "${field}" option for ${ruleId}: ${describeOptionValue(value)}`);
 };

@@ -1,5 +1,5 @@
 import { rules as defaultRules, type RuleOptionsMap } from '../rules/index.js';
-import { isPlainObject } from '../utils/options.js';
+import { describeOptionValue, isPlainObject } from '../utils/options.js';
 import type {
     EnabledRule,
     Rule,
@@ -48,7 +48,9 @@ const readCategorySwitch = (category: RuleCategory, value: unknown): RuleSwitch 
     if (value === 'on' || value === 'off') {
         return value;
     }
-    throw new RangeError(`Invalid category switch for "${category}": ${JSON.stringify(value)}`);
+    throw new RangeError(
+        `Invalid category switch for "${category}": ${describeOptionValue(value)}`,
+    );
 };
 
 /**
@@ -64,10 +66,14 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
     options: TidyOptions<TRules> = {},
     registry: readonly Rule[] = defaultRules,
 ): EnabledRule[] => {
-    const categoriesInput: unknown = options.categories;
+    const categoriesInput: unknown = Object.hasOwn(options, 'categories')
+        ? options.categories
+        : undefined;
     if (categoriesInput !== undefined) {
         if (!isPlainObject(categoriesInput)) {
-            throw new RangeError(`Invalid "categories" option: ${JSON.stringify(categoriesInput)}`);
+            throw new RangeError(
+                `Invalid "categories" option: ${describeOptionValue(categoriesInput)}`,
+            );
         }
         const unknownCategoryKeys = Object.keys(categoriesInput).filter(
             key => key !== 'style' && key !== 'lint' && key !== 'hygiene',
@@ -76,19 +82,26 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
             throw new RangeError(`Unknown categories: ${unknownCategoryKeys.join(', ')}`);
         }
     }
-    const categories: Record<RuleCategory, RuleSwitch> = {
-        style: readCategorySwitch('style', categoriesInput?.style),
-        lint: readCategorySwitch('lint', categoriesInput?.lint),
-        hygiene: readCategorySwitch('hygiene', categoriesInput?.hygiene),
-    };
-    const allowUnsafeValue: unknown = options.allowUnsafe;
+    const categories = { ...DEFAULT_CATEGORIES };
+    if (categoriesInput !== undefined) {
+        for (const category of Object.keys(DEFAULT_CATEGORIES) as RuleCategory[]) {
+            if (Object.hasOwn(categoriesInput, category)) {
+                categories[category] = readCategorySwitch(category, categoriesInput[category]);
+            }
+        }
+    }
+    const allowUnsafeValue: unknown = Object.hasOwn(options, 'allowUnsafe')
+        ? options.allowUnsafe
+        : undefined;
     if (allowUnsafeValue !== undefined && typeof allowUnsafeValue !== 'boolean') {
-        throw new RangeError(`Invalid "allowUnsafe" option: ${JSON.stringify(allowUnsafeValue)}`);
+        throw new RangeError(
+            `Invalid "allowUnsafe" option: ${describeOptionValue(allowUnsafeValue)}`,
+        );
     }
     const allowUnsafe = allowUnsafeValue ?? false;
-    const rulesInput: unknown = options.rules;
+    const rulesInput: unknown = Object.hasOwn(options, 'rules') ? options.rules : undefined;
     if (rulesInput !== undefined && !isPlainObject(rulesInput)) {
-        throw new RangeError(`Invalid "rules" option: ${JSON.stringify(rulesInput)}`);
+        throw new RangeError(`Invalid "rules" option: ${describeOptionValue(rulesInput)}`);
     }
     const overrides: Readonly<Record<string, unknown>> = rulesInput ?? {};
 
@@ -111,7 +124,7 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
         const { category, safety, defaultEnabled, id } = rule.meta;
         let isEnabled =
             categories[category] === 'on' && (safety === 'safe' || allowUnsafe) && defaultEnabled;
-        let ruleOptions: RuleOptions = {};
+        let rawOptions: RuleOptions | undefined;
 
         if (hasOverrides) {
             const override = Object.hasOwn(overrides, id) ? overrides[id] : undefined;
@@ -120,26 +133,27 @@ export const resolveRules = <TRules extends Record<string, object> = RuleOptions
             } else if (override === 'off') {
                 isEnabled = false;
             } else if (Array.isArray(override)) {
-                if (override.length > 2 || override[0] !== 'on') {
+                if (override.length > 2 || !Object.hasOwn(override, 0) || override[0] !== 'on') {
                     throw new RangeError(
                         `Invalid rule config for "${id}": array form must be ["on"] or ["on", options].`,
                     );
                 }
-                const rawOptions: unknown = override[1];
-                if (rawOptions !== undefined && !isPlainObject(rawOptions)) {
+                const value: unknown = Object.hasOwn(override, 1) ? override[1] : undefined;
+                if (value !== undefined && !isPlainObject(value)) {
                     throw new RangeError(`Invalid rule options for "${id}": expected an object.`);
                 }
                 isEnabled = true;
-                // 浅拷贝，避免外部修改 options 影响后续调用。
-                ruleOptions = rawOptions === undefined ? {} : { ...rawOptions };
+                rawOptions = value;
             } else if (override !== undefined) {
                 throw new RangeError(
-                    `Invalid rule config for "${id}": ${JSON.stringify(override)}`,
+                    `Invalid rule config for "${id}": ${describeOptionValue(override)}`,
                 );
             }
         }
 
         if (isEnabled) {
+            // 浅拷贝自有选项，避免继承键或外部修改影响执行计划。
+            const ruleOptions = Object.assign(Object.create(null) as RuleOptions, rawOptions);
             const parsedOptions =
                 rule.parseOptions === undefined ? undefined : rule.parseOptions(ruleOptions);
             enabled.push({ rule, options: ruleOptions, parsedOptions });

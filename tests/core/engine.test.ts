@@ -273,6 +273,30 @@ describe('config resolution', () => {
         }
     });
 
+    it('只读取显式配置，并拒绝伪装成普通对象的嵌套配置', () => {
+        const inherited = Object.create({ categories: { style: 'off' } }) as TidyOptions;
+        expect(tidy('==x==', inherited)).toEqual(tidy('==x=='));
+
+        const fakePrototype = Object.assign(Object.create(null) as object, { style: 'off' });
+        const categories = Object.create(fakePrototype) as NonNullable<TidyOptions['categories']>;
+        expect(() => createTidier({ categories })).toThrow(RangeError);
+    });
+
+    it('即使非法值无法序列化也保留配置错误类型和字段名', () => {
+        const circular: Record<string, unknown> = {};
+        circular.self = circular;
+        expect(() => createTidier({ allowUnsafe: 1n as never })).toThrow(RangeError);
+        expect(() => createTidier({ categories: { style: circular as never } })).toThrow(
+            RangeError,
+        );
+        expect(() => createTidier({ rules: { 'style/heading-space': circular as never } })).toThrow(
+            RangeError,
+        );
+        expect(() =>
+            createTidier({ rules: { 'style/heading-space': ['on', { spacing: 1n as never }] } }),
+        ).toThrow(/Invalid "spacing" option/u);
+    });
+
     it('infers exact rule ids and per-rule option types on TidyOptions', () => {
         type Rules = NonNullable<TidyOptions['rules']>;
         expectTypeOf<Rules['style/heading-space']>().toEqualTypeOf<
