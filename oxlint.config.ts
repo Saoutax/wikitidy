@@ -23,6 +23,12 @@ export default defineConfig({
             },
         },
         {
+            files: ['bench/**/*.bench.ts'],
+            rules: {
+                'vitest/expect-expect': 'off',
+            },
+        },
+        {
             files: ['docs/.vitepress/**'],
             rules: {
                 'import/no-unassigned-import': ['warn', { allow: ['**/*.css'] }],

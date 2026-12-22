@@ -13,6 +13,7 @@ export default defineConfig({
             ...playgroundRuleIds.map(id => `tests/rules/${id}.test.ts`),
             'docs/.vitepress/playground/*.test.ts',
         ],
+        benchmark: { include: [] },
         environment: 'node',
     },
 });

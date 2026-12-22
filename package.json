@@ -34,6 +34,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
+    "bench": "pnpm build && vitest bench --run",
     "build": "vite build && tsc --emitDeclarationOnly",
     "docs:build": "vitepress build docs",
     "docs:check": "node scripts/sync-rule-docs.mjs --check",
