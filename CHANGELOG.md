@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.5.0
+
+[compare changes](https://github.com/Saoutax/wikitidy/compare/v0.4.1...v0.5.0)
+
+### 🚀 Enhancements
+
+- **core:** Add explicit parserConfig option for site-dependent edits ([3fd34ec](https://github.com/Saoutax/wikitidy/commit/3fd34ec))
+
+### 🔥 Performance
+
+- **rules:** Speed up lint-fix offset lookups with indexed AST locator ([d9ffc29](https://github.com/Saoutax/wikitidy/commit/d9ffc29))
+
+### 🏡 Chore
+
+- **bench:** Add Vitest performance benchmark suite ([23203a4](https://github.com/Saoutax/wikitidy/commit/23203a4))
+
 ## v0.4.1
 
 [compare changes](https://github.com/Saoutax/wikitidy/compare/v0.4.0...v0.4.1)
