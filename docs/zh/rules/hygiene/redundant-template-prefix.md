@@ -9,13 +9,16 @@ supportsTidyAst: true
 
 # `hygiene/redundant-template-prefix`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 移除模板调用中冗余的模板命名空间前缀（例如将 `{{Template:Example}}` 化简为 `{{Example}}`），依据当前站点配置动态识别所有模板命名空间别名。
 
 ## 设计动机与安全边界
 
-在 MediaWiki 中，`{{...}}` 默认指向模板命名空间，显式写出 `Template:` 或对应的本地化别名通常是多余的。本规则会依据调用方在 `wikiparser-node` 的 `Parser.config` 中配置的模板命名空间别名（包含大小写、下划线/空格变体、多语言及自定义站点别名），以最小改动剥离冗余前缀、冒号及冒号后紧邻的水平空白，并保留原模板名的大小写、下划线、外侧空白、换行与 HTML 注释。
+在 MediaWiki 中，`{{...}}` 默认指向模板命名空间，显式写出 `Template:` 或对应的本地化别名通常是多余的。本规则依据站点的模板命名空间别名（包含大小写、下划线/空格变体、多语言及自定义站点别名），以最小改动剥离冗余前缀、冒号及冒号后紧邻的水平空白，并保留原模板名的大小写、下划线、外侧空白、换行与 HTML 注释。
 
 对于带引用修饰符（如 `subst:`、`safesubst:`、`msg:`、`raw:` 及其本地化别名）或带冗余前导冒号（如 `{{:Template:Example}}`）的模板调用，本规则会在保留修饰符本身的前提下同样剥离冗余的模板命名空间前缀。
 
@@ -32,21 +35,24 @@ supportsTidyAst: true
 ## 启用方式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 // 方式一：开启 hygiene 分类
 tidy('{{Template:Example|a=1}}', {
+    parserConfig: Parser.getConfig(),
     categories: { hygiene: 'on' },
 });
 
 // 方式二：单独启用本规则
 tidy('{{Template:Example|a=1}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/redundant-template-prefix': 'on' },
 });
 ```
 
 > [!NOTE]
-> 模板命名空间别名以及魔术字、解析器函数冲突校验均读取自调用方配置给 `wikiparser-node` 的 `Parser.config`（调用 `tidyAst()` 时同步遵循已解析文档自身绑定的配置）。如需适配特定维基站点的自定义配置，请在解析前正确配置 `Parser.config`。
+> 模板命名空间别名以及魔术字、解析器函数冲突校验均依据 [`parserConfig`](../../configuration.md#站点配置-parserconfig)。调用 `tidyAst()` 时请传入解析该文档所用的同一份配置。
 
 ## 示例
 

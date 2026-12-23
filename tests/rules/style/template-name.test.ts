@@ -6,6 +6,7 @@ import { runRuleTests } from '../../helpers/rule-tester.js';
 
 const runTemplateName = (input: string, options?: TemplateNameOptions): ReturnType<typeof tidy> => {
     const config: TidyOptions = {
+        parserConfig: Parser.getConfig(),
         categories: { style: 'off', lint: 'off', hygiene: 'off' },
         rules: {
             'style/template-name': options === undefined ? 'on' : ['on', options],
@@ -353,6 +354,7 @@ describe('style/template-name defaults, site config and APIs', () => {
         };
 
         const options: TidyOptions = {
+            parserConfig: customConfig,
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: { 'style/template-name': 'on' },
         };
@@ -395,6 +397,7 @@ describe('style/template-name defaults, site config and APIs', () => {
         };
 
         const options: TidyOptions = {
+            parserConfig: customConfig,
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: { 'style/template-name': 'on' },
         };
@@ -424,6 +427,7 @@ describe('style/template-name defaults, site config and APIs', () => {
 
     it('supports createTidier reuse and rejects invalid options eagerly', () => {
         const tidier = createTidier({
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off' },
             rules: {
                 'style/template-name': ['on', { firstLetter: 'upper', exclude: ['cite web'] }],

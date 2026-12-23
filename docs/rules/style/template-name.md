@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/template-name`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Formats the name of regular template transclusions, supporting first-letter casing, space/underscore unification, collapsing consecutive separators, trimming outer horizontal whitespace, and include/exclude filtering.
@@ -25,9 +28,11 @@ Formats the name of regular template transclusions, supporting first-letter casi
 ### Default Configuration
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy(wikitext, {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/template-name': 'on',
     },
@@ -59,9 +64,11 @@ After:
 ### Custom Options and Include/Exclude Lists
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('{{cite_web|title=A}} {{infobox_person|name=B}}', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/template-name': [
             'on',

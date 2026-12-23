@@ -5,12 +5,36 @@
 所有入口函数（`tidy`、`createTidier`、`tidyAst`）均接受可选的 `TidyOptions` 对象：
 
 ```ts
+import type { Config } from 'wikiparser-node';
+
 export interface TidyOptions {
+    readonly parserConfig?: Config;
     readonly categories?: Partial<Record<'style' | 'lint' | 'hygiene', 'on' | 'off'>>;
     readonly allowUnsafe?: boolean;
     readonly rules?: RulesConfig<RuleOptionsMap>;
 }
 ```
+
+## 站点配置（`parserConfig`）
+
+传入已解析的 `wikiparser-node` 站点配置（例如 `Parser.getConfig()` 的返回值），以启用依赖站点配置的规则：
+
+- **`tidy()`**：整个调用过程均使用传入的 `parserConfig`。
+- **`tidyAst()`**：请传入解析该 AST 时使用的同一份配置。
+- **`createTidier()`**：返回的 `tidy()` 与 `tidyAst()` 方法共用这份配置。
+
+```ts
+import Parser from 'wikiparser-node';
+import { tidy } from 'wikitidy';
+
+const result = tidy('[https://example.com   示例]', {
+    parserConfig: Parser.getConfig(),
+});
+// result.code === '[https://example.com 示例]'
+```
+
+> [!NOTE]
+> 省略 `parserConfig` 时，`tidy()` 仍按解析器当前配置解析文本，`tidyAst()` 仍处理传入的 AST；仅跳过依赖站点配置的改写（例如整理外链空格），并在 `result.warnings` 中列出受影响的规则，其余适用的改写照常执行。
 
 ---
 

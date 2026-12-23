@@ -148,6 +148,7 @@ describe('style/behavior-switch 额外行为', () => {
     it('支持通过 tidyAst 原地改写且二次执行幂等', () => {
         const root = Parser.parse('__无目录__\n__nocc__\n＿＿目次＿＿');
         const first = tidyAst(root, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/behavior-switch': 'on' },
         });
         expect(first.code).toBe('__NOTOC__\n__NOCONTENTCONVERT__\n__TOC__');
@@ -156,6 +157,7 @@ describe('style/behavior-switch 额外行为', () => {
         expect(first.warnings).toEqual([]);
 
         const second = tidyAst(root, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/behavior-switch': 'on' },
         });
         expect(second.code).toBe('__NOTOC__\n__NOCONTENTCONVERT__\n__TOC__');
@@ -207,6 +209,7 @@ describe('style/behavior-switch 额外行为', () => {
 
             // 纯本地化私有开关存在等价半角写法时，将全角下划线转为半角。
             const halfWidthFallback = tidy('＿＿自定义开关＿＿', {
+                parserConfig: Parser.getConfig(),
                 rules: { 'style/behavior-switch': 'on' },
             });
             expect(halfWidthFallback.code).toBe('__自定义开关__');
@@ -214,6 +217,7 @@ describe('style/behavior-switch 额外行为', () => {
 
             // 仅有全角别名而无等价半角别名时，保持原样避免破坏语法。
             const fullWidthOnly = tidy('＿＿仅全角＿＿', {
+                parserConfig: Parser.getConfig(),
                 rules: { 'style/behavior-switch': 'on' },
             });
             expect(fullWidthOnly.code).toBe('＿＿仅全角＿＿');
@@ -221,6 +225,7 @@ describe('style/behavior-switch 额外行为', () => {
 
             // 自定义大小写敏感开关保留配置规定的精确大小写（不盲目转全大写）。
             const customSensitive = tidy('__自定义敏感__', {
+                parserConfig: Parser.getConfig(),
                 rules: { 'style/behavior-switch': 'on' },
             });
             expect(customSensitive.code).toBe('__CustomCase__');
@@ -251,6 +256,7 @@ describe('style/behavior-switch 额外行为', () => {
         };
 
         const options = {
+            parserConfig: Parser.getConfig(customConfig),
             categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
             rules: { 'style/behavior-switch': 'on' } as const,
         };
@@ -294,6 +300,7 @@ describe('style/behavior-switch 额外行为', () => {
         };
 
         const options = {
+            parserConfig: Parser.getConfig(customConfig),
             categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
             rules: { 'style/behavior-switch': 'on' } as const,
         };

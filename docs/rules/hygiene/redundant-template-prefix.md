@@ -9,13 +9,16 @@ supportsTidyAst: true
 
 # `hygiene/redundant-template-prefix`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Removes redundant template namespace prefixes from template transclusions (for example, simplifying `{{Template:Example}}` to `{{Example}}`), dynamically recognizing all template namespace aliases from the active site configuration.
 
 ## Motivation & Safety
 
-In MediaWiki, `{{...}}` defaults to the Template namespace, so explicitly writing `Template:` or a localized alias is usually unnecessary. Using the template namespace aliases configured by the caller in `wikiparser-node`'s `Parser.config` (including case variants, underscore/space variants, multilingual aliases, and custom site aliases), this rule minimally strips the redundant prefix, its colon, and any horizontal whitespace immediately following the colon, while preserving the original template name's casing, underscores, outer whitespace, line breaks, and HTML comments.
+In MediaWiki, `{{...}}` defaults to the Template namespace, so explicitly writing `Template:` or a localized alias is usually unnecessary. Using the site's template namespace aliases (including case variants, underscore/space variants, multilingual aliases, and custom site aliases), this rule minimally strips the redundant prefix, its colon, and any horizontal whitespace immediately following the colon, while preserving the original template name's casing, underscores, outer whitespace, line breaks, and HTML comments.
 
 For template transclusions with transclusion modifiers (such as `subst:`, `safesubst:`, `msg:`, `raw:`, and their localized aliases) or a redundant leading colon (such as `{{:Template:Example}}`), this rule similarly strips the redundant template namespace prefix while preserving the modifier itself.
 
@@ -32,21 +35,24 @@ The following cases are **automatically skipped**:
 ## Usage
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 // Option 1: Enable the hygiene category
 tidy('{{Template:Example|a=1}}', {
+    parserConfig: Parser.getConfig(),
     categories: { hygiene: 'on' },
 });
 
 // Option 2: Enable this rule individually
 tidy('{{Template:Example|a=1}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/redundant-template-prefix': 'on' },
 });
 ```
 
 > [!NOTE]
-> Template namespace aliases as well as magic word and parser function collision checks are read from the `Parser.config` configured by the caller on `wikiparser-node` (when calling `tidyAst()`, the configuration bound to the parsed document is respected). To support custom site configurations, configure `Parser.config` properly before parsing.
+> Template namespace aliases as well as magic word and parser function collision checks are read from [`parserConfig`](../../configuration.md#site-configuration-parserconfig). When using `tidyAst()`, pass the same configuration used to parse the document.
 
 ## Examples
 

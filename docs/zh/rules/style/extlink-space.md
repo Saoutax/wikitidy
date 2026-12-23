@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/extlink-space`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 规范化外部链接 `[url text]` 中网址与显示文本之间的空白为单个 ASCII 空格，并移除无显示文本的外部链接中的多余尾随空白。

@@ -16,6 +16,54 @@ describe('静态试用页', () => {
         expect(Parser.viewOnly).toBe(false);
     });
 
+    it('合并相邻文本并移除空文本，保留链接语法分隔符', () => {
+        const root = Parser.parse('');
+        root.replaceChildren('', '甲', '乙', '');
+        const removed = root.childNodes[2];
+        if (!removed) {
+            throw new Error('需要一个待合并的文本节点');
+        }
+        expect(removed.parentNode).toBe(root);
+        root.normalize();
+        expect(root.childNodes.map(node => node.toString())).toEqual(['甲乙']);
+        expect(removed.parentNode).toBeUndefined();
+        expect(removed.getRootNode()).toBe(removed);
+        root.insertAt(removed);
+        expect(removed.parentNode).toBe(root);
+        expect(root.toString()).toBe('甲乙乙');
+
+        const link = Parser.parse('[[目标|标签]]').firstChild;
+        if (!link?.is('link')) {
+            throw new Error('需要解析出用于验证分隔符的链接节点');
+        }
+        link.insertAt('甲');
+        link.insertAt('乙');
+        const original = link.toString();
+        link.normalize();
+        expect(link.toString()).toBe(original);
+        expect(link.childNodes.slice(-2).map(node => node.toString())).toEqual(['甲', '乙']);
+    });
+
+    it('替换节点后可将原节点插入另一棵语法树', () => {
+        const root = Parser.parse('[https://example.com  甲]');
+        const removed = root.firstChild;
+        const replacement = Parser.parse('[https://example.org 乙]').firstChild;
+        if (!removed?.is('ext-link') || !replacement?.is('ext-link')) {
+            throw new Error('需要两个外链节点');
+        }
+        removed.safeReplaceWith(replacement);
+        expect(root.toString()).toBe('[https://example.org 乙]');
+        expect(replacement.parentNode).toBe(root);
+        expect(removed.parentNode).toBeUndefined();
+        expect(removed.getRootNode()).toBe(removed);
+
+        const destination = Parser.parse('');
+        destination.insertAt(removed);
+        expect(removed.parentNode).toBe(destination);
+        expect(removed.getRootNode()).toBe(destination);
+        expect(destination.toString()).toBe('[https://example.com  甲]');
+    });
+
     it('选择四条默认规则，全部取消时保持输入不变', () => {
         const ruleIds = getDefaultRuleIds(loadRuleDocs('en').map(({ meta }) => meta));
         expect(ruleIds).toEqual([

@@ -5,7 +5,6 @@ import {
     type AstText,
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
-    readNodeConfig,
     TEMPLATE_NS,
     walkTokens,
 } from '../../utils/ast.js';
@@ -45,7 +44,7 @@ const isTemplateNamespaceAlias = (token: Token, candidate: string): boolean => {
 /**
  * 尝试剥离单个模板节点中冗余的模板命名空间前缀，成功修改时返回 `true`。
  */
-const stripRedundantPrefix = (token: Token, config: Config): boolean => {
+const stripRedundantPrefix = (token: Token, getParserConfig: () => Config | undefined): boolean => {
     if (!token.is('template')) {
         return false;
     }
@@ -114,8 +113,12 @@ const stripRedundantPrefix = (token: Token, config: Config): boolean => {
         return false;
     }
 
+    if (!isEquivalentTemplateTitle(token, originalEffective, remainingEffective, true)) {
+        return false;
+    }
+    const config = getParserConfig();
     if (
-        !isEquivalentTemplateTitle(token, originalEffective, remainingEffective, true) ||
+        config === undefined ||
         conflictsWithMagicWordOrModifier(remainingEffective, token.modifier, config)
     ) {
         return false;
@@ -150,15 +153,14 @@ export const redundantTemplatePrefix = defineRule({
         phase: 'ast-fix',
         defaultEnabled: true,
     },
-    run({ root }): boolean {
-        const config = readNodeConfig(root);
+    run({ root, getParserConfig }): boolean {
         let changed = false;
 
         walkTokens(root, token => {
             if (token !== root && isProtectedContentNode(token)) {
                 return false;
             }
-            if (token.is('template') && stripRedundantPrefix(token, config)) {
+            if (token.is('template') && stripRedundantPrefix(token, getParserConfig)) {
                 changed = true;
             }
             return true;

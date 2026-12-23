@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/void-tag-style`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 规范化无属性 HTML 空元素（`br`、`hr`、`wbr`）的书写风格与标签名大小写，支持 `html5`（`<br>`）与 `xhtml`（`<br />`）两种模式。
@@ -43,9 +46,11 @@ supportsTidyAst: true
 ### `xhtml` 模式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const xhtml = tidy('第一行<br>第二行<hr/>第三行<WBR>', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/void-tag-style': ['on', { style: 'xhtml' }],
     },

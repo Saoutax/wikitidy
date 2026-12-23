@@ -7,7 +7,6 @@ import {
     isProtectedContentNode,
     isWhitespaceOnlyHtmlAttrs,
     nodeContainsNewline,
-    readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
 
@@ -117,24 +116,14 @@ export const invalidSelfClosingTag = defineRule({
         order: -15,
         defaultEnabled: false,
     },
-    run({ root }): boolean {
+    run({ root, getParserConfig }): boolean {
         const includeContent = collectIncludeControlContent(root);
-        let cachedConfig: Config | undefined;
         let cachedSets: HtmlTagSets | undefined;
         let changed = false;
 
-        const getTagSets = (token: Token): HtmlTagSets => {
-            const config = readNodeConfig(token);
-            if (cachedConfig !== config || cachedSets === undefined) {
-                cachedConfig = config;
-                cachedSets = buildHtmlTagSets(config);
-            }
-            return cachedSets;
-        };
-
         const fixContainer = (container: Token): boolean => {
-            // `wikiparser-node` 在变更子节点时会替换 `childNodes` 引用，此处持有的数组可安全迭代。
-            const { childNodes } = container;
+            // 只跟踪原有标签，避免将本次插入的闭合标签计入未闭合标签的配对。
+            const childNodes = [...container.childNodes];
             const openCounts = new Map<string, number>();
             const clearOpenCountsOnNewline = (child: AstChild): void => {
                 if (openCounts.size > 0 && nodeContainsNewline(child)) {
@@ -178,7 +167,12 @@ export const invalidSelfClosingTag = defineRule({
                 }
 
                 // 到此满足 !child.closing && child.selfClosing。
-                const { normalTags, flexibleTags, voidTags } = getTagSets(child);
+                const config = getParserConfig();
+                if (config === undefined) {
+                    continue;
+                }
+                cachedSets ??= buildHtmlTagSets(config);
+                const { normalTags, flexibleTags, voidTags } = cachedSets;
                 const isExpandableTag =
                     normalTags.has(tagName) &&
                     !flexibleTags.has(tagName) &&

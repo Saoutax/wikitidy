@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/template-name`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 格式化普通模板调用的名称写法，支持首字母大小写、下划线与空格统一、连续分隔符折叠、外侧水平空白修剪以及黑白名单过滤。
@@ -25,9 +28,11 @@ supportsTidyAst: true
 ### 默认配置
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy(wikitext, {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/template-name': 'on',
     },
@@ -59,9 +64,11 @@ const result = tidy(wikitext, {
 ### 自定义选项与黑白名单
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('{{cite_web|title=A}} {{infobox_person|name=B}}', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/template-name': [
             'on',

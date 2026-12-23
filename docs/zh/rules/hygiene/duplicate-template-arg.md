@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `hygiene/duplicate-template-arg`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 移除普通模板调用中重复出现的命名参数的较早项并保留最后一项，默认仅在整组参数值源码完全一致时清理，也可通过 `mode: 'last'` 无条件仅保留最后一项。
@@ -36,15 +39,18 @@ supportsTidyAst: true
 ## 启用方式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 // 默认模式（'identical'）：仅在同组参数值源码完全一致时去重
 tidy('{{T|name=A|name=A}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/duplicate-template-arg': 'on' },
 });
 
 // 'last' 模式：始终保留最后一项（即使取值不同或最后一项为空）
 tidy('{{T|name=A|name=}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/duplicate-template-arg': ['on', { mode: 'last' }] },
 });
 ```

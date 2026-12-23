@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `lint/invalid-self-closing-tag`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Expands invalid self-closing tags for non-void HTML5 elements in wikitext into paired empty tags (for example, expanding `<div style="clear:both" />` into `<div style="clear:both"></div>` and `<span id="anchor" />` into `<span id="anchor"></span>`), corresponding to MediaWiki Linter's `self-closed-tag` error.
@@ -24,15 +27,17 @@ Visible behavior and safety boundaries during expansion:
 - **Skips `<p />`**: In legacy pages, `<p />` was frequently misused as a line break or paragraph spacer. Because expanding it to `<p></p>` versus rewriting it as `<br />` is semantically ambiguous, it is always left unchanged.
 - **Clear division of responsibilities with related self-closing rules**:
     - Tags that are both closing and self-closing (such as `</b/>` and `</div/>`) are left unchanged and handled by [`lint/self-closing-end-tag`](self-closing-end-tag.md);
-    - When an unclosed start tag with the same name already appears earlier on the same line, an attribute-free (including whitespace-only) self-closing tag (such as `<small>text<small/>` or `<span>text<span />`) is always skipped rather than expanded, avoiding turning a mistyped closing tag into `<small>text<small></small>`. If [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md) is also enabled, common mistyped inline formatting tags are fixed into closing tags first.
+    - When an unclosed start tag with the same name already appears earlier on the same line, an attribute-free (including whitespace-only) self-closing tag (such as `<small>text<small/>` or `<span>text<span />`) is always skipped rather than expanded, avoiding turning a mistyped closing tag into `<small>text<small></small>`. For example, `<span>before<span id="anchor" />after<span />` becomes `<span>before<span id="anchor"></span>after<span />`: the attributed tag is expanded, while the final attribute-free tag stays unchanged because the initial `<span>` is still open. If [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md) is also enabled, common mistyped inline formatting tags are fixed into closing tags first.
 - **Protected contexts**: Automatically skips `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<poem>`, `<math>`, HTML comments, and transclusion control tags such as `<includeonly>`, `<noinclude>`, and `<onlyinclude>`. Extension tags such as `<ref name="a" />` themselves are unaffected, while invalid self-closing HTML tags inside their regular wikitext content (such as `<ref><span id="a" /></ref>`) are still expanded normally.
 
 ## How to Enable
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 tidy('<div style="clear:both" /><span id="anchor" />', {
+    parserConfig: Parser.getConfig(),
     rules: { 'lint/invalid-self-closing-tag': 'on' },
 });
 ```

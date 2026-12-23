@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
 import type { RuleOptionsOf } from '../../src/core/define-rule.js';
 import type { Rule, RuleOptions, TidyOptions } from '../../src/core/types.js';
 import { tidy } from '../../src/index.js';
@@ -28,6 +29,7 @@ export interface RuleCases<TOptions = RuleOptions> {
 
 /** 仅启用当前被测规则，屏蔽分类与安全性默认过滤策略。 */
 const optionsFor = (rule: Rule, ruleOptions?: RuleOptions): TidyOptions => ({
+    parserConfig: Parser.getConfig(),
     categories: { style: 'off', lint: 'off', hygiene: 'off' },
     allowUnsafe: true,
     rules: {

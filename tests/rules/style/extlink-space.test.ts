@@ -70,6 +70,7 @@ describe('style/extlink-space per-AST custom protocol config', () => {
             protocol: `${baseConfig.protocol}|customproto://`,
         };
         const options = {
+            parserConfig: customConfig,
             categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
             rules: { 'style/extlink-space': 'on' } as const,
         };

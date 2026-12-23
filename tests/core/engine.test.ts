@@ -338,10 +338,12 @@ describe('config resolution', () => {
         });
 
         const root = Parser.parse('text');
-        customRule.run({ root, options: { count: 3 } });
+        const parserConfig = Parser.getConfig();
+        const getParserConfig = () => parserConfig;
+        customRule.run({ root, getParserConfig, options: { count: 3 } });
         expect(received).toBe(3);
 
-        customRule.run({ root, options: {}, parsedOptions: 7 });
+        customRule.run({ root, getParserConfig, options: {}, parsedOptions: 7 });
         expect(received).toBe(7);
     });
 
@@ -469,7 +471,11 @@ describe('tidyAst', () => {
         ['__notoc__', { 'style/behavior-switch': 'on' }],
         ['<br>', { 'style/void-tag-style': ['on', { style: 'xhtml' }] }],
     ] as const)('原地整理 %s 时不替换调用方传入的根节点', (input, rules) => {
-        const options: TidyOptions = { categories: { style: 'off' }, rules };
+        const options: TidyOptions = {
+            parserConfig: Parser.getConfig(),
+            categories: { style: 'off' },
+            rules,
+        };
         const parent = Parser.parse(input);
         const subtree = parent.firstChild;
         if (!subtree || subtree.type === 'text') {

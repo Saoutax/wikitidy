@@ -82,11 +82,28 @@ const snippet = (tokens: readonly CodeToken[]): Snippet => ({
 
 /** 生成可直接作为 API 参数的配置对象，以及使用同一对象的调用示例。 */
 export const getPlaygroundSnippets = (
-    options: TidyOptions,
+    options: Omit<TidyOptions, 'parserConfig'>,
 ): Readonly<Record<'call' | 'config', Snippet>> => {
-    const config = formatValue(options, '');
+    const [, ...ruleOptions] = formatValue(options, '');
+    const config: CodeToken[] = [
+        { text: '{\n    ' },
+        { text: 'parserConfig', kind: 'property' },
+        { text: ': Parser.' },
+        { text: 'getConfig', kind: 'function' },
+        { text: '(),\n' },
+        ...(ruleOptions.length > 0 ? ruleOptions : [{ text: '}' }]),
+    ];
+    const parserImport: CodeToken[] = [
+        { text: 'import', kind: 'keyword' },
+        { text: ' Parser ' },
+        { text: 'from', kind: 'keyword' },
+        { text: ' ' },
+        { text: "'wikiparser-node'", kind: 'string' },
+        { text: ';\n' },
+    ];
     return {
         call: snippet([
+            ...parserImport,
             { text: 'import', kind: 'keyword' },
             { text: ' { tidy } ' },
             { text: 'from', kind: 'keyword' },

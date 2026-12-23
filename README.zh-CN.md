@@ -98,6 +98,9 @@ const pages = ['==一==', '==二=='];
 const results = pages.map(text => tidier.tidy(text));
 ```
 
+> [!NOTE]
+> 传入 [`parserConfig`](docs/zh/configuration.md#站点配置-parserconfig)（如 `Parser.getConfig()`）可启用依赖站点配置的改写；调用 `tidyAst()` 时请传入解析该文档所用的同一份配置。省略时，`wikitidy` 会跳过相关改写，并在 `result.warnings` 中列出受影响的规则。
+
 ## 文档导航
 
 在线文档站：<https://saoutax.github.io/wikitidy/zh/>

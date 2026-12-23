@@ -1,11 +1,14 @@
 import Parser, { type Config, type ExtLinkToken } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
-import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/extlink-space';
 const LEADING_LABEL_SPACE = /^[ \t]+/u;
 
-const normalizeExtLink = (extLink: ExtLinkToken, config: Config): boolean => {
+const normalizeExtLink = (
+    extLink: ExtLinkToken,
+    getParserConfig: () => Config | undefined,
+): boolean => {
     const [urlNode, textNode] = extLink.childNodes;
     const raw = extLink.toString();
     const urlStr = urlNode.toString();
@@ -38,6 +41,10 @@ const normalizeExtLink = (extLink: ExtLinkToken, config: Config): boolean => {
         return false;
     }
 
+    const config = getParserConfig();
+    if (config === undefined) {
+        return false;
+    }
     const parsed = Parser.parse(nextSource, false, undefined, config);
     const replacement = parsed.firstChild;
     if (
@@ -70,8 +77,7 @@ export const extlinkSpace = defineRule({
         phase: 'ast-format',
         defaultEnabled: true,
     },
-    run({ root }): boolean {
-        const config = readNodeConfig(root);
+    run({ root, getParserConfig }): boolean {
         let changed = false;
 
         walkTokens(root, token => {
@@ -79,7 +85,7 @@ export const extlinkSpace = defineRule({
                 return false;
             }
             if (token.is('ext-link')) {
-                if (token !== root && normalizeExtLink(token, config)) {
+                if (token !== root && normalizeExtLink(token, getParserConfig)) {
                     changed = true;
                 }
                 return false;

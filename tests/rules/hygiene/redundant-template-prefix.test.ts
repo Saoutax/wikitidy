@@ -157,6 +157,7 @@ describe('hygiene/redundant-template-prefix Parser.config integration', () => {
             };
 
             const options = {
+                parserConfig: Parser.getConfig(),
                 categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
                 rules: { 'hygiene/redundant-template-prefix': 'on' } as const,
             };
@@ -199,6 +200,7 @@ describe('hygiene/redundant-template-prefix Parser.config integration', () => {
         };
 
         const options = {
+            parserConfig: customConfig,
             categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
             rules: { 'hygiene/redundant-template-prefix': 'on' } as const,
         };
@@ -242,6 +244,7 @@ describe('hygiene/redundant-template-prefix Parser.config integration', () => {
         };
 
         const options = {
+            parserConfig: customConfig,
             categories: { style: 'off', lint: 'off', hygiene: 'off' } as const,
             rules: { 'hygiene/redundant-template-prefix': 'on' } as const,
         };

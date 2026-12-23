@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `lint/invalid-self-closing-tag`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 将 wikitext 中非法自闭合的非 HTML5 空元素标签展开为成对空标签（例如将 `<div style="clear:both" />` 展开为 `<div style="clear:both"></div>`、将 `<span id="anchor" />` 展开为 `<span id="anchor"></span>`），对应 MediaWiki Linter 的 `self-closed-tag` 错误。
@@ -24,15 +27,17 @@ supportsTidyAst: true
 - **跳过 `<p />`**：历史页面中 `<p />` 常被误用作换行或分段占位符，展开为 `<p></p>` 与改写为 `<br />` 存在明显语义歧义，因此一律保持原样。
 - **与同类自闭合修复规则分工明确**：
     - 闭合兼自闭合标签（如 `</b/>`、`</div/>`）保持原样，交由 [`lint/self-closing-end-tag`](self-closing-end-tag.md) 处理；
-    - 同一行内前面已存在未闭合的同名开始标签时，对无属性（含仅空白）的自闭合标签（如 `<small>文本<small/>`、`<span>文本<span />`）一律跳过不展开，避免将闭合笔误错误展开为 `<small>文本<small></small>`；若同时启用 [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md)，常见行内格式标签笔误会先被修正为闭合标签。
+    - 同一行内前面已存在未闭合的同名开始标签时，对无属性（含仅空白）的自闭合标签（如 `<small>文本<small/>`、`<span>文本<span />`）一律跳过不展开，避免将闭合笔误错误展开为 `<small>文本<small></small>`；例如 `<span>前<span id="anchor" />后<span />` 会改写为 `<span>前<span id="anchor"></span>后<span />`（带属性的标签正常展开，末尾无属性标签因行首 `<span>` 仍未闭合而保留原样）。若同时启用 [`lint/misplaced-self-closing-tag`](misplaced-self-closing-tag.md)，常见行内格式标签笔误会先被修正为闭合标签。
 - **受保护上下文**：自动跳过 `<nowiki>`、`<pre>`、`<syntaxhighlight>`、`<poem>`、`<math>`、HTML 注释以及 `<includeonly>`、`<noinclude>`、`<onlyinclude>` 等嵌入控制标签内部；`<ref name="a" />` 等扩展标签自身不受影响，但其常规 wikitext 内容区（如 `<ref><span id="a" /></ref>`）内的非法自闭合 HTML 标签会被正常展开。
 
 ## 启用方式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 tidy('<div style="clear:both" /><span id="anchor" />', {
+    parserConfig: Parser.getConfig(),
     rules: { 'lint/invalid-self-closing-tag': 'on' },
 });
 ```

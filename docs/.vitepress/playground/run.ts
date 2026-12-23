@@ -1,3 +1,4 @@
+import Parser from 'wikiparser-node';
 import { tidy, type TidyResult } from '../../../src/index.js';
 import type { DiffRow } from './diff.js';
 import type { PlaygroundRuleOptions } from './option-fields.js';
@@ -17,4 +18,7 @@ export interface PlaygroundOutput {
 export type PlaygroundResponse = PlaygroundOutput | { readonly error: string };
 
 export const runPlayground = ({ input, ruleIds, ruleOptions }: PlaygroundRequest): TidyResult =>
-    tidy(input, getPlaygroundOptions(ruleIds, ruleOptions));
+    tidy(input, {
+        ...getPlaygroundOptions(ruleIds, ruleOptions),
+        parserConfig: Parser.getConfig(),
+    });

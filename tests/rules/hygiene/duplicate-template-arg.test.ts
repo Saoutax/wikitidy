@@ -81,7 +81,7 @@ describe(id, () => {
         expect(tidy(input, { categories: { hygiene: 'on' }, allowUnsafe: true }).changed).toBe(
             false,
         );
-        const options: TidyOptions = { rules: { [id]: 'on' } };
+        const options: TidyOptions = { parserConfig: Parser.getConfig(), rules: { [id]: 'on' } };
         expect(tidy(input, options).code).toBe('{{T|a=A}}');
         expect(tidy('{{T|a=A|a=B}}', options).changed).toBe(false);
     });
@@ -89,7 +89,10 @@ describe(id, () => {
     it('复用配置并原地整理已有语法树', () => {
         const mode: DuplicateTemplateArgMode = 'last';
         const settings: DuplicateTemplateArgOptions = { mode };
-        const options: TidyOptions = { rules: { [id]: ['on', settings] } };
+        const options: TidyOptions = {
+            parserConfig: Parser.getConfig(),
+            rules: { [id]: ['on', settings] },
+        };
         const tidier = createTidier(options);
         const root = Parser.parse('{{T|a=A|a=}}');
         expect(tidier.tidy(root.toString()).code).toBe('{{T|a=}}');

@@ -1,12 +1,14 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import Parser from 'wikiparser-node';
 import { tidy, type TidyOptions } from '../../../src/index.js';
 import { loadRuleDocs } from '../shared/rule-docs.js';
 import { getPlaygroundSnippets } from './api-snippets.js';
 import { getDefaultRuleIds, getPlaygroundOptions } from './rules.js';
 import { runPlayground } from './run.js';
 
-const readConfig = (config: string): TidyOptions => runInNewContext(`(${config})`) as TidyOptions;
+const readConfig = (config: string): TidyOptions =>
+    runInNewContext(`(${config})`, { Parser }) as TidyOptions;
 
 describe('试用页 API 示例', () => {
     it('导出连续空行上限并与预览一致', () => {
@@ -21,7 +23,7 @@ describe('试用页 API 示例', () => {
             expect(preview.code).toBe(max === undefined ? 'A\n\nB' : 'A\n\n\nB');
             const options = getPlaygroundOptions(ruleIds, ruleOptions);
             const exported = readConfig(getPlaygroundSnippets(options).config.code);
-            expect(exported).toEqual(options);
+            expect(exported).toEqual({ ...options, parserConfig: Parser.getConfig() });
             expect(tidy(input, exported)).toEqual(preview);
         }
     });
@@ -44,12 +46,19 @@ describe('试用页 API 示例', () => {
             const options = getPlaygroundOptions(ruleIds);
             const snippets = getPlaygroundSnippets(options);
             const preview = runPlayground({ input, ruleIds });
-            expect(readConfig(snippets.config.code)).toEqual(options);
+            expect(readConfig(snippets.config.code)).toEqual({
+                ...options,
+                parserConfig: Parser.getConfig(),
+            });
             expect(tidy(input, readConfig(snippets.config.code))).toEqual(preview);
             expect(snippets.call.code).toContain("import { tidy } from 'wikitidy';\n");
             expect(snippets.call.tokens).toContainEqual({ text: 'tidy', kind: 'function' });
-            const call = snippets.call.code.replace("import { tidy } from 'wikitidy';\n", '');
-            expect(runInNewContext(`${call}\ncode;`, { tidy, wikitext: input })).toBe(preview.code);
+            const call = snippets.call.code
+                .replace("import Parser from 'wikiparser-node';\n", '')
+                .replace("import { tidy } from 'wikitidy';\n", '');
+            expect(runInNewContext(`${call}\ncode;`, { Parser, tidy, wikitext: input })).toBe(
+                preview.code,
+            );
         }
         expect(getPlaygroundSnippets(getPlaygroundOptions(defaults)).config.code).toContain(
             "'style/heading-space': 'on'",
@@ -80,7 +89,7 @@ describe('试用页 API 示例', () => {
         expect(config.tokens).toContainEqual({ text: 'RegExp', kind: 'function' });
         expect(config.tokens).toContainEqual({ text: "'iu'", kind: 'string' });
         expect(config.tokens).toContainEqual({ text: '0', kind: 'number' });
-        expect(exported).toEqual(expected);
+        expect(exported).toEqual({ ...expected, parserConfig: Parser.getConfig() });
         expect(Object.keys(exported.rules ?? {})).toEqual(ruleIds);
         expect(tidy(input, exported)).toEqual(runPlayground({ input, ruleIds, ruleOptions }));
     });

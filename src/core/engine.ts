@@ -1,4 +1,4 @@
-import Parser from 'wikiparser-node';
+import Parser, { type Config } from 'wikiparser-node';
 import {
     collectProtectedContentSpans,
     hasProtectedHtmlFallback,
@@ -41,15 +41,29 @@ export const compilePlan = (enabled: readonly EnabledRule[]): CompiledPlan => {
 export const runAstPhase = (
     astRules: readonly AstEntry[],
     root: Token,
-): { appliedRules: string[] } => {
+    parserConfig?: Config,
+): { appliedRules: string[]; warnings: string[] } => {
     const appliedRules: string[] = [];
+    const skippedRules = new Set<string>();
     const trailingMetadataNodes = new Set<Token>();
     for (const { rule, options, parsedOptions } of astRules) {
-        if (rule.run({ root, options, parsedOptions, trailingMetadataNodes })) {
+        const getParserConfig = (): Config | undefined => {
+            if (parserConfig === undefined) {
+                skippedRules.add(rule.meta.id);
+            }
+            return parserConfig;
+        };
+        if (rule.run({ root, getParserConfig, options, parsedOptions, trailingMetadataNodes })) {
             appliedRules.push(rule.meta.id);
         }
     }
-    return { appliedRules };
+    const warnings =
+        skippedRules.size === 0
+            ? []
+            : [
+                  `Missing parserConfig; skipped site-dependent edits: ${[...skippedRules].join(', ')}`,
+              ];
+    return { appliedRules, warnings };
 };
 
 /**
@@ -61,6 +75,7 @@ const runLintFixPhase = (
     root: Token,
     source: string,
     reparse: boolean,
+    parserConfig: Config | undefined,
 ): { root: Token | undefined; code: string; appliedRules: string[]; warnings: string[] } => {
     const rawErrors = root.lint();
     const protectedSpans = rawErrors.length > 0 ? collectProtectedContentSpans(root) : [];
@@ -94,7 +109,7 @@ const runLintFixPhase = (
     const acceptedIds = new Set(accepted.map(patch => patch.ruleId));
 
     return {
-        root: reparse ? Parser.parse(nextSource) : undefined,
+        root: reparse ? Parser.parse(nextSource, false, undefined, parserConfig) : undefined,
         code: nextSource,
         appliedRules: lintFixRules
             .map(({ rule }) => rule.meta.id)
@@ -108,11 +123,18 @@ const normalizeInput = (source: string): string =>
     source.replaceAll(/[\0\x7F]/gu, '').replaceAll(/\r\n?/gu, '\n');
 
 /** 基于预编译执行计划整理纯文本 wikitext。 */
-export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResult => {
+export const runTidyWithPlan = (
+    plan: CompiledPlan,
+    wikitext: string,
+    parserConfig?: Config,
+): TidyResult => {
     const cleanInput = normalizeInput(wikitext);
     const hasAstRules = plan.astRules.length > 0;
     const hasLintRules = plan.lintFixRules.length > 0;
-    const root = hasAstRules || hasLintRules ? Parser.parse(cleanInput) : undefined;
+    const root =
+        hasAstRules || hasLintRules
+            ? Parser.parse(cleanInput, false, undefined, parserConfig)
+            : undefined;
     if (root === undefined || hasProtectedHtmlFallback(root)) {
         return {
             code: cleanInput,
@@ -123,7 +145,7 @@ export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResul
     }
 
     const lintFix = hasLintRules
-        ? runLintFixPhase(plan.lintFixRules, root, cleanInput, hasAstRules)
+        ? runLintFixPhase(plan.lintFixRules, root, cleanInput, hasAstRules, parserConfig)
         : { root, code: cleanInput, appliedRules: [], warnings: [] };
 
     if (
@@ -139,19 +161,23 @@ export const runTidyWithPlan = (plan: CompiledPlan, wikitext: string): TidyResul
         };
     }
 
-    const ast = runAstPhase(plan.astRules, lintFix.root);
+    const ast = runAstPhase(plan.astRules, lintFix.root, parserConfig);
     const code = ast.appliedRules.length > 0 ? lintFix.root.toString() : lintFix.code;
 
     return {
         code,
         changed: code !== wikitext,
         appliedRules: [...lintFix.appliedRules, ...ast.appliedRules],
-        warnings: lintFix.warnings,
+        warnings: [...lintFix.warnings, ...ast.warnings],
     };
 };
 
 /** 基于预编译执行计划原地整理已解析的 AST 根节点。 */
-export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult => {
+export const runTidyAstWithPlan = (
+    plan: CompiledPlan,
+    root: Token,
+    parserConfig?: Config,
+): TidyResult => {
     const warnings: string[] = [];
     if (plan.lintFixIds.length > 0) {
         warnings.push(
@@ -161,7 +187,6 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
 
     if (
         plan.astRules.length === 0 ||
-        hasProtectedHtmlFallback(root) ||
         (root.type !== 'root' &&
             (isProtectedContentNode(root) || root.getAncestors().some(isProtectedContentNode)))
     ) {
@@ -169,10 +194,19 @@ export const runTidyAstWithPlan = (plan: CompiledPlan, root: Token): TidyResult 
     }
 
     const before = root.toString();
-    const { appliedRules } = runAstPhase(plan.astRules, root);
+    if (hasProtectedHtmlFallback(root)) {
+        return { code: before, changed: false, appliedRules: [], warnings };
+    }
+    const ast = runAstPhase(plan.astRules, root, parserConfig);
+    const { appliedRules } = ast;
     const code = appliedRules.length > 0 ? root.toString() : before;
 
-    return { code, changed: code !== before, appliedRules, warnings };
+    return {
+        code,
+        changed: code !== before,
+        appliedRules,
+        warnings: [...warnings, ...ast.warnings],
+    };
 };
 
 /**

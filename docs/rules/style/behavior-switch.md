@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/behavior-switch`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Normalizes MediaWiki behavior switches (such as `__notoc__`, `__NOCC__`, `__无目录__`, and `＿＿目次＿＿`) to standard half-width double underscores and uppercase English names (such as `__NOTOC__`, `__NOCONTENTCONVERT__`, and `__TOC__`).
@@ -53,9 +56,11 @@ __DISAMBIG__
 ### Enabling the Rule
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('__无目录__\n__nocc__\n＿＿目次＿＿', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/behavior-switch': 'on',
     },

@@ -95,7 +95,7 @@ runRuleTests(voidTagStyle, {
 describe('style/void-tag-style 额外行为', () => {
     it('保留站点配置中不属于空元素的同名 HTML 标签', () => {
         const base = Parser.getConfig();
-        const root = Parser.parse('<WBR />文本', false, undefined, {
+        const parserConfig = Parser.getConfig({
             ...base,
             html: [
                 base.html[0],
@@ -103,8 +103,9 @@ describe('style/void-tag-style 额外行为', () => {
                 base.html[2].filter(tag => tag !== 'wbr'),
             ],
         });
+        const root = Parser.parse('<WBR />文本', false, undefined, parserConfig);
         expect(root.firstChild?.type).toBe('html');
-        expect(tidyAst(root, { rules: { 'style/void-tag-style': 'on' } })).toEqual({
+        expect(tidyAst(root, { parserConfig, rules: { 'style/void-tag-style': 'on' } })).toEqual({
             code: '<WBR />文本',
             changed: false,
             appliedRules: [],
@@ -132,6 +133,7 @@ describe('style/void-tag-style 额外行为', () => {
     it('支持通过 tidyAst 原地改写（html5 与 xhtml）', () => {
         const html5Root = Parser.parse('甲<BR />乙');
         const html5Result = tidyAst(html5Root, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/void-tag-style': 'on' },
         });
         expect(html5Result.code).toBe('甲<br>乙');
@@ -140,6 +142,7 @@ describe('style/void-tag-style 额外行为', () => {
 
         const xhtmlRoot = Parser.parse('甲<br>乙');
         const xhtmlResult = tidyAst(xhtmlRoot, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/void-tag-style': ['on', { style: 'xhtml' }] },
         });
         expect(xhtmlResult.code).toBe('甲<br />乙');

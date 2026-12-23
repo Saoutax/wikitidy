@@ -1,18 +1,10 @@
-import type { AST, AstNodes, Config, TokenTypes } from 'wikiparser-node';
+import type { AST, AstNodes, TokenTypes } from 'wikiparser-node';
 import type { Token } from '../core/types.js';
 
 /** `Token.childNodes` 中的单个子节点类型（`Token | AstText`）。 */
 export type AstChild = AstNodes;
 
 export type { AstText } from 'wikiparser-node';
-
-interface ConfigBearer {
-    getAttribute(key: 'config'): Config;
-}
-
-/** 读取解析时绑定到节点、但未在上游公开类型中声明的站点配置。 */
-export const readNodeConfig = (token: Token): Config =>
-    (token as Token & ConfigBearer).getAttribute('config');
 
 /** MediaWiki 模板命名空间 ID。 */
 export const TEMPLATE_NS = 10;
@@ -194,24 +186,12 @@ export const someToken = (
 };
 
 /** 普通 HTML 开始标签与内容不构成子树，无法按扩展标签的方式隔离受保护内容。 */
-export const hasProtectedHtmlFallback = (root: Token): boolean => {
-    const document = root.getRootNode();
-    const { ext, html } = readNodeConfig(document);
-    for (const name of PROTECTED_EXT_TAGS) {
-        if (
-            !ext.includes(name) &&
-            (html[0].includes(name) || html[1].includes(name)) &&
-            someToken(
-                document,
-                token => token.is('html') && token.name === name && !token.closing,
-                true,
-            )
-        ) {
-            return true;
-        }
-    }
-    return false;
-};
+export const hasProtectedHtmlFallback = (root: Token): boolean =>
+    someToken(
+        root.getRootNode(),
+        token => token.is('html') && !token.closing && PROTECTED_EXT_TAGS.has(token.name),
+        true,
+    );
 
 /**
  * 按文档顺序深度优先遍历 AST 中的非文本节点。

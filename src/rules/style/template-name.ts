@@ -5,7 +5,6 @@ import {
     type AstText,
     isAsciiWhitespaceOnly,
     isProtectedContentNode,
-    readNodeConfig,
     walkTokens,
 } from '../../utils/ast.js';
 import { readBooleanOption, readEnumOption } from '../../utils/options.js';
@@ -450,8 +449,7 @@ export const templateName = defineRule<TemplateNameOptions>()({
         defaultEnabled: false,
     },
     parseOptions,
-    run({ root, parsedOptions: opts }): boolean {
-        const config = readNodeConfig(root);
+    run({ root, getParserConfig, parsedOptions: opts }): boolean {
         const hasFilters = hasTemplateMatchers(opts.include) || hasTemplateMatchers(opts.exclude);
         let templateFilter: CompiledTemplateFilter | undefined;
         let changed = false;
@@ -472,7 +470,8 @@ export const templateName = defineRule<TemplateNameOptions>()({
                 }
             }
 
-            if (formatTemplateName(token, opts, config)) {
+            const config = getParserConfig();
+            if (config !== undefined && formatTemplateName(token, opts, config)) {
                 changed = true;
             }
             return true;

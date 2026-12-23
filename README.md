@@ -98,6 +98,9 @@ const pages = ['==One==', '==Two=='];
 const results = pages.map(text => tidier.tidy(text));
 ```
 
+> [!NOTE]
+> Pass [`parserConfig`](docs/configuration.md#site-configuration-parserconfig) (for example `Parser.getConfig()`) to enable edits that depend on site configuration. When using `tidyAst()`, pass the same configuration used to parse the document. If omitted, `wikitidy` skips those edits and reports the affected rules in `result.warnings`.
+
 ## Documentation
 
 Online docs: <https://saoutax.github.io/wikitidy/>

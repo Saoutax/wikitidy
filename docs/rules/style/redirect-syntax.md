@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/redirect-syntax`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Normalizes localized, non-uppercase, optional-colon, or non-standard-whitespace MediaWiki redirect prefixes (such as `#重定向 [[目标]]`, `#重新導向:[[目標]]`, `#redirect  [[Target]]`, and `＃リダイレクト\n[[目標]]`) to the standard `#REDIRECT ` prefix (uppercase, no colon, and a single space before the target link).
@@ -73,9 +76,11 @@ Body paragraph
 ### Enabling the Rule
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('#重定向:[[目标页面]]', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/redirect-syntax': 'on',
     },

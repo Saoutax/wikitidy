@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/void-tag-style`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Normalizes the writing style and tag-name casing of attributeless HTML void elements (`br`, `hr`, and `wbr`), supporting both `html5` (`<br>`) and `xhtml` (`<br />`) modes.
@@ -43,9 +46,11 @@ LongWord<wbr>Break
 ### `xhtml` Mode
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const xhtml = tidy('Line 1<br>Line 2<hr/>Line 3<WBR>', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/void-tag-style': ['on', { style: 'xhtml' }],
     },

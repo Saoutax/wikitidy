@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import Parser, { type ConfigData } from 'wikiparser-node';
+import Parser, { type Config } from 'wikiparser-node';
 import { tidy, tidyAst } from '../../../src/index.js';
 import { invalidSelfClosingTag } from '../../../src/rules/lint/invalid-self-closing-tag.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
@@ -61,6 +61,10 @@ runRuleTests(invalidSelfClosingTag, {
         {
             input: '<div style="clear:both" />',
             output: '<div style="clear:both"></div>',
+        },
+        {
+            input: '<span>前<span id="anchor" />后<span />',
+            output: '<span>前<span id="anchor"></span>后<span />',
         },
         {
             input: '<span id="anchor" />',
@@ -164,6 +168,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
 
     it('runs when explicitly enabled via rules override', () => {
         const result = tidy(sample, {
+            parserConfig: Parser.getConfig(),
             rules: { 'lint/invalid-self-closing-tag': 'on' },
         });
         expect(result.code).toBe('<div style="clear:both"></div>');
@@ -179,6 +184,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
         ]) {
             const root = Parser.parse(input, true);
             const result = tidyAst(root, {
+                parserConfig: Parser.getConfig(),
                 rules: { 'lint/invalid-self-closing-tag': 'on' },
             });
             expect(result.code).toBe(input);
@@ -189,7 +195,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
 
     it('dynamically respects custom config.html classification in tidyAst', () => {
         const baseConfig = Parser.getConfig();
-        const customConfig: ConfigData = {
+        const customConfig: Config = {
             ...baseConfig,
             html: [
                 [...baseConfig.html[0], 'xnormal'],
@@ -201,6 +207,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
         const input = '<xnormal id="1" /><xflex /><xvoid />';
         const root = Parser.parse(input, false, undefined, customConfig);
         const first = tidyAst(root, {
+            parserConfig: customConfig,
             rules: { 'lint/invalid-self-closing-tag': 'on' },
         });
         expect(first.code).toBe('<xnormal id="1"></xnormal><xflex /><xvoid />');
@@ -208,6 +215,7 @@ describe('lint/invalid-self-closing-tag default safety and dynamic config', () =
         expect(first.appliedRules).toEqual(['lint/invalid-self-closing-tag']);
 
         const second = tidyAst(root, {
+            parserConfig: customConfig,
             rules: { 'lint/invalid-self-closing-tag': 'on' },
         });
         expect(second.code).toBe('<xnormal id="1"></xnormal><xflex /><xvoid />');

@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/behavior-switch`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 将 MediaWiki 状态开关（如 `__notoc__`、`__NOCC__`、`__无目录__`、`＿＿目次＿＿`）统一规范化为半角双下划线与标准英文全大写写法（如 `__NOTOC__`、`__NOCONTENTCONVERT__`、`__TOC__`）。
@@ -53,9 +56,11 @@ __DISAMBIG__
 ### 启用方式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('__无目录__\n__nocc__\n＿＿目次＿＿', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/behavior-switch': 'on',
     },

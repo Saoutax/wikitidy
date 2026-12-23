@@ -14,18 +14,19 @@ const planFor = (options: TidyOptions | undefined): ReturnType<typeof compilePla
 /**
  * 使用内置规则整理 `wikitext` 文本。
  *
- * 站点相关的 `wikiparser-node` 配置完全由调用方自行管理；本函数仅通过
- * `Parser.parse()` 读取现有 `Parser.config`，不会对其进行任何修改。
+ * 可通过 `options.parserConfig` 指定站点配置。省略时仍按解析器现有配置解析文本，
+ * 但跳过需要显式站点配置的改写，并在 `warnings` 中提示。
  */
 export const tidy = (wikitext: string, options?: TidyOptions): TidyResult =>
-    runTidyWithPlan(planFor(options), wikitext);
+    runTidyWithPlan(planFor(options), wikitext, options?.parserConfig);
 
 /** 预解析并校验一次配置，返回可复用的 `tidy` / `tidyAst` 实例。 */
 export const createTidier = (options?: TidyOptions): Tidier => {
     const plan = planFor(options);
+    const parserConfig = options?.parserConfig;
     return {
-        tidy: (wikitext: string) => runTidyWithPlan(plan, wikitext),
-        tidyAst: (root: Token) => runTidyAstWithPlan(plan, root),
+        tidy: (wikitext: string) => runTidyWithPlan(plan, wikitext, parserConfig),
+        tidyAst: (root: Token) => runTidyAstWithPlan(plan, root, parserConfig),
     };
 };
 
@@ -34,9 +35,10 @@ export const createTidier = (options?: TidyOptions): Tidier => {
  *
  * 此入口仅执行 AST 阶段规则；已启用的 `lint-fix` 规则因依赖源码偏移量，
  * 会被跳过并通过 `warnings` 报告。
+ * 需要站点配置的规则使用 `options.parserConfig`，其值须与创建 AST 时使用的配置一致。
  */
 export const tidyAst = (root: Token, options?: TidyOptions): TidyResult =>
-    runTidyAstWithPlan(planFor(options), root);
+    runTidyAstWithPlan(planFor(options), root, options?.parserConfig);
 
 export type {
     RuleCategory,

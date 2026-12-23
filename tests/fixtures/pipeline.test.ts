@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import Parser from 'wikiparser-node';
-import { tidy, tidyAst, type TidyOptions } from '../../src/index.js';
+import { createTidier, tidy, tidyAst, type TidyOptions } from '../../src/index.js';
 
 const tidyIdempotently = (input: string, options: TidyOptions): string => {
     const first = tidy(input, options);
@@ -17,6 +17,78 @@ const tidyIdempotently = (input: string, options: TidyOptions): string => {
 };
 
 describe('three-phase pipeline fixture', () => {
+    it('显式站点配置贯穿文本修补、重新解析和 AST 整理', () => {
+        const base = Parser.getConfig();
+        const parserConfig = { ...base, protocol: `${base.protocol}|customproto://` };
+        const options = {
+            parserConfig,
+            rules: { 'lint/self-closing-end-tag': 'on' },
+        } as const;
+        const input = '<b>正文</b/> [customproto://example.com   示例]';
+        const code = '<b>正文</b> [customproto://example.com 示例]';
+        expect(tidy(input, options)).toEqual({
+            code,
+            changed: true,
+            appliedRules: ['lint/self-closing-end-tag', 'style/extlink-space'],
+            warnings: [],
+        });
+        const tidier = createTidier(options);
+        expect(tidier.tidy(code)).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+
+        const root = Parser.parse(
+            '[customproto://example.com   示例]',
+            false,
+            undefined,
+            parserConfig,
+        );
+        const astOptions = { parserConfig };
+        expect(createTidier(astOptions).tidyAst(root)).toEqual({
+            code: '[customproto://example.com 示例]',
+            changed: true,
+            appliedRules: ['style/extlink-space'],
+            warnings: [],
+        });
+        expect(tidyAst(root, astOptions)).toEqual({
+            code: '[customproto://example.com 示例]',
+            changed: false,
+            appliedRules: [],
+            warnings: [],
+        });
+    });
+
+    it('省略站点配置时继续修补语法和整理标题，报告无法安全改写的外链', () => {
+        const input = '==标题==\n<b>正文</b/> [https://example.com   示例]';
+        const code = '== 标题 ==\n<b>正文</b> [https://example.com   示例]';
+        const options = { rules: { 'lint/self-closing-end-tag': 'on' } } as const;
+        const warnings = [
+            'Missing parserConfig; skipped site-dependent edits: style/extlink-space',
+        ];
+
+        expect(tidy(input, options)).toEqual({
+            code,
+            changed: true,
+            appliedRules: ['lint/self-closing-end-tag', 'style/heading-space'],
+            warnings,
+        });
+        expect(createTidier(options).tidy(code)).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings,
+        });
+        expect(tidyAst(Parser.parse(code))).toEqual({
+            code,
+            changed: false,
+            appliedRules: [],
+            warnings,
+        });
+    });
+
     it('清理制表符后折叠空行，保留预格式化空格行', () => {
         const input = 'A\n\t\n\nB\n\n\n pre\n \n more';
         const options = { rules: { 'style/max-blank-lines': 'on' } } as const;
@@ -90,6 +162,7 @@ describe('three-phase pipeline fixture', () => {
 
     it('先化简模板前缀，再去重参数并整理布局', () => {
         const options: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'hygiene/redundant-template-prefix': 'on',
                 'hygiene/duplicate-template-arg': 'on',
@@ -164,12 +237,14 @@ describe('multi-rule interaction and conflict regression', () => {
         if (!heading) {
             throw new Error('需要解析出普通 HTML 开始标签后的同级标题');
         }
-        expect(tidyAst(heading)).toEqual({
-            code: '==标题==',
-            changed: false,
-            appliedRules: [],
-            warnings: [],
-        });
+        for (const parserConfig of [undefined, config]) {
+            expect(tidyAst(heading, { parserConfig })).toEqual({
+                code: '==标题==',
+                changed: false,
+                appliedRules: [],
+                warnings: [],
+            });
+        }
         expect(ast.toString()).toBe(input);
     });
 
@@ -192,6 +267,7 @@ describe('multi-rule interaction and conflict regression', () => {
         const input =
             '<noinclude><b>粗体<b/><span /></noinclude><onlyinclude>{{t|<span />}}</onlyinclude>\n==标题==\n<b>正文<b/><span />';
         const options = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'lint/invalid-self-closing-tag': 'on',
                 'lint/misplaced-self-closing-tag': 'on',
@@ -534,6 +610,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('produces identical idempotent output between tidy() and tidyAst() with all AST rules enabled', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', hygiene: 'on' },
             rules: {
                 'hygiene/redundant-heading-bold': 'on',
@@ -584,6 +661,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('coordinates style/template-layout with trailing-whitespace, heading-blank-lines, trailing-categories and hygiene rules', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', hygiene: 'on' },
             rules: {
                 'style/heading-blank-lines': 'on',
@@ -627,6 +705,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains hygiene/redundant-template-prefix before style/template-layout and other hygiene rules', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', hygiene: 'on' },
             rules: {
                 'style/template-layout': [
@@ -713,6 +792,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('runs style/void-tag-style before style/template-layout so aligned keys stay single-pass idempotent', () => {
         const equalOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'style/void-tag-style': 'on',
                 'style/template-layout': ['on', { minParams: 2, style: 'aligned' }],
@@ -722,6 +802,7 @@ describe('multi-rule interaction and conflict regression', () => {
         expect(tidyIdempotently('{{Infobox|a<br/>=1|long=2}}', equalOpts)).toBe(equalExpected);
 
         const customOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'style/void-tag-style': 'on',
                 'style/template-layout': [
@@ -736,6 +817,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains lint/self-closing-end-tag, hygiene/redundant-template-prefix, style/template-name and style/template-layout in a single pass', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', lint: 'off', hygiene: 'on' },
             rules: {
                 'lint/self-closing-end-tag': 'on',
@@ -777,6 +859,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('keeps style/template-name and style/template-layout idempotent with pipeIndent and multiline names', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: {
                 'style/template-name': 'on',
@@ -791,6 +874,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains lint/redirect-link-text and style/behavior-switch on redirect and regular pages idempotently', () => {
         const redirectOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/redirect-link-text': 'on',
@@ -816,6 +900,7 @@ describe('multi-rule interaction and conflict regression', () => {
         });
 
         const pageOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'style/behavior-switch': 'on',
                 'style/heading-blank-lines': 'on',
@@ -914,6 +999,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains lint/self-closing-end-tag, lint/misplaced-self-closing-tag, lint/invalid-self-closing-tag and style/void-tag-style idempotently', () => {
         const html5Opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/self-closing-end-tag': 'on',
@@ -929,6 +1015,7 @@ describe('multi-rule interaction and conflict regression', () => {
             '<div>旧块</div/>',
             '<small>笔误闭合<small/>',
             '<div style="clear:both" /><span id="a" /><br/><p /><li />',
+            '<span>前<span id="anchor" />后<span />',
         ].join('\n');
 
         const expectedHtml5 = [
@@ -936,6 +1023,7 @@ describe('multi-rule interaction and conflict regression', () => {
             '<div>旧块</div>',
             '<small>笔误闭合</small>',
             '<div style="clear:both"></div><span id="a"></span><br><p /><li />',
+            '<span>前<span id="anchor"></span>后<span />',
         ].join('\n');
 
         const firstHtml5 = tidy(input, html5Opts);
@@ -960,6 +1048,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
         // 在 xhtml 风格下同样单遍幂等，且 void 标签与非 void 标签互不干扰。
         const xhtmlOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/self-closing-end-tag': 'on',
@@ -974,6 +1063,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
         // tidyAst() 与 tidy() 在 AST 阶段规则组合下产出一致且单遍幂等。
         const astOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/misplaced-self-closing-tag': 'on',
@@ -1037,6 +1127,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains lint/redirect-link-text, style/trailing-categories, style/redirect-syntax, style/behavior-switch and style/trailing-whitespace idempotently', () => {
         const fullOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/redirect-link-text': 'on',
@@ -1070,6 +1161,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
         // 跨行前缀尾随空白由 style/redirect-syntax 先行收口，不误触发 style/trailing-whitespace。
         const wsOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             rules: {
                 'style/redirect-syntax': 'on',
             },
@@ -1090,6 +1182,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
         // tidy() 与 tidyAst() 在启用 style/redirect-syntax 时的 AST 阶段行为完全一致。
         const astOpts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'on', lint: 'off', hygiene: 'off' },
             rules: {
                 'style/redirect-syntax': 'on',
@@ -1121,6 +1214,7 @@ describe('multi-rule interaction and conflict regression', () => {
 
     it('chains lint/closing-void-tag, lint/self-closing-end-tag and style/void-tag-style idempotently', () => {
         const opts: TidyOptions = {
+            parserConfig: Parser.getConfig(),
             categories: { style: 'off', lint: 'off', hygiene: 'off' },
             rules: {
                 'lint/closing-void-tag': 'on',

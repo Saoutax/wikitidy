@@ -20,7 +20,7 @@ pnpm add wikitidy
 
 `wikitidy` 严格保持**站点无关**：它不会修改全局 `Parser.config`，也不会在内部硬编码特定维基百科或第三方 MediaWiki 站点的命名空间别名与魔术字。
 
-在调用 `tidy()` 前，请由调用方按常规方式配置 `wikiparser-node`：
+在调用 `tidy()` 前，请由调用方按常规方式配置 `wikiparser-node`，并通过 [`parserConfig`](configuration.md#站点配置-parserconfig) 传入 `Parser.getConfig()` 以启用依赖站点配置的改写：
 
 ```ts
 import Parser from 'wikiparser-node';
@@ -30,6 +30,7 @@ import { tidy } from 'wikitidy';
 Parser.config = 'zhwiki';
 
 const result = tidy('[[页面|页面]] 与 [[Category:分类|Category:分类]]', {
+    parserConfig: Parser.getConfig(),
     categories: { hygiene: 'on' },
 });
 
@@ -52,15 +53,17 @@ console.log(result.code);
 
 ### `tidyAst` 原地整理示例
 
-当调用方自身已经持有 `Parser.parse()` 产出的 `Token`（例如在自定义脚本或插件管线中复用 AST）时，可以直接使用 `tidyAst()`：
+当调用方自身已经持有 `Parser.parse()` 产出的 `Token`（例如在自定义脚本或插件管线中复用 AST）时，可以直接使用 `tidyAst()`，并传入解析该 AST 时使用的同一份 [`parserConfig`](configuration.md#站点配置-parserconfig)：
 
 ```ts
 import Parser from 'wikiparser-node';
 import { tidyAst } from 'wikitidy';
 
-const root = Parser.parse('==标题==\n[[示例|示例]]');
+const parserConfig = Parser.getConfig();
+const root = Parser.parse('==标题==\n[[示例|示例]]', false, undefined, parserConfig);
 
 const result = tidyAst(root, {
+    parserConfig,
     categories: { hygiene: 'on' },
 });
 

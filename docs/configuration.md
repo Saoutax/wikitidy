@@ -5,12 +5,36 @@
 Every entry point (`tidy`, `createTidier`, `tidyAst`) accepts an optional `TidyOptions` object:
 
 ```ts
+import type { Config } from 'wikiparser-node';
+
 export interface TidyOptions {
+    readonly parserConfig?: Config;
     readonly categories?: Partial<Record<'style' | 'lint' | 'hygiene', 'on' | 'off'>>;
     readonly allowUnsafe?: boolean;
     readonly rules?: RulesConfig<RuleOptionsMap>;
 }
 ```
+
+## Site Configuration (`parserConfig`)
+
+Pass a resolved `wikiparser-node` configuration (such as `Parser.getConfig()`) to enable rules that depend on site settings:
+
+- **`tidy()`**: Uses the supplied `parserConfig` throughout the call.
+- **`tidyAst()`**: Supply the same configuration that was used to parse the AST.
+- **`createTidier()`**: Reuses the supplied `parserConfig` for both `tidy()` and `tidyAst()`.
+
+```ts
+import Parser from 'wikiparser-node';
+import { tidy } from 'wikitidy';
+
+const result = tidy('[https://example.com   Example]', {
+    parserConfig: Parser.getConfig(),
+});
+// result.code === '[https://example.com Example]'
+```
+
+> [!NOTE]
+> If `parserConfig` is omitted, `tidy()` still parses input using the parser's current configuration and `tidyAst()` still processes the supplied AST, while site-dependent edits (such as external link spacing) are skipped and the affected rules are reported in `result.warnings`. All other applicable edits run as usual.
 
 ---
 

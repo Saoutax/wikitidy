@@ -1,7 +1,7 @@
 import Parser from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { RuleOptions } from '../../core/types.js';
-import { isWhitespaceOnlyHtmlAttrs, readNodeConfig, walkTokens } from '../../utils/ast.js';
+import { isWhitespaceOnlyHtmlAttrs, walkTokens } from '../../utils/ast.js';
 import { readEnumOption } from '../../utils/options.js';
 
 const RULE_ID = 'style/void-tag-style';
@@ -50,8 +50,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
         defaultEnabled: false,
     },
     parseOptions,
-    run({ root, parsedOptions: style }): boolean {
-        const config = readNodeConfig(root);
+    run({ root, getParserConfig, parsedOptions: style }): boolean {
         let changed = false;
 
         walkTokens(root, token => {
@@ -61,11 +60,7 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
             if (!token.is('html')) {
                 return true;
             }
-            if (
-                token.closing ||
-                !VOID_TAGS.has(token.name) ||
-                !config.html[2].includes(token.name)
-            ) {
+            if (token.closing || !VOID_TAGS.has(token.name)) {
                 return false;
             }
             if (!isWhitespaceOnlyHtmlAttrs(token.firstChild)) {
@@ -74,6 +69,10 @@ export const voidTagStyle = defineRule<VoidTagStyleOptions>()({
 
             const target = style === 'html5' ? `<${token.name}>` : `<${token.name} />`;
             if (token.toString() === target) {
+                return false;
+            }
+            const config = getParserConfig();
+            if (!config?.html[2].includes(token.name)) {
                 return false;
             }
 

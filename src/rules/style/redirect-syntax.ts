@@ -1,6 +1,5 @@
 import type { Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
-import { readNodeConfig } from '../../utils/ast.js';
 
 const RULE_ID = 'style/redirect-syntax';
 const CANONICAL_REDIRECT_KEYWORD_LOWER = '#redirect';
@@ -33,7 +32,7 @@ export const redirectSyntax = defineRule({
         order: -5,
         defaultEnabled: false,
     },
-    run({ root }): boolean {
+    run({ root, getParserConfig }): boolean {
         const first = root.firstChild;
         if (first === undefined || first.type === 'text' || !first.is('redirect')) {
             return false;
@@ -45,8 +44,8 @@ export const redirectSyntax = defineRule({
             return false;
         }
 
-        const config = readNodeConfig(root);
-        if (!supportsCanonicalRedirect(config)) {
+        const config = getParserConfig();
+        if (config === undefined || !supportsCanonicalRedirect(config)) {
             return false;
         }
 

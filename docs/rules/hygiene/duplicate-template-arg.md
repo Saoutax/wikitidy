@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `hygiene/duplicate-template-arg`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Removes earlier occurrences of repeated named arguments in regular template calls, keeping the last occurrence—by default only when every value in the duplicate group has identical source, or unconditionally under `mode: 'last'`.
@@ -36,15 +39,18 @@ When a template call supplies the same named parameter more than once, MediaWiki
 ## Usage
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 // Default mode ('identical'): only deduplicate groups whose values match verbatim
 tidy('{{T|name=A|name=A}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/duplicate-template-arg': 'on' },
 });
 
 // 'last' mode: always keep the last occurrence, even when values differ or the last value is empty
 tidy('{{T|name=A|name=}}', {
+    parserConfig: Parser.getConfig(),
     rules: { 'hygiene/duplicate-template-arg': ['on', { mode: 'last' }] },
 });
 ```

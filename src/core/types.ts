@@ -1,5 +1,5 @@
 import type Parser from 'wikiparser-node';
-import type { LintError } from 'wikiparser-node';
+import type { Config, LintError } from 'wikiparser-node';
 
 /**
  * `wikiparser-node` 通过 `export =` 导出，无法直接作为具名类型再导出 `Token` 类，
@@ -34,6 +34,8 @@ export type RulesConfig<TRules extends Record<string, object> = Record<string, R
 
 /** `tidy` / `tidyAst` / `createTidier` 的顶层配置选项。 */
 export interface TidyOptions<TRules extends Record<string, object> = Record<string, RuleOptions>> {
+    /** 已解析的站点配置。整理已有 AST 时须与创建该 AST 的配置一致。 */
+    readonly parserConfig?: Config;
     /** 分类开关；未指定的分类回退到默认策略。 */
     readonly categories?: Partial<Record<RuleCategory, RuleSwitch>>;
     /** 是否允许启用所属分类已开启的 `unsafe` 规则。 */
@@ -81,6 +83,8 @@ export interface LintFixContext {
 export interface AstRuleContext {
     /** 需要原地修改的 AST 根节点。 */
     readonly root: Token;
+    /** 获取显式站点配置。缺失时记录提示，规则须跳过依赖配置的改写。 */
+    readonly getParserConfig: () => Config | undefined;
     /** 当前规则解析后的配置选项。 */
     readonly options: RuleOptions;
     /** 若规则声明了 `parseOptions`，由配置解析阶段预解析并校验的选项结果。 */

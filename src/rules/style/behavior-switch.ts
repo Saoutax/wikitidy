@@ -1,7 +1,7 @@
 import Parser, { type Config } from 'wikiparser-node';
 import { defineRule } from '../../core/define-rule.js';
 import type { Token } from '../../core/types.js';
-import { isProtectedContentNode, readNodeConfig, walkTokens } from '../../utils/ast.js';
+import { isProtectedContentNode, walkTokens } from '../../utils/ast.js';
 
 const RULE_ID = 'style/behavior-switch';
 
@@ -254,7 +254,7 @@ const hasFullWidthPrefixCollision = (
  *
  * **安全边界（`safe`）**：
  * - 默认关闭（`defaultEnabled: false`），作为偏主观的写法规范须在 `rules` 中显式开启；
- * - 严格站点无关：完全依据当前 `Parser.getConfig().doubleUnderscore` 动态映射目标英文写法，
+ * - 严格站点无关：依据本次整理使用的站点配置动态映射目标英文写法，
  *   不硬编码特定站点的魔术字表；对大小写不敏感开关统一全大写（如 `__notoc__`、`__无目录__` -> `__NOTOC__`，
  *   `__nocc__` -> `__NOCONTENTCONVERT__`），对大小写敏感开关保留配置规定的精确大小写（如 `__消除歧义__` -> `__DISAMBIG__`）；
  * - 若自定义站点存在无英文别名的私有全角状态开关，仅在站点配置存在等价半角写法时转为半角，否则保持原样；
@@ -271,8 +271,7 @@ export const behaviorSwitch = defineRule({
         phase: 'ast-format',
         defaultEnabled: false,
     },
-    run({ root }): boolean {
-        const config = readNodeConfig(root);
+    run({ root, getParserConfig }): boolean {
         let lookup: TargetLookup | undefined;
         let changed = false;
 
@@ -290,6 +289,10 @@ export const behaviorSwitch = defineRule({
                 return false;
             }
 
+            const config = getParserConfig();
+            if (config === undefined) {
+                return false;
+            }
             lookup ??= buildTargetLookup(config);
             const raw = token.toString();
             const target = resolveTargetSwitch(raw, token.innerText, token.name, lookup);

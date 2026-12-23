@@ -34,12 +34,14 @@ function createTidier(options?: TidyOptions): Tidier;
 import Parser from 'wikiparser-node';
 import { createTidier } from 'wikitidy';
 
+const parserConfig = Parser.getConfig();
 const tidier = createTidier({
+    parserConfig,
     categories: { lint: 'on', hygiene: 'on' },
 });
 
 const r1 = tidier.tidy('==One==');
-const r2 = tidier.tidyAst(Parser.parse('==Two=='));
+const r2 = tidier.tidyAst(Parser.parse('==Two==', false, undefined, parserConfig));
 ```
 
 ---
@@ -49,6 +51,8 @@ const r2 = tidier.tidyAst(Parser.parse('==Two=='));
 Tidies an already-parsed AST root node in place (mutating the child nodes of `root`).
 
 Protected nodes (such as HTML comments or `<poem>`) and their descendants are left unchanged; rules that need to replace the passed node itself leave it unchanged (pass its containing node instead); page-level category rules run only on a full document root.
+
+To enable site-dependent edits, pass the same [`parserConfig`](configuration.md#site-configuration-parserconfig) used to parse the document; otherwise those edits are skipped and reported in `result.warnings`.
 
 ```ts
 function tidyAst(root: Token, options?: TidyOptions): TidyResult;

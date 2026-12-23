@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import Parser, { type ConfigData } from 'wikiparser-node';
+import Parser, { type Config } from 'wikiparser-node';
 import { tidy, tidyAst } from '../../../src/index.js';
 import { redirectSyntax } from '../../../src/rules/style/redirect-syntax.js';
 import { runRuleTests } from '../../helpers/rule-tester.js';
@@ -80,7 +80,7 @@ runRuleTests(redirectSyntax, {
     ],
 });
 
-const cloneConfigWithRedirection = (redirection: string[]): ConfigData => {
+const cloneConfigWithRedirection = (redirection: string[]): Config => {
     const base = Parser.getConfig();
     return {
         ext: [...base.ext],
@@ -121,6 +121,7 @@ describe('style/redirect-syntax 额外行为', () => {
     it('支持通过 tidyAst 原地改写且二次执行幂等', () => {
         const root = Parser.parse('#重定向: [[目标页面]]\n[[Category:测试]]');
         const first = tidyAst(root, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/redirect-syntax': 'on' },
         });
         expect(first).toEqual({
@@ -131,6 +132,7 @@ describe('style/redirect-syntax 额外行为', () => {
         });
 
         const second = tidyAst(root, {
+            parserConfig: Parser.getConfig(),
             rules: { 'style/redirect-syntax': 'on' },
         });
         expect(second).toEqual({
@@ -146,6 +148,7 @@ describe('style/redirect-syntax 额外行为', () => {
         try {
             Parser.config = cloneConfigWithRedirection(['#redirect', '#自定义跳转']);
             const customKeyword = tidy('#自定义跳转:[[目标页面]]', {
+                parserConfig: Parser.getConfig(),
                 rules: { 'style/redirect-syntax': 'on' },
             });
             expect(customKeyword).toEqual({
@@ -157,6 +160,7 @@ describe('style/redirect-syntax 额外行为', () => {
 
             Parser.config = cloneConfigWithRedirection(['#重定向']);
             const withoutCanonical = tidy('#重定向 [[目标页面]]', {
+                parserConfig: Parser.getConfig(),
                 rules: { 'style/redirect-syntax': 'on' },
             });
             expect(withoutCanonical).toEqual({
@@ -183,13 +187,13 @@ describe('style/redirect-syntax 额外行为', () => {
             undefined,
             customWithCanonical,
         );
-        expect(tidyAst(root1, options)).toEqual({
+        expect(tidyAst(root1, { ...options, parserConfig: customWithCanonical })).toEqual({
             code: '#REDIRECT [[目标页面]]',
             changed: true,
             appliedRules: ['style/redirect-syntax'],
             warnings: [],
         });
-        expect(tidyAst(root1, options)).toEqual({
+        expect(tidyAst(root1, { ...options, parserConfig: customWithCanonical })).toEqual({
             code: '#REDIRECT [[目标页面]]',
             changed: false,
             appliedRules: [],
@@ -203,7 +207,7 @@ describe('style/redirect-syntax 额外行为', () => {
             undefined,
             customWithoutCanonical,
         );
-        expect(tidyAst(root2, options)).toEqual({
+        expect(tidyAst(root2, { ...options, parserConfig: customWithoutCanonical })).toEqual({
             code: '#仅本地重定向 [[目标页面]]',
             changed: false,
             appliedRules: [],

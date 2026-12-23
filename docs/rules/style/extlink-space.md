@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/extlink-space`
 
+> [!NOTE]
+> Requires [`parserConfig`](../../configuration.md#site-configuration-parserconfig) to apply edits.
+
 ## Rule Details
 
 Normalizes whitespace between the URL and display text in external links (`[url text]`) to a single ASCII space, and removes redundant trailing whitespace in external links without display text.

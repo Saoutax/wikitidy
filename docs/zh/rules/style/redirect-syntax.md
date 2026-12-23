@@ -9,6 +9,9 @@ supportsTidyAst: true
 
 # `style/redirect-syntax`
 
+> [!NOTE]
+> 需要传入 [`parserConfig`](../../configuration.md#站点配置-parserconfig) 才会执行改写。
+
 ## 规则说明
 
 将 MediaWiki 重定向页中本地化、非全大写或含可选冒号及非标准空白的重定向前缀（如 `#重定向 [[目标]]`、`#重新導向:[[目標]]`、`#redirect  [[Target]]`、`＃リダイレクト\n[[目標]]`）统一规范化为标准的 `#REDIRECT `（全大写、无冒号、与目标链接间保留单个空格）。
@@ -73,9 +76,11 @@ MediaWiki 在多语言维基中允许使用本地化重定向关键词、大小�
 ### 启用方式
 
 ```ts
+import Parser from 'wikiparser-node';
 import { tidy } from 'wikitidy';
 
 const result = tidy('#重定向:[[目标页面]]', {
+    parserConfig: Parser.getConfig(),
     rules: {
         'style/redirect-syntax': 'on',
     },

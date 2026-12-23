@@ -1,27 +1,28 @@
 import type Parser from 'wikiparser-node';
 import type {
     CategoryToken,
+    Config,
+    ConfigData,
     ConverterToken,
     ParameterToken,
     QuoteToken,
     TranscludeToken,
-} from 'wikiparser-node/dist/internal.js';
-import { type AstChild, readNodeConfig } from '../../../src/utils/ast.js';
+} from 'wikiparser-node';
+import type { Token } from '../../../src/index.js';
+import type { AstChild } from '../../../src/utils/ast.js';
 import { prepareBrowserHtmlTags } from './browser-html-tags.js';
 import { findPrototype, getBrowserGetter } from './browser-prototype.js';
 
 interface BrowserNode {
     readonly parentNode?: BrowserElement;
-    removeInternal(): void;
-    setAttribute(key: 'parentNode', value: undefined): void;
 }
 
 interface BrowserElement extends BrowserNode {
     readonly childNodes: ReadonlyArray<AstChild & BrowserNode>;
-    getGaps(index: number): number;
-    safeReplaceChildren(children: ReadonlyArray<BrowserNode | string>): void;
+    getRelativeIndex(index: number): number;
+    json: Token['json'];
     removeAt(index: number): void;
-    insertAt(child: BrowserNode, index: number): void;
+    insertAt(child: BrowserNode | string, index?: number): void;
 }
 
 const addMethods = (prototype: object, methods: Record<string, unknown>): void => {
@@ -47,14 +48,17 @@ const getInterwikiPattern = (interwiki: readonly string[]): RegExp => {
 };
 
 /** 给分类链接恢复跨维基前缀，匹配当前解析配置中的别名和空白规则。 */
-const prepareCategoryTitles = (sample: CategoryToken): void => {
+const prepareCategoryTitles = (
+    sample: CategoryToken,
+    configFor: (token: Token) => Config,
+): void => {
     const readLink = getBrowserGetter(sample, 'link');
     Object.defineProperty(Object.getPrototypeOf(sample) as object, 'link', {
         configurable: true,
         get(this: CategoryToken): CategoryToken['link'] {
             const link = readLink.call(this);
             if (!Object.hasOwn(link, 'interwiki')) {
-                const { interwiki } = readNodeConfig(this);
+                const { interwiki } = configFor(this);
                 let prefix = '';
                 if (interwiki.length > 0) {
                     const target = this.firstChild
@@ -124,10 +128,44 @@ export const prepareBrowserParser = (
     config: typeof Parser.config,
 ): typeof Parser => {
     Object.assign(parser, { config, viewOnly: false });
+    const rootConfigs = new WeakMap<Token, Config>();
+    const parse = parser.parse.bind(parser);
+    type MaxStage = Parameters<typeof Parser.parse>[3];
+    parser.parse = (
+        source: string,
+        ...args:
+            | [include?: boolean, stage?: MaxStage, config?: ConfigData, page?: string]
+            | [page: string, include?: boolean, stage?: MaxStage, config?: ConfigData]
+    ): Token => {
+        const siteConfig = parser.getConfig(typeof args[0] === 'string' ? args[3] : args[2]);
+        const root =
+            typeof args[0] === 'string'
+                ? parse(source, args[0], args[1], args[2], siteConfig)
+                : parse(source, args[0], args[1], siteConfig, args[3]);
+        rootConfigs.set(root, siteConfig);
+        return root;
+    };
+    const configFor = (token: Token): Config =>
+        rootConfigs.get(token.getRootNode()) ?? parser.getConfig();
     const sample = parser.parse(
         "{{Sample|key=value}}\n== '''Text''' -{R|text}- ==\n<br />\n[[Category:Sample]]",
     );
     const nodePrototype = findPrototype(sample, 'parentNode');
+    const readParentNode = getBrowserGetter<BrowserNode, 'parentNode'>(sample, 'parentNode');
+    const detachedParent = {
+        configurable: true,
+        get(this: BrowserNode): BrowserElement | undefined {
+            // 浏览器版移除子节点后可能仍保留父引用，只有仍在子节点列表中才视为连接。
+            const parent = readParentNode.call(this);
+            const siblings: readonly BrowserNode[] | undefined = parent?.childNodes;
+            if (!siblings?.includes(this)) {
+                return undefined;
+            }
+            // 重新插入后恢复由原始 getter 读取父节点。
+            Reflect.deleteProperty(this, 'parentNode');
+            return parent;
+        },
+    };
     const elementPrototype = findPrototype(sample, 'removeAt') as BrowserElement;
     const template = sample.querySelector('template');
     const quote = sample.querySelector('quote');
@@ -150,35 +188,59 @@ export const prepareBrowserParser = (
             if (ownLine) {
                 throw new Error('The browser parser cannot remove a whole line.');
             }
-            this.removeInternal();
+            const { parentNode } = this;
+            if (!parentNode) {
+                return;
+            }
+            const siblings: readonly BrowserNode[] = parentNode.childNodes;
+            const index = siblings.indexOf(this);
+            if (index >= 0) {
+                parentNode.removeAt(index);
+            }
         },
     });
     addMethods(elementPrototype, {
         normalize(this: BrowserElement): void {
             // 倒序合并文本，保留分隔符和仅含一个文本节点的容器。
+            let sourcePositions: ReturnType<Token['json']>['childNodes'];
             for (let index = this.childNodes.length - 1; index >= 0; index--) {
                 const children = this.childNodes;
                 const child = children[index];
-                if (
-                    child?.type !== 'text' ||
-                    children.length === 1 ||
-                    this.getGaps(Math.max(0, index - 1))
-                ) {
+                if (child?.type !== 'text' || children.length === 1) {
                     continue;
                 }
                 const previous = children[index - 1];
-                if (child.data !== '') {
-                    if (previous?.type !== 'text') {
+                if (child.data !== '' && previous?.type !== 'text') {
+                    continue;
+                }
+                if (index === 0) {
+                    // 后续节点可能已被移除，重新检查当前首对节点的位置。
+                    if (this.getRelativeIndex(1) - this.getRelativeIndex(0) !== child.data.length) {
                         continue;
                     }
+                } else {
+                    // 倒序编辑不会改变尚未处理节点的起始位置或其前一节点的结束位置。
+                    sourcePositions ??= this.json(undefined, 1).childNodes;
+                    const left = sourcePositions?.[index - 1];
+                    const right = sourcePositions?.[index];
+                    if (!left || !right || left.range[1] !== right.range[0]) {
+                        continue;
+                    }
+                }
+                if (child.data !== '' && previous?.type === 'text') {
                     previous.replaceData(previous.data + child.data);
                 }
                 this.removeAt(index);
-                child.setAttribute('parentNode', undefined);
+                Object.defineProperty(child, 'parentNode', detachedParent);
             }
         },
         replaceChildren(this: BrowserElement, ...children: Array<BrowserNode | string>): void {
-            this.safeReplaceChildren(children);
+            for (let index = this.childNodes.length - 1; index >= 0; index--) {
+                this.removeAt(index);
+            }
+            for (const child of children) {
+                this.insertAt(child);
+            }
         },
         safeReplaceWith(this: BrowserElement, replacement: BrowserElement): void {
             const { parentNode } = this;
@@ -192,7 +254,7 @@ export const prepareBrowserParser = (
             }
             elementPrototype.removeAt.call(parentNode, index);
             elementPrototype.insertAt.call(parentNode, replacement, index);
-            this.setAttribute('parentNode', undefined);
+            Object.defineProperty(this, 'parentNode', detachedParent);
         },
     });
     addMethods(Object.getPrototypeOf(template) as object, {
@@ -220,7 +282,7 @@ export const prepareBrowserParser = (
             return resolveConverterFlags(this);
         },
     });
-    prepareBrowserHtmlTags(parser, html);
-    prepareCategoryTitles(category);
+    prepareBrowserHtmlTags(parser, html, configFor);
+    prepareCategoryTitles(category, configFor);
     return parser;
 };

@@ -20,7 +20,7 @@ pnpm add wikitidy
 
 `wikitidy` is strictly **site-independent**: it never mutates global `Parser.config` and never hardcodes namespace aliases or magic words from Wikipedia or any third-party MediaWiki installation.
 
-Configure `wikiparser-node` as usual before calling `tidy()`:
+Configure `wikiparser-node` as usual before calling `tidy()`, and pass [`parserConfig`](configuration.md#site-configuration-parserconfig) (such as `Parser.getConfig()`) to enable site-dependent edits:
 
 ```ts
 import Parser from 'wikiparser-node';
@@ -30,6 +30,7 @@ import { tidy } from 'wikitidy';
 Parser.config = 'enwiki';
 
 const result = tidy('[[Page|Page]] and [[Category:Docs|Category:Docs]]', {
+    parserConfig: Parser.getConfig(),
     categories: { hygiene: 'on' },
 });
 
@@ -52,15 +53,17 @@ console.log(result.code);
 
 ### In-Place AST Tidying with `tidyAst`
 
-If your workflow already holds a `Token` produced by `Parser.parse()` (for example, inside a custom script or plugin pipeline), call `tidyAst()` directly:
+If your workflow already holds a `Token` produced by `Parser.parse()` (for example, inside a custom script or plugin pipeline), call `tidyAst()` directly and pass the same [`parserConfig`](configuration.md#site-configuration-parserconfig) used to parse it:
 
 ```ts
 import Parser from 'wikiparser-node';
 import { tidyAst } from 'wikitidy';
 
-const root = Parser.parse('==Heading==\n[[Example|Example]]');
+const parserConfig = Parser.getConfig();
+const root = Parser.parse('==Heading==\n[[Example|Example]]', false, undefined, parserConfig);
 
 const result = tidyAst(root, {
+    parserConfig,
     categories: { hygiene: 'on' },
 });
 
