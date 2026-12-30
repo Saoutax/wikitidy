@@ -141,7 +141,12 @@ export const optionFields = {
         },
         pipeIndent: {
             kind: 'integer',
-            label: local('Indent before the pipe', '管道符前缩进空格数'),
+            label: local('Base indent before the pipe', '管道符前基础缩进空格数'),
+            min: 0,
+        },
+        nestedIndent: {
+            kind: 'integer',
+            label: local('Extra spaces per nesting level', '每层嵌套增加的缩进空格数'),
             min: 0,
         },
         spaceAfterPipe: {

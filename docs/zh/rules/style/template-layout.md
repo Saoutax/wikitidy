@@ -44,6 +44,32 @@ const result = tidy('{{Example|a=1|bc=2}}', {
 }}
 ```
 
+### 嵌套模板缩进
+
+每个符合排版条件的祖先模板增加 `nestedIndent` 个空格（默认 `2`）。被排除或未达到 `minParams` 的模板不计入层级，其内部符合条件的模板仍会排版。设为 `0` 可恢复各层相同的缩进。
+
+`pipeIndent` 只增加管道符前的基础缩进。独占一行的 `}}` 只使用层级缩进。若 `closingNewline` 为 `false`，`}}` 仍紧跟末参。以下示例使用 `pipeIndent: 1`。
+
+```ts
+import { tidy } from 'wikitidy';
+
+tidy('{{Outer|a=1|b={{Inner|x=2|y=3}}}}', {
+    rules: {
+        'style/template-layout': ['on', { minParams: 2, pipeIndent: 1, nestedIndent: 2 }],
+    },
+});
+```
+
+```wikitext
+{{Outer
+ |a = 1
+ |b = {{Inner
+   |x = 2
+   |y = 3
+  }}
+}}
+```
+
 ### 对齐分隔符起始位置（`aligned`）
 
 默认按东亚视觉列宽对齐（全角与 CJK 字符计 2 列，半角计 1 列）：
@@ -185,8 +211,10 @@ export interface TemplateLayoutOptions {
      * 为 `false` 时跳过含普通匿名参数的模板；为 `true` 时普通匿名参数独占一行且保留内部空白。
      */
     readonly allowAnonymous?: boolean;
-    /** 每个参数管道符 `|` 前的缩进空格数（须为 `>= 0` 的整数），默认为 `0`。 */
+    /** 管道符前的基础缩进空格数，须为非负整数，默认为 `0`。 */
     readonly pipeIndent?: number;
+    /** 每层符合排版条件的祖先模板增加的缩进空格数，须为非负整数，默认为 `2`。 */
+    readonly nestedIndent?: number;
     /** 管道符 `|` 后是否保留单个空格（对普通匿名参数不生效），默认为 `false`。 */
     readonly spaceAfterPipe?: boolean;
     /**

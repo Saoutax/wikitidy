@@ -44,6 +44,32 @@ After:
 }}
 ```
 
+### Nested Template Indentation
+
+Each ancestor that qualifies for formatting adds `nestedIndent` spaces (default `2`). Excluded templates and those below `minParams` add no indentation. Their eligible children still receive formatting. Set `nestedIndent` to `0` to restore uniform indentation.
+
+`pipeIndent` adds a base indent only to parameter pipes. A closing `}}` on its own line takes only the nesting indent. With `closingNewline: false`, it stays beside the last value. This example uses `pipeIndent: 1`.
+
+```ts
+import { tidy } from 'wikitidy';
+
+tidy('{{Outer|a=1|b={{Inner|x=2|y=3}}}}', {
+    rules: {
+        'style/template-layout': ['on', { minParams: 2, pipeIndent: 1, nestedIndent: 2 }],
+    },
+});
+```
+
+```wikitext
+{{Outer
+ |a = 1
+ |b = {{Inner
+   |x = 2
+   |y = 3
+  }}
+}}
+```
+
 ### Aligned Separator Start Positions (`aligned`)
 
 By default, alignment uses East Asian visual column widths (full-width and CJK characters count as 2 columns; half-width characters count as 1 column):
@@ -186,8 +212,10 @@ export interface TemplateLayoutOptions {
      * When `false`, templates with regular anonymous parameters are skipped; when `true`, each regular anonymous parameter occupies its own line with inner whitespace preserved.
      */
     readonly allowAnonymous?: boolean;
-    /** Number of indentation spaces before each parameter pipe `|` (must be an integer `>= 0`). Defaults to `0`. */
+    /** Base spaces before each pipe. Must be a non-negative integer. Defaults to `0`. */
     readonly pipeIndent?: number;
+    /** Extra spaces per eligible ancestor. Must be a non-negative integer. Defaults to `2`. */
+    readonly nestedIndent?: number;
     /** Whether to keep a single space after the pipe `|` (does not apply to regular anonymous parameters). Defaults to `false`. */
     readonly spaceAfterPipe?: boolean;
     /**

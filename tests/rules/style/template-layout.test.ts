@@ -361,13 +361,13 @@ runRuleTests(templateLayout, {
         // 三层嵌套：中层被 exclude 排除时仍会继续递归排版内层模板
         {
             input: '{{Outer|a=1|mid={{Skip|x=1|in={{Inner|p=1|qq=2}}}}}}',
-            output: '{{Outer\n|a   = 1\n|mid = {{Skip|x=1|in={{Inner\n|p  = 1\n|qq = 2\n}}}}\n}}',
+            output: '{{Outer\n|a   = 1\n|mid = {{Skip|x=1|in={{Inner\n  |p  = 1\n  |qq = 2\n  }}}}\n}}',
             options: { minParams: 2, style: 'aligned', exclude: ['Skip'] },
         },
         // 嵌套模板各自应用不同的 templateCustomSeparators
         {
             input: '{{Outer|a::1|child={{Inner|x->1|yy=2}}}}',
-            output: '{{Outer\n|a     :: 1\n|child = {{Inner\n|x  -> 1\n|yy = 2\n}}\n}}',
+            output: '{{Outer\n|a     :: 1\n|child = {{Inner\n  |x  -> 1\n  |yy = 2\n  }}\n}}',
             options: {
                 minParams: 2,
                 style: 'aligned',
@@ -483,10 +483,32 @@ runRuleTests(templateLayout, {
             output: '正文<ref>{{Cite\n|a = 1\n|b = 2\n}}</ref>\n{|\n|-\n| {{Cell\n|x  = 1\n|yy = 2\n}}\n|}\n* {{Item\n|m = 1\n|n = 2\n}}',
             options: { minParams: 2, style: 'aligned' },
         },
+        // 三级嵌套逐层累加，返回同级模板时恢复缩进。
+        {
+            input: '{{A|b={{B|c={{C|x=1}}}}|d={{D|y=2}}}}',
+            output: '{{A\n|b = {{B\n  |c = {{C\n    |x = 1\n    }}\n  }}\n|d = {{D\n  |y = 2\n  }}\n}}',
+            options: { minParams: 1 },
+        },
+        // 关闭嵌套缩进时，各层仅管道符使用基础缩进。
+        {
+            input: '{{A|b={{B|x=1}}}}',
+            output: '{{A\n |b = {{B\n |x = 1\n}}\n}}',
+            options: { minParams: 1, pipeIndent: 1, nestedIndent: 0 },
+        },
+        {
+            input: '{{A|b={{B|x=1|y=2}}}}',
+            output: '{{A\n|b = {{B\n    |x = 1\n    |y = 2}}}}',
+            options: { minParams: 1, nestedIndent: 4, closingNewline: false },
+        },
+        {
+            input: '{{A|b=<nowiki>{{B|x=1}}</nowiki><!--{{C|y=2}}-->}}',
+            output: '{{A\n|b = <nowiki>{{B|x=1}}</nowiki><!--{{C|y=2}}-->\n}}',
+            options: { minParams: 1 },
+        },
         // 嵌套模板：内外层各自独立计算对齐宽度
         {
             input: '{{Outer|a=1|nested={{Inner|x=1|longkey=2}}|bc=3}}',
-            output: '{{Outer\n|a      = 1\n|nested = {{Inner\n|x       = 1\n|longkey = 2\n}}\n|bc     = 3\n}}',
+            output: '{{Outer\n|a      = 1\n|nested = {{Inner\n  |x       = 1\n  |longkey = 2\n  }}\n|bc     = 3\n}}',
             options: { minParams: 2, style: 'aligned' },
         },
         // 外层未达阈值但内层达阈值：仅排版内层
@@ -714,6 +736,9 @@ describe('style/template-layout: matchers, templateCustomSeparators and site ind
             { templateCustomSeparators: { Foo: 123 } },
             { allowAnonymous: 'yes' },
             { pipeIndent: -1 },
+            { nestedIndent: -1 },
+            { nestedIndent: 1.5 },
+            { nestedIndent: '2' },
             { pipeIndent: 1.5 },
             { pipeIndent: '  ' },
             { pipeIndent: '\t' },

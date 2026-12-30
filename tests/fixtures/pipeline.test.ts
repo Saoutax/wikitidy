@@ -870,6 +870,11 @@ describe('multi-rule interaction and conflict regression', () => {
         const input = '{{ foo_bar  \n  |a=1\n  |b=2\n}}';
         const expected = ['{{Foo bar', '  |a = 1', '  |b = 2', '}}'].join('\n');
         expect(tidyIdempotently(input, opts)).toBe(expected);
+
+        const nested = '{{Outer\n  |a = 1\n  |b = {{ foo_bar |x=1|y=2}}\n}}';
+        expect(tidyIdempotently(nested, opts)).toBe(
+            '{{Outer\n  |a = 1\n  |b = {{Foo bar\n    |x = 1\n    |y = 2\n  }}\n}}',
+        );
     });
 
     it('chains lint/redirect-link-text and style/behavior-switch on redirect and regular pages idempotently', () => {

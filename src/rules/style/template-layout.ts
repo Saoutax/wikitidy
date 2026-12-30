@@ -80,8 +80,10 @@ export interface TemplateLayoutOptions {
      * 为 `false` 时跳过含普通匿名参数的模板；为 `true` 时普通匿名参数独占一行且保留内部空白。
      */
     readonly allowAnonymous?: boolean;
-    /** 每个参数管道符 `|` 前的缩进空格数（须为 `>= 0` 的整数），默认为 `0`。 */
+    /** 参数管道符 `|` 前的基础缩进空格数（须为非负整数），默认为 `0`。 */
     readonly pipeIndent?: number;
+    /** 每层符合排版条件的祖先模板增加的缩进空格数（须为非负整数），默认为 `2`，设为 `0` 可关闭。 */
+    readonly nestedIndent?: number;
     /** 管道符 `|` 后是否保留单个空格（如 `| a = 1`；对普通匿名参数不生效），默认为 `false`。 */
     readonly spaceAfterPipe?: boolean;
     /**
@@ -110,6 +112,7 @@ interface ResolvedOptions {
     readonly templateCustomSeparators: ReadonlyArray<readonly [string, readonly string[]]>;
     readonly allowAnonymous: boolean;
     readonly pipeIndent: string;
+    readonly nestedIndent: number;
     readonly spaceAfterPipe: boolean;
     readonly spaceBeforeSeparator: number;
     readonly spaceAfterSeparator: number;
@@ -255,6 +258,7 @@ const parseOptions = (options: RuleOptions): ResolvedOptions => {
         templateCustomSeparators: readTemplateCustomSeparators(options.templateCustomSeparators),
         allowAnonymous: readBooleanOption(options.allowAnonymous, 'allowAnonymous', RULE_ID, false),
         pipeIndent: ' '.repeat(readIntOption(options.pipeIndent, 'pipeIndent', RULE_ID, 0, 0)),
+        nestedIndent: readIntOption(options.nestedIndent, 'nestedIndent', RULE_ID, 0, 2),
         spaceAfterPipe: readBooleanOption(options.spaceAfterPipe, 'spaceAfterPipe', RULE_ID, false),
         spaceBeforeSeparator: readIntOption(
             options.spaceBeforeSeparator,
@@ -704,6 +708,7 @@ const buildNormalizedFilters = (root: Token, opts: ResolvedOptions): NormalizedT
 
 /**
  * 对达到参数数量阈值的普通模板执行多行换行与参数分隔符排版。
+ * 每层符合条件的祖先为管道符和独占一行的结束符增加 `nestedIndent` 个空格，仅管道符叠加 `pipeIndent`。
  *
  * **安全边界（`unsafe`）**：
  * - 默认关闭（`defaultEnabled: false`），需在配置中显式开启；
@@ -730,6 +735,7 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
     parseOptions,
     run({ root, parsedOptions: opts }): boolean {
         let filters: NormalizedTemplateFilters | undefined;
+        const childDepths = new WeakMap<Token, number>();
 
         let changed = false;
 
@@ -786,8 +792,20 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
                 analyzed.push(item);
             }
 
-            const nameTail = `\n${opts.pipeIndent}`;
-            if (setContainerTrailingWhitespace(token.firstChild, nameTail)) {
+            // 父模板先于子模板访问。只记录符合条件的模板，已排版到位的祖先也计入层级。
+            let depth = 0;
+            for (let parent = token.parentNode; parent; parent = parent.parentNode) {
+                const inherited = childDepths.get(parent);
+                if (inherited !== undefined) {
+                    depth = inherited;
+                    break;
+                }
+            }
+            childDepths.set(token, depth + 1);
+            const lineStart = `\n${' '.repeat(depth * opts.nestedIndent)}`;
+            const pipeTail = lineStart + opts.pipeIndent;
+            const closingTail = opts.closingNewline ? lineStart : '';
+            if (setContainerTrailingWhitespace(token.firstChild, pipeTail)) {
                 changed = true;
             }
 
@@ -797,11 +815,7 @@ export const templateLayout = defineRule<TemplateLayoutOptions>()({
                     continue;
                 }
                 const isLast = i === analyzed.length - 1;
-                const expectedTail = isLast
-                    ? opts.closingNewline
-                        ? '\n'
-                        : ''
-                    : `\n${opts.pipeIndent}`;
+                const expectedTail = isLast ? closingTail : pipeTail;
 
                 if (item.kind === 'ast-equal') {
                     if (
