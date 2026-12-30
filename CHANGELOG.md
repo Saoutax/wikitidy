@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.5.1
+
+[compare changes](https://github.com/Saoutax/wikitidy/compare/v0.5.0...v0.5.1)
+
+### 🚀 Enhancements
+
+- **rules:** Support configurable indentation for nested templates ([60f8483](https://github.com/Saoutax/wikitidy/commit/60f8483))
+
+### 📖 Documentation
+
+- Drop mandatory README updates from agent guidelines ([4d0bd3f](https://github.com/Saoutax/wikitidy/commit/4d0bd3f))
+
 ## v0.5.0
 
 [compare changes](https://github.com/Saoutax/wikitidy/compare/v0.4.1...v0.5.0)
